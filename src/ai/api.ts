@@ -1,0 +1,26 @@
+import { format } from "date-fns";
+import { SUPABASE_ANON, supabase } from "@/lib/supabase";
+import type { AIResponse } from "./types";
+
+const ENDPOINT = (import.meta.env.VITE_AI_ENDPOINT as string | undefined) || "/api/ai-command";
+export interface AIContext { today: string; weekday: string; timezone: string; currency: string; marketplaces: string[]; source: "text" | "voice" }
+export const buildContext = (currency: string, marketplaces: string[], source: "text" | "voice" = "text"): AIContext => ({
+  today: format(new Date(), "yyyy-MM-dd"), weekday: format(new Date(), "EEEE"), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, currency, marketplaces, source,
+});
+
+/** Sends only the conversation text plus date/currency/marketplace names. No stored records leave the device. */
+export async function askAI(messages: { role: "user" | "assistant"; content: string }[], context: AIContext): Promise<AIResponse> {
+  if (!navigator.onLine) throw new Error("You're offline. AI commands need an internet connection.");
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  const session = supabase ? (await supabase.auth.getSession()).data.session : null;
+  if (session) { headers.Authorization = `Bearer ${session.access_token}`; if (SUPABASE_ANON) headers.apikey = SUPABASE_ANON; }
+  let res: Response;
+  try {
+    res = await fetch(ENDPOINT, { method: "POST", headers, body: JSON.stringify({ messages, context }), signal: AbortSignal.timeout(40000) });
+  } catch (e) {
+    throw new Error((e as Error).name === "TimeoutError" ? "The AI service took too long to respond." : "Can't reach the AI service. In development, make sure `npm run dev:ai` is running.");
+  }
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body.error || `AI request failed (${res.status}).`);
+  return body as AIResponse;
+}

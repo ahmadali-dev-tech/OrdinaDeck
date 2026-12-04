@@ -1,0 +1,174 @@
+import { useEffect, useMemo, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import * as Menu from "@radix-ui/react-dropdown-menu";
+import { Bell, Briefcase, CheckCircle2, CheckSquare, ChevronRight, CloudUpload, CreditCard, Loader2, Menu as MenuIcon, Moon, Plus, Search, Settings2, Square, StickyNote, Sun, TrendingUp, Users, Wallet, Wifi, WifiOff } from "lucide-react";
+import { ALL } from "./nav";
+import { Button, Input } from "@/components/ui/primitives";
+import { CommandPalette } from "./CommandPalette";
+import { useStore } from "@/store/store";
+import { compute } from "@/store/metrics";
+import { formatDuration, useExtras } from "@/lib/workspaceExtras";
+import { differenceInCalendarDays, format, parseISO } from "date-fns";
+import { toast } from "sonner";
+
+const item = "flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none data-[highlighted]:bg-muted";
+const panel = "z-50 min-w-[200px] rounded-md border bg-surface p-1 shadow-lg";
+const profilePanel = "z-50 w-60 rounded-xl border bg-surface p-2 shadow-xl";
+const profileItem = "flex cursor-pointer items-center gap-3 rounded-lg px-2 py-2 text-sm outline-none transition-colors data-[highlighted]:bg-muted";
+
+export function Topbar({ onMenu }: { onMenu: () => void }) {
+  const { pathname } = useLocation();
+  const nav = useNavigate();
+  const { data, setSettings, status, online, pendingCount, error } = useStore();
+  const { extras, stopTimer } = useExtras();
+  const [q, setQ] = useState("");
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [tick, setTick] = useState(0);
+  const page = ALL.find((n) => (n.to === "/" ? pathname === "/" : pathname.startsWith(n.to)));
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPaletteOpen((o) => !o);
+      } else if (
+        e.key === "/" &&
+        !["INPUT", "TEXTAREA", "SELECT"].includes((e.target as HTMLElement)?.tagName) &&
+        !(e.target as HTMLElement)?.isContentEditable
+      ) {
+        e.preventDefault();
+        setPaletteOpen(true);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  useEffect(() => {
+    if (!extras.activeTimer) return;
+    const id = window.setInterval(() => setTick((t) => t + 1), 1000);
+    return () => window.clearInterval(id);
+  }, [extras.activeTimer]);
+
+  const elapsedSec = useMemo(() => {
+    if (!extras.activeTimer) return 0;
+    void tick;
+    return Math.max(0, Math.floor((Date.now() - extras.activeTimer.startedAt) / 1000));
+  }, [extras.activeTimer, tick]);
+
+  const results = useMemo(() => {
+    const s = q.trim().toLowerCase();
+    if (s.length < 2) return [];
+    const m = (t: string) => t.toLowerCase().includes(s);
+    return [
+      ...data.orders.filter((o) => m(o.title) || m(o.client)).map((o) => ({ id: o.id, label: o.title, kind: "Order", to: "/orders" })),
+      ...data.tasks.filter((t) => m(t.title)).map((t) => ({ id: t.id, label: t.title, kind: "Task", to: "/tasks" })),
+      ...data.notes.filter((n) => m(n.title) || m(n.body)).map((n) => ({ id: n.id, label: n.title || "Untitled", kind: "Note", to: "/notes" })),
+      ...data.subscriptions.filter((x) => m(x.name)).map((x) => ({ id: x.id, label: x.name, kind: "Subscription", to: "/subscriptions" })),
+    ].slice(0, 8);
+  }, [q, data]);
+
+  const alerts = useMemo(() => {
+    const m = compute(data, "month", new Date(), { useConversion: extras.useConversion, exchangeRates: extras.exchangeRates });
+    return [
+      ...m.overdueTasks.map((t) => ({ id: t.id, text: `Task overdue: ${t.title}`, to: "/tasks" })),
+      ...data.subscriptions.filter((s) => s.status === "active" && differenceInCalendarDays(parseISO(s.nextBilling), new Date()) <= (s.reminderDays ?? 3)).map((s) => ({ id: s.id, text: differenceInCalendarDays(parseISO(s.nextBilling), new Date()) < 0 ? `${s.name} renewal is overdue` : `${s.name} renews ${format(parseISO(s.nextBilling), "MMM d")}`, to: "/subscriptions" })),
+    ];
+  }, [data, extras.useConversion, extras.exchangeRates]);
+
+  const quick = [
+    { to: "/orders?new=1", label: "New order", icon: Briefcase }, { to: "/income?new=1", label: "Add income", icon: TrendingUp },
+    { to: "/expenses?new=1", label: "Add expense", icon: Wallet }, { to: "/tasks?new=1", label: "New task", icon: CheckSquare },
+    { to: "/notes?new=1", label: "New note", icon: StickyNote }, { to: "/subscriptions?new=1", label: "New subscription", icon: CreditCard },
+    { to: "/clients", label: "View clients", icon: Users },
+  ];
+  const syncLabel = status === "local" ? (online ? "Local only" : "Offline · local") : !online ? "Offline" : status === "syncing" ? "Syncing" :
+    status === "conflict" ? "Conflict" : status === "error" || status === "offline" ? "Sync paused" : pendingCount ? `${pendingCount} pending` : "Synced";
+  const syncTone = !online ? "text-danger" : status === "syncing" || status === "conflict" || pendingCount > 0 ? "text-warn" :
+    status === "ready" ? "text-success" : "text-subtle";
+
+  return (
+    <header className="flex h-14 shrink-0 items-center gap-3 border-b bg-surface px-4">
+      <Button variant="ghost" size="icon" className="h-9 w-9 rounded-lg text-subtle hover:bg-muted hover:text-fg focus-visible:ring-2 focus-visible:ring-primary/50 md:hidden" onClick={onMenu} aria-label="Open menu"><MenuIcon className="h-5 w-5" /></Button>
+      <div className="hidden shrink-0 sm:block">
+        <nav className="flex items-center gap-1 whitespace-nowrap text-xs text-subtle" aria-label="Breadcrumb">
+          <Link to="/" className="hover:text-fg">OrdinaDeck</Link><ChevronRight className="h-3 w-3" /><span>{page?.label ?? "Page"}</span>
+        </nav>
+        <h1 className="truncate text-sm font-semibold leading-tight">{page?.label ?? "Page"}</h1>
+      </div>
+      <div className="relative mx-auto w-full min-w-0 max-w-md">
+        <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-subtle" />
+        <Input className="pl-9 pr-14" placeholder="Search orders, tasks, notes…" value={q} onChange={(e) => setQ(e.target.value)} onBlur={() => setTimeout(() => setQ(""), 150)} />
+        <button type="button" onClick={() => setPaletteOpen(true)} title="Open Command Palette (⌘K)" className="absolute right-2 top-1.5 rounded border bg-muted/60 px-1.5 py-0.5 text-[10px] font-medium text-subtle hover:text-fg">⌘K</button>
+        {q.trim().length >= 2 && (
+          <div className="absolute z-40 mt-1 w-full rounded-md border bg-surface p-1 shadow-lg">
+            {results.length === 0 && <p className="px-2 py-3 text-center text-xs text-subtle">No matches</p>}
+            {results.map((r) => (
+              <button key={r.kind + r.id} onMouseDown={() => nav(r.to)} className="flex w-full items-center justify-between rounded-sm px-2 py-1.5 text-left text-sm hover:bg-muted">
+                <span className="truncate">{r.label}</span><span className="ml-2 text-xs text-subtle">{r.kind}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      <div className="flex shrink-0 items-center gap-2">
+        {extras.activeTimer && (
+          <button
+            type="button"
+            onClick={() => {
+              const log = stopTimer();
+              if (log) toast.success(`Logged ${formatDuration(log.seconds)} on "${log.label}"`);
+            }}
+            title={`Stop timer for ${extras.activeTimer.label}`}
+            className="inline-flex h-8 items-center gap-1.5 rounded-full border border-primary/30 bg-primary-soft px-2.5 text-xs font-semibold text-primary hover:opacity-90"
+          >
+            <span className="h-2 w-2 animate-pulse rounded-full bg-primary" />
+            <span className="max-w-[90px] truncate hidden md:inline">{extras.activeTimer.label}</span>
+            <span>{formatDuration(elapsedSec)}</span>
+            <Square className="h-3 w-3 fill-current" />
+          </button>
+        )}
+        <Menu.Root><Menu.Trigger asChild><Button variant="primary" size="sm" className="h-8 rounded-lg px-2.5 shadow-sm"><Plus className="h-4 w-4" /><span className="hidden lg:inline">Quick add</span></Button></Menu.Trigger>
+          <Menu.Portal><Menu.Content align="end" sideOffset={6} className={panel}>
+            {quick.map(({ to, label, icon: I }) => <Menu.Item key={to} className={item} onSelect={() => nav(to)}><I className="h-4 w-4 text-subtle" />{label}</Menu.Item>)}
+          </Menu.Content></Menu.Portal></Menu.Root>
+        <span className={`relative flex h-8 w-8 shrink-0 items-center justify-center gap-1.5 rounded-full bg-muted/70 px-0 xl:w-auto xl:px-3 ${syncTone}`} title={error || syncLabel} aria-label={`Connection and sync status: ${syncLabel}`} role="status">
+          {!online ? <WifiOff className="h-4 w-4" /> : status === "syncing" ? <Loader2 className="h-4 w-4 animate-spin" /> :
+            status === "ready" && pendingCount === 0 ? <CheckCircle2 className="h-4 w-4" /> :
+              status === "local" ? <Wifi className="h-4 w-4" /> : <CloudUpload className="h-4 w-4" />}
+          <span aria-hidden="true" className={`absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-surface xl:hidden ${!online ? "bg-danger" : status === "syncing" || pendingCount > 0 ? "bg-warn" : "bg-success"}`} />
+          <span className="hidden whitespace-nowrap text-xs font-medium xl:inline">{syncLabel}</span>
+        </span>
+        <span className="hidden h-8 items-center rounded-full bg-muted px-3 text-xs font-semibold text-fg sm:inline-flex" title="Base currency (change in Settings)">{data.settings.currency}</span>
+        <Menu.Root><Menu.Trigger asChild>
+          <Button variant="ghost" size="icon" aria-label="Notifications" className="relative"><Bell className="h-4 w-4" />{alerts.length > 0 && <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-danger" />}</Button></Menu.Trigger>
+          <Menu.Portal><Menu.Content align="end" sideOffset={6} className={panel + " w-72"}>
+            <p className="px-2 py-1.5 text-xs font-semibold text-subtle">Notifications</p>
+            {alerts.length === 0 && <p className="px-2 py-4 text-center text-xs text-subtle">You're all caught up</p>}
+            {alerts.map((a) => <Menu.Item key={a.id} className={item} onSelect={() => nav(a.to)}>{a.text}</Menu.Item>)}
+          </Menu.Content></Menu.Portal></Menu.Root>
+        <Menu.Root><Menu.Trigger asChild><Button variant="ghost" size="icon" aria-label="Profile menu"><div className="flex h-7 w-7 items-center justify-center rounded-full bg-primary-soft text-xs font-semibold text-primary">{(data.settings.name[0] || "U").toUpperCase()}</div></Button></Menu.Trigger>
+          <Menu.Portal><Menu.Content align="end" sideOffset={8} className={profilePanel}>
+            <div className="flex items-center gap-3 px-2 py-2">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-soft text-sm font-semibold text-primary">{(data.settings.name[0] || "U").toUpperCase()}</div>
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold">{data.settings.name || "Your workspace"}</p>
+                <p className="text-xs text-subtle">Account preferences</p>
+              </div>
+            </div>
+            <Menu.Separator className="my-1 h-px bg-border" />
+            <Menu.Item className={profileItem} onSelect={() => nav("/settings")}>
+              <span className="flex h-8 w-8 items-center justify-center rounded-md bg-muted text-subtle"><Settings2 className="h-4 w-4" /></span>
+              <span className="flex-1 font-medium">Settings</span><ChevronRight className="h-4 w-4 text-subtle" />
+            </Menu.Item>
+            <Menu.Item className={profileItem} onSelect={() => setSettings({ dark: !data.settings.dark })}>
+              <span className="flex h-8 w-8 items-center justify-center rounded-md bg-muted text-subtle">{data.settings.dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}</span>
+              <span className="flex-1 font-medium">{data.settings.dark ? "Light mode" : "Dark mode"}</span>
+              <span className={`h-2 w-2 rounded-full ${data.settings.dark ? "bg-primary" : "bg-subtle/40"}`} />
+            </Menu.Item>
+          </Menu.Content></Menu.Portal></Menu.Root>
+      </div>
+      <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
+    </header>
+  );
+}

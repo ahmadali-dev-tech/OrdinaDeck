@@ -1,0 +1,155 @@
+import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { format, parseISO } from "date-fns";
+import { toast } from "sonner";
+import { Bell, CheckSquare, ChevronLeft, ChevronRight, Clock, KanbanSquare, List, Pencil, Play, Plus, Search, Square, Trash2 } from "lucide-react";
+import { Badge, Button, Card, EmptyState, Input } from "@/components/ui/primitives";
+import { Modal } from "@/components/ui/dialog";
+import { TaskForm, type TaskValues } from "@/components/finance/taskform";
+import { cn } from "@/lib/utils";
+import { useStore } from "@/store/store";
+import { formatDuration, useExtras } from "@/lib/workspaceExtras";
+import type { Task } from "@/store/types";
+import { eventTypeKey, getEventTypeOptions } from "@/lib/eventTypes";
+
+type Tab = "all" | "today" | "upcoming" | "overdue" | "completed";
+type Col = "todo" | "doing" | "done";
+const TABS: { id: Tab; label: string }[] = [{ id: "all", label: "All" }, { id: "today", label: "Today" }, { id: "upcoming", label: "Upcoming" }, { id: "overdue", label: "Overdue" }, { id: "completed", label: "Completed" }];
+const COLS: { id: Col; label: string }[] = [{ id: "todo", label: "To do" }, { id: "doing", label: "In progress" }, { id: "done", label: "Done" }];
+const prioTone = { high: "danger", medium: "warn", low: "muted" } as const;
+const prioRank = { high: 0, medium: 1, low: 2 };
+const colOf = (t: Task): Col => (t.done ? "done" : t.doing ? "doing" : "todo");
+const todayStr = () => format(new Date(), "yyyy-MM-dd");
+
+export default function Tasks() {
+  const { data, add, update, remove } = useStore();
+  const { extras, startTimer, stopTimer } = useExtras();
+  const [params, setParams] = useSearchParams();
+  const [view, setView] = useState<"list" | "board">(() => (localStorage.getItem("ordinadeck:tasks-view") as "list" | "board") || "list");
+  const [tab, setTab] = useState<Tab>("all");
+  const [q, setQ] = useState(""); const [kind, setKind] = useState(""); const [prio, setPrio] = useState(""); const [cat, setCat] = useState("");
+  const [form, setForm] = useState<Task | "new" | null>(null);
+  const [del, setDel] = useState<Task | null>(null);
+  const [quick, setQuick] = useState(""); const [quickKind, setQuickKind] = useState<"work" | "personal">("work");
+  const [perm, setPerm] = useState(() => ("Notification" in window ? Notification.permission : "unsupported"));
+  useEffect(() => { if (params.get("new")) { setForm("new"); setParams({}, { replace: true }); } }, [params, setParams]);
+  useEffect(() => localStorage.setItem("ordinadeck:tasks-view", view), [view]);
+
+  const today = todayStr();
+  const base = useMemo(() => {
+    const s = q.trim().toLowerCase();
+    return data.tasks.filter((t) => (!s || t.title.toLowerCase().includes(s) || t.category.toLowerCase().includes(s)) && (!kind || t.kind === kind) && (!prio || t.priority === prio) && (!cat || t.category === cat));
+  }, [data.tasks, q, kind, prio, cat]);
+  const inTab = (t: Task, id: Tab) => id === "all" || (id === "completed" ? t.done : !t.done && (id === "today" ? t.due === today : id === "upcoming" ? !!t.due && t.due > today : !!t.due && t.due < today));
+  const counts = Object.fromEntries(TABS.map((t) => [t.id, base.filter((x) => inTab(x, t.id)).length]));
+  const list = base.filter((t) => inTab(t, tab)).sort((a, b) => Number(a.done) - Number(b.done) || (a.due ?? "9999").localeCompare(b.due ?? "9999") || prioRank[a.priority] - prioRank[b.priority]);
+  const filtered = !!(q || kind || prio || cat);
+
+  const taskSeconds = (id: string) => extras.timeLogs.filter((l) => l.entityType === "task" && l.entityId === id).reduce((s, l) => s + l.seconds, 0);
+  const isTimerOn = (id: string) => extras.activeTimer?.entityType === "task" && extras.activeTimer.entityId === id;
+
+  const toggle = (t: Task) => update("tasks", t.id, { done: !t.done, doing: false });
+  const move = (t: Task, c: Col) => update("tasks", t.id, { done: c === "done", doing: c === "doing" });
+  function save(v: TaskValues) {
+    const eventType = getEventTypeOptions(data.tasks).find((option) => option.key === eventTypeKey(v.eventType))?.label ?? v.eventType.trim();
+    const patch = { ...v, eventType, due: v.due || undefined, reminder: v.reminder || undefined };
+    if (form && form !== "new") { update("tasks", form.id, { ...patch, reminded: patch.reminder === form.reminder ? form.reminded : false }); toast.success("Task updated"); }
+    else { add("tasks", { ...patch, done: false, createdAt: new Date().toISOString() }); toast.success("Task added"); }
+    setForm(null);
+  }
+  function quickAdd(e: React.FormEvent) {
+    e.preventDefault(); const title = quick.trim(); if (!title) return;
+    add("tasks", { title, kind: quickKind, priority: "medium", category: "General", eventType: "General", done: false, createdAt: new Date().toISOString() }); setQuick(""); toast.success("Task added");
+  }
+  const dueLabel = (t: Task) => t.due && <span className={cn("text-xs", !t.done && t.due < today ? "font-medium text-danger" : "text-subtle")}>{t.due === today ? "Today" : format(parseISO(t.due), "MMM d")}</span>;
+  const meta = (t: Task) => {
+    const secs = taskSeconds(t.id);
+    return (
+      <div className="flex flex-wrap items-center gap-1.5">
+        <Badge tone={prioTone[t.priority]}>{t.priority}</Badge><Badge tone={t.kind === "work" ? "primary" : "muted"}>{t.kind}</Badge>
+        <span className="text-xs text-subtle">{t.category}</span>{dueLabel(t)}{t.reminder && !t.done && <Bell className="h-3 w-3 text-subtle" aria-label="Has reminder" />}
+        {secs > 0 && <span className="inline-flex items-center gap-0.5 text-xs text-subtle"><Clock className="h-3 w-3" />{formatDuration(secs)}</span>}
+      </div>
+    );
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <form onSubmit={quickAdd} className="flex min-w-[260px] flex-1 gap-2">
+          <Input placeholder="Quick add a task and press Enter…" value={quick} onChange={(e) => setQuick(e.target.value)} />
+          <select aria-label="Task type" className="h-9 rounded-md border bg-surface px-2 text-sm" value={quickKind} onChange={(e) => setQuickKind(e.target.value as "work" | "personal")}><option value="work">work</option><option value="personal">personal</option></select>
+        </form>
+        <div className="inline-flex rounded-md border bg-surface p-0.5">
+          {([["list", List, "List view"], ["board", KanbanSquare, "Board view"]] as const).map(([id, I, l]) => (
+            <button key={id} aria-label={l} aria-pressed={view === id} onClick={() => setView(id)} className={cn("rounded p-1.5", view === id ? "bg-primary text-primary-fg" : "text-subtle hover:text-fg")}><I className="h-4 w-4" /></button>))}</div>
+        <Button variant="primary" size="sm" onClick={() => setForm("new")}><Plus className="h-4 w-4" />New task</Button>
+      </div>
+      {perm === "default" && <p className="text-xs text-subtle">Reminders appear in the app while it's open. <button className="text-primary underline" onClick={async () => setPerm(await Notification.requestPermission())}>Enable browser notifications</button> to get them as system alerts too.</p>}
+
+      <Card>
+        <div className="flex flex-wrap items-center gap-2 border-b p-3">
+          {view === "list" && <div className="flex gap-1 overflow-x-auto" role="tablist">{TABS.map((t) => (
+            <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)} className={cn("whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-medium", tab === t.id ? "bg-primary-soft text-primary" : "text-subtle hover:bg-muted")}>{t.label} <span className="opacity-70">{counts[t.id]}</span></button>))}</div>}
+          <div className="relative ml-auto min-w-[160px]"><Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-subtle" /><Input className="pl-9" placeholder="Search…" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+          <select aria-label="Type filter" className="h-9 rounded-md border bg-surface px-2 text-sm" value={kind} onChange={(e) => setKind(e.target.value)}><option value="">All types</option><option>work</option><option>personal</option></select>
+          <select aria-label="Priority filter" className="h-9 rounded-md border bg-surface px-2 text-sm" value={prio} onChange={(e) => setPrio(e.target.value)}><option value="">Any priority</option><option>high</option><option>medium</option><option>low</option></select>
+          <select aria-label="Category filter" className="h-9 rounded-md border bg-surface px-2 text-sm" value={cat} onChange={(e) => setCat(e.target.value)}><option value="">All categories</option>{[...new Set(data.tasks.map((t) => t.category))].sort().map((c) => <option key={c}>{c}</option>)}</select>
+          {filtered && <Button size="sm" variant="ghost" onClick={() => { setQ(""); setKind(""); setPrio(""); setCat(""); }}>Clear</Button>}
+        </div>
+
+        {view === "list" ? (list.length === 0 ? (
+          <EmptyState icon={CheckSquare} title={data.tasks.length === 0 ? "No tasks yet" : "No tasks here"} hint={data.tasks.length === 0 ? "Use quick add above to capture your first task." : "Try another tab or clear the filters."} />
+        ) : (
+          <ul className="divide-y">{list.map((t) => (
+            <li key={t.id} className="flex items-center gap-3 px-4 py-3">
+              <input type="checkbox" className="h-4 w-4 shrink-0" checked={t.done} onChange={() => toggle(t)} aria-label={`Mark "${t.title}" ${t.done ? "not done" : "done"}`} />
+              <div className="min-w-0 flex-1"><p className={cn("truncate font-medium", t.done && "text-subtle line-through")}>{t.title}</p>{meta(t)}</div>
+              {!t.done && (
+                <Button variant="ghost" size="icon" className={cn("h-8 w-8", isTimerOn(t.id) && "text-primary bg-primary-soft")} aria-label={isTimerOn(t.id) ? "Stop timer" : "Start timer"} title={isTimerOn(t.id) ? "Stop timer" : "Start timer"}
+                  onClick={() => { if (isTimerOn(t.id)) { const l = stopTimer(); if (l) toast.success(`Logged ${formatDuration(l.seconds)}`); } else { startTimer("task", t.id, t.title); toast.success("Timer started"); } }}>
+                  {isTimerOn(t.id) ? <Square className="h-3.5 w-3.5 fill-current" /> : <Play className="h-3.5 w-3.5" />}
+                </Button>
+              )}
+              <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Edit" onClick={() => setForm(t)}><Pencil className="h-3.5 w-3.5" /></Button>
+              <Button variant="ghost" size="icon" className="h-8 w-8 text-danger" aria-label="Delete" onClick={() => setDel(t)}><Trash2 className="h-3.5 w-3.5" /></Button>
+            </li>))}</ul>
+        )) : (
+          <div className="grid gap-3 p-3 md:grid-cols-3">{COLS.map((col, ci) => {
+            const items = base.filter((t) => colOf(t) === col.id).sort((a, b) => (a.due ?? "9999").localeCompare(b.due ?? "9999") || prioRank[a.priority] - prioRank[b.priority]);
+            return (
+              <div key={col.id} className="min-h-[200px] rounded-lg bg-muted/50 p-2" onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => { const t = data.tasks.find((x) => x.id === e.dataTransfer.getData("text/plain")); if (t && colOf(t) !== col.id) move(t, col.id); }}>
+                <p className="mb-2 px-1 text-xs font-semibold text-subtle">{col.label} <span className="font-normal">{items.length}</span></p>
+                <div className="space-y-2">{items.map((t) => (
+                  <div key={t.id} draggable onDragStart={(e) => e.dataTransfer.setData("text/plain", t.id)} className="cursor-grab rounded-md border bg-surface p-2.5 shadow-sm active:cursor-grabbing">
+                    <p className={cn("text-sm font-medium", t.done && "text-subtle line-through")}>{t.title}</p><div className="mt-1">{meta(t)}</div>
+                    <div className="mt-2 flex items-center justify-between">
+                      <div className="flex">
+                        <Button variant="ghost" size="icon" className="h-7 w-7" disabled={ci === 0} aria-label="Move left" onClick={() => move(t, COLS[ci - 1].id)}><ChevronLeft className="h-3.5 w-3.5" /></Button>
+                        <Button variant="ghost" size="icon" className="h-7 w-7" disabled={ci === 2} aria-label="Move right" onClick={() => move(t, COLS[ci + 1].id)}><ChevronRight className="h-3.5 w-3.5" /></Button></div>
+                      <div className="flex">
+                        {!t.done && (
+                          <Button variant="ghost" size="icon" className={cn("h-7 w-7", isTimerOn(t.id) && "text-primary bg-primary-soft")} aria-label={isTimerOn(t.id) ? "Stop timer" : "Start timer"}
+                            onClick={() => { if (isTimerOn(t.id)) { const l = stopTimer(); if (l) toast.success(`Logged ${formatDuration(l.seconds)}`); } else { startTimer("task", t.id, t.title); toast.success("Timer started"); } }}>
+                            {isTimerOn(t.id) ? <Square className="h-3 w-3 fill-current" /> : <Play className="h-3 w-3" />}
+                          </Button>
+                        )}
+                        <Button variant="ghost" size="icon" className="h-7 w-7" aria-label="Edit" onClick={() => setForm(t)}><Pencil className="h-3.5 w-3.5" /></Button>
+                        <Button variant="ghost" size="icon" className="h-7 w-7 text-danger" aria-label="Delete" onClick={() => setDel(t)}><Trash2 className="h-3.5 w-3.5" /></Button></div>
+                    </div></div>))}
+                  {items.length === 0 && <p className="py-6 text-center text-xs text-subtle">Drop tasks here</p>}</div>
+              </div>);
+          })}</div>
+        )}
+      </Card>
+
+      <Modal open={!!form} onOpenChange={(o) => !o && setForm(null)} title={form === "new" ? "New task" : "Edit task"}>
+        {form && <TaskForm initial={form === "new" ? undefined : form} onSubmit={save} onCancel={() => setForm(null)} />}</Modal>
+      <Modal open={!!del} onOpenChange={(o) => !o && setDel(null)} title="Delete this task?">
+        <p className="text-sm text-subtle">"{del?.title}" will be permanently removed.</p>
+        <div className="mt-5 flex justify-end gap-2"><Button onClick={() => setDel(null)}>Cancel</Button>
+          <Button variant="primary" className="bg-danger" onClick={() => { if (del) remove("tasks", del.id); setDel(null); toast.success("Task deleted"); }}>Delete</Button></div></Modal>
+    </div>
+  );
+}
