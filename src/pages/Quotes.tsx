@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { format, parseISO } from "date-fns";
 import { toast } from "sonner";
-import { ArrowRightCircle, FileCheck2, FileText, Pencil, Plus, Printer, Search, Trash2 } from "lucide-react";
+import { ArrowRightCircle, FileCheck2, FileText, MessageCircle, Pencil, Plus, Printer, Search, Trash2 } from "lucide-react";
 import { Badge, Button, Card, EmptyState, Input } from "@/components/ui/primitives";
 import { Modal } from "@/components/ui/dialog";
 import { Field, sel } from "@/components/ui/form";
@@ -11,6 +11,7 @@ import { useExtras, type Quote, type QuoteStatus } from "@/lib/workspaceExtras";
 import { calcFee, CURRENCIES } from "@/lib/fees";
 import { convertAmount } from "@/lib/currency";
 import { money } from "@/lib/utils";
+import { openWhatsApp, quoteWhatsAppMessage } from "@/lib/whatsapp";
 
 const TONES: Record<QuoteStatus, "muted" | "primary" | "success" | "danger" | "warn"> = {
   draft: "muted",
@@ -283,6 +284,7 @@ export default function Quotes() {
             </div>
             <div className="flex justify-end gap-2">
               <Button onClick={() => setPreview(null)}>Close</Button>
+              <Button onClick={() => { const cp = preview.client ? extras.clientProfiles[preview.client.trim().toLowerCase()] : undefined; openWhatsApp(cp?.phone, quoteWhatsAppMessage(preview, data.settings.name)); }}><MessageCircle className="h-4 w-4 text-success" />Send on WhatsApp</Button>
               <Button variant="primary" onClick={() => printQuote(preview)}><Printer className="h-4 w-4" />Print / Save PDF</Button>
             </div>
           </div>

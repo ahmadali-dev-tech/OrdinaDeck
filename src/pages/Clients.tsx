@@ -1,12 +1,13 @@
 import { useMemo, useState } from "react";
 import { format, parseISO } from "date-fns";
 import { toast } from "sonner";
-import { Briefcase, Mail, Building2, Search, Users } from "lucide-react";
+import { Briefcase, Mail, Building2, MessageCircle, Phone, Search, Users } from "lucide-react";
 import { Badge, Button, Card, EmptyState, Input } from "@/components/ui/primitives";
 import { Modal } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/form";
 import { useStore } from "@/store/store";
 import { useExtras } from "@/lib/workspaceExtras";
+import { openWhatsApp } from "@/lib/whatsapp";
 import { convertAmount } from "@/lib/currency";
 import { money } from "@/lib/utils";
 import type { Order } from "@/store/types";
@@ -28,6 +29,7 @@ export default function Clients() {
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [email, setEmail] = useState("");
   const [company, setCompany] = useState("");
+  const [phone, setPhone] = useState("");
   const [notes, setNotes] = useState("");
   const base = data.settings.currency;
   const val = (amt: number, cur: string) =>
@@ -92,6 +94,7 @@ export default function Clients() {
     const p = extras.clientProfiles[c.key] || {};
     setEmail(p.email ?? "");
     setCompany(p.company ?? "");
+    setPhone(p.phone ?? "");
     setNotes(p.notes ?? "");
     setSelectedKey(c.key);
   };
@@ -99,7 +102,7 @@ export default function Clients() {
   const saveProfile = (e: React.FormEvent) => {
     e.preventDefault();
     if (!selected) return;
-    updateClientProfile(selected.key, { email: email.trim(), company: company.trim(), notes: notes.trim() });
+    updateClientProfile(selected.key, { email: email.trim(), company: company.trim(), phone: phone.trim(), notes: notes.trim() });
     toast.success("Client details saved");
   };
 
@@ -189,10 +192,16 @@ export default function Clients() {
               <Field label="Email">
                 <div className="relative"><Mail className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-subtle" /><Input type="email" className="pl-9" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="client@company.com" /></div>
               </Field>
+              <Field label="WhatsApp / Phone">
+                <div className="relative"><Phone className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-subtle" /><Input className="pl-9" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+923001234567" /></div>
+              </Field>
               <Field label="Client notes">
                 <textarea rows={2} className="w-full rounded-md border bg-surface px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Preferences, billing terms, timezone…" />
               </Field>
-              <Button type="submit" size="sm" variant="primary">Save client details</Button>
+              <div className="flex flex-wrap gap-2">
+                <Button type="submit" size="sm" variant="primary">Save client details</Button>
+                <Button type="button" size="sm" onClick={() => openWhatsApp(phone, `Hi ${selected.name}, reaching out from ${data.settings.name || "OrdinaDeck"}.`)}><MessageCircle className="h-3.5 w-3.5 text-success" />WhatsApp</Button>
+              </div>
             </form>
 
             <div>

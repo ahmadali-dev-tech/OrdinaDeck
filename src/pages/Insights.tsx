@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { BarChart3, Download, Sparkles } from "lucide-react";
+import { BarChart3, Download, MessageCircle, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { Button, Card, EmptyState, Input } from "@/components/ui/primitives";
 import { Section, Stat } from "@/components/dashboard/widgets";
@@ -10,6 +10,7 @@ import { useStore } from "@/store/store";
 import { computeInsights, insightsCsv, presetRange, type Preset } from "@/store/insights";
 import { useExtras } from "@/lib/workspaceExtras";
 import { buildWeeklyDigest } from "@/lib/digest";
+import { digestWhatsAppMessage, openWhatsApp } from "@/lib/whatsapp";
 import { downloadFile, toCsv } from "@/lib/csv";
 import { money } from "@/lib/utils";
 import { EXPORTS, exportCollection, stamp } from "@/lib/exportData";
@@ -58,6 +59,7 @@ export default function Insights() {
         </div>
         <div className="flex flex-wrap gap-2">
           <Button size="sm" variant="primary" onClick={() => { const d = buildWeeklyDigest(data, extras); nav("/assistant", { state: { prompt: d.prompt } }); }}><Sparkles className="h-4 w-4" />Weekly Digest</Button>
+          <Button size="sm" onClick={() => openWhatsApp(extras.whatsappPhone, digestWhatsAppMessage(buildWeeklyDigest(data, extras)))}><MessageCircle className="h-4 w-4 text-success" />WhatsApp Digest</Button>
           <Button size="sm" onClick={() => exportReport("monthly")}><Download className="h-4 w-4" />Monthly</Button>
           <Button size="sm" onClick={() => exportReport("marketplaces")}><Download className="h-4 w-4" />Marketplaces</Button>
           <Button size="sm" onClick={exportTransactions}><Download className="h-4 w-4" />Transactions</Button>

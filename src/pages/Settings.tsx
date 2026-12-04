@@ -3,11 +3,12 @@ import { toast } from "sonner";
 import {
   UserRound, SlidersHorizontal, Moon, Sun, Store, Bell,
   Download, ShieldCheck, LockKeyhole, LogOut, Plus, Trash2, Check,
-  ChevronRight, Sparkles, CircleHelp, Monitor, Database, Palette, RotateCcw
+  ChevronRight, Sparkles, CircleHelp, Monitor, Database, Palette, RotateCcw, MessageCircle
 } from "lucide-react";
 import { Card, Input, Button } from "@/components/ui/primitives";
 import { useStore } from "@/store/store";
 import { useExtras } from "@/lib/workspaceExtras";
+import { openWhatsApp } from "@/lib/whatsapp";
 import { CURRENCIES } from "@/lib/fees";
 import { VOICE_LANGS } from "@/lib/useVoice";
 import { useAuth } from "@/auth/AuthProvider";
@@ -57,7 +58,7 @@ function ExportSection() {
 export default function Settings() {
   const auth = useAuth();
   const { data, setSettings, pendingCount } = useStore();
-  const { extras, setTaxRate, setUseConversion, setExchangeRate, resetRates, setGoals } = useExtras();
+  const { extras, setTaxRate, setUseConversion, setExchangeRate, resetRates, setGoals, setWhatsAppSettings } = useExtras();
   const [signingOut, setSigningOut] = useState(false);
   const [active, setActive] = useState("profile");
   const [displayName, setDisplayName] = useState(data.settings.name);

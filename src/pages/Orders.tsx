@@ -2,12 +2,13 @@ import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { format, parseISO, startOfDay } from "date-fns";
 import { toast } from "sonner";
-import { ArrowDown, ArrowUp, Briefcase, ChevronLeft, ChevronRight, Clock, FileText, Pencil, Play, Plus, Search, Square, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Briefcase, ChevronLeft, ChevronRight, Clock, FileText, MessageCircle, Pencil, Play, Plus, Search, Square, Trash2 } from "lucide-react";
 import { Badge, Button, Card, EmptyState, Input } from "@/components/ui/primitives";
 import { Modal } from "@/components/ui/dialog";
 import { OrderForm, type OrderValues } from "@/components/orders/OrderForm";
 import { InvoiceModal } from "@/components/orders/InvoiceModal";
 import { AttachmentSection } from "@/components/ui/attachments";
+import { openWhatsApp, orderWhatsAppMessage } from "@/lib/whatsapp";
 import { useStore } from "@/store/store";
 import { calcFee } from "@/lib/fees";
 import { convertAmount } from "@/lib/currency";
@@ -272,6 +273,7 @@ export default function Orders() {
               {view.delivery !== "completed" && view.delivery !== "cancelled" && <Button size="sm" onClick={() => quick(view, { delivery: "completed" })}>Mark completed</Button>}
               {view.payment !== "paid" && view.delivery !== "cancelled" && <Button size="sm" onClick={() => quick(view, { payment: "paid" })}>Mark paid</Button>}
               <Button size="sm" onClick={() => setInvoiceOrder(view)}><FileText className="h-3.5 w-3.5" />Invoice PDF</Button>
+              <Button size="sm" onClick={() => { const cp = view.client ? extras.clientProfiles[view.client.trim().toLowerCase()] : undefined; openWhatsApp(cp?.phone, orderWhatsAppMessage(view, viewRemaining, data.settings.name)); }}><MessageCircle className="h-3.5 w-3.5 text-success" />WhatsApp</Button>
               <Button size="sm" onClick={() => { setForm(view); setViewId(null); }}><Pencil className="h-3.5 w-3.5" />Edit</Button>
               <Button size="sm" className="text-danger" onClick={() => setDelId(view.id)}><Trash2 className="h-3.5 w-3.5" />Delete</Button>
             </div>
