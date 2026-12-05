@@ -1,14 +1,15 @@
 // Scheduled Supabase Edge Function: sends automated reminders & weekly digest
 // simultaneously via CallMeBot (personal WhatsApp), Telegram Bot, and/or Meta WhatsApp Cloud API.
-// Deploy: supabase functions deploy whatsapp-reminders
+// Deploy: supabase functions deploy whatsapp-reminders --no-verify-jwt
 // Secrets:
-//   supabase secrets set TELEGRAM_BOT_TOKEN=... CRON_SECRET=...
+//   supabase secrets set TELEGRAM_BOT_TOKEN=... SERVICE_ROLE_KEY=... CRON_SECRET=...
 //   (Optional for Meta Cloud API: WHATSAPP_TOKEN=... WHATSAPP_PHONE_NUMBER_ID=...)
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
-const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+const SERVICE_ROLE_KEY =
+  Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? Deno.env.get("SERVICE_ROLE_KEY") ?? "";
 const TELEGRAM_BOT_TOKEN = Deno.env.get("TELEGRAM_BOT_TOKEN") ?? "";
 const WHATSAPP_TOKEN = Deno.env.get("WHATSAPP_TOKEN") ?? "";
 const PHONE_NUMBER_ID = Deno.env.get("WHATSAPP_PHONE_NUMBER_ID") ?? "";
@@ -25,13 +26,20 @@ async function sendCallMeBot(phone: string, apiKey: string, text: string) {
 
 async function sendTelegram(chatId: string, text: string) {
   if (!chatId || !TELEGRAM_BOT_TOKEN) return false;
-  const res = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
+  const url = `https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`;
+  const res = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ chat_id: chatId, text, parse_mode: "Markdown" }),
   });
-  if (!res.ok) console.error("Telegram error:", res.status, await res.text());
-  return res.ok;
+  if (res.ok) return true;
+  const fallback = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ chat_id: chatId, text }),
+  });
+  if (!fallback.ok) console.error("Telegram error:", fallback.status, await fallback.text());
+  return fallback.ok;
 }
 
 async function sendMetaWhatsApp(to: string, body: string) {
@@ -54,7 +62,9 @@ Deno.serve(async (req) => {
     return new Response("Missing Supabase service role env", { status: 500 });
   }
 
-  const sb = createClient(SUPABASE_URL, SERVICE_ROLE_KEY);
+  const sb = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
   const today = new Date().toISOString().slice(0, 10);
   const in3Days = new Date(Date.now() + 3 * 86400_000).toISOString().slice(0, 10);
   const isMonday = new Date().getUTCDay() === 1;

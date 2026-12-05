@@ -201,7 +201,7 @@ Deno.serve(async (req) => {
       sb.from("expense_transactions").select("amount, currency, category, payment_method, expense_date, notes").eq("user_id", match.user_id).order("expense_date", { ascending: false }).limit(50),
       sb.from("orders").select("title, client_name, marketplace, gross_amount, net_amount, currency, order_date, due_date, delivery_status, payment_status").eq("user_id", match.user_id).order("order_date", { ascending: false }).limit(30),
       sb.from("tasks").select("title, priority, due_date, is_done").eq("user_id", match.user_id).eq("is_done", false).limit(30),
-      sb.from("subscriptions").select("service_name, amount, currency, billing_cycle, next_billing_date, is_active").eq("user_id", match.user_id).eq("is_active", true).limit(30),
+      sb.from("subscriptions").select("name, amount, currency, billing_cycle, next_billing_date, status").eq("user_id", match.user_id).eq("status", "active").limit(30),
     ]);
 
     const snapshot: WorkspaceSnapshot = {
