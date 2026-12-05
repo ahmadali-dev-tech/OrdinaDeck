@@ -86,6 +86,9 @@ export interface WorkspaceExtras {
   monthlyRevenueGoal: number;
   monthlyHoursGoal: number;
   whatsappPhone: string;
+  callmebotApiKey: string;
+  telegramChatId: string;
+  telegramEnabled: boolean;
   whatsappTaskReminders: boolean;
   whatsappRenewalAlerts: boolean;
   whatsappWeeklyDigest: boolean;
@@ -108,6 +111,9 @@ const DEFAULT_EXTRAS: WorkspaceExtras = {
   monthlyRevenueGoal: 0,
   monthlyHoursGoal: 0,
   whatsappPhone: "",
+  callmebotApiKey: "",
+  telegramChatId: "",
+  telegramEnabled: true,
   whatsappTaskReminders: true,
   whatsappRenewalAlerts: true,
   whatsappWeeklyDigest: true,
@@ -147,7 +153,7 @@ interface ExtrasCtx {
   setExchangeRate: (currency: string, rateToBase: number) => void;
   resetRates: (baseCurrency: string) => void;
   setGoals: (revenueGoal: number, hoursGoal: number) => void;
-  setWhatsAppSettings: (patch: { whatsappPhone?: string; whatsappTaskReminders?: boolean; whatsappRenewalAlerts?: boolean; whatsappWeeklyDigest?: boolean }) => void;
+  setWhatsAppSettings: (patch: { whatsappPhone?: string; callmebotApiKey?: string; telegramChatId?: string; telegramEnabled?: boolean; whatsappTaskReminders?: boolean; whatsappRenewalAlerts?: boolean; whatsappWeeklyDigest?: boolean }) => void;
   updateClientProfile: (clientKey: string, profile: ClientProfile) => void;
   startTimer: (entityType: "order" | "task", entityId: string, label: string) => void;
   stopTimer: () => TimeLog | null;
@@ -204,7 +210,7 @@ export function ExtrasProvider({ children }: { children: ReactNode }) {
     void (async () => {
       try {
         const [prefsRes, clientsRes, logsRes, retainersRes, paymentsRes, quotesRes, attachRes] = await Promise.all([
-          sb.from("user_preferences").select("tax_rate_pct, use_conversion, exchange_rates, monthly_revenue_goal, monthly_hours_goal, whatsapp_phone, whatsapp_task_reminders, whatsapp_renewal_alerts, whatsapp_weekly_digest").eq("user_id", userId).maybeSingle(),
+          sb.from("user_preferences").select("tax_rate_pct, use_conversion, exchange_rates, monthly_revenue_goal, monthly_hours_goal, whatsapp_phone, callmebot_apikey, telegram_chat_id, telegram_enabled, whatsapp_task_reminders, whatsapp_renewal_alerts, whatsapp_weekly_digest").eq("user_id", userId).maybeSingle(),
           sb.from("client_profiles").select("client_key, email, company, phone, notes"),
           sb.from("time_logs").select("id, entity_type, entity_id, label, seconds, created_at").order("created_at", { ascending: false }),
           sb.from("retainers").select("id, source, amount, currency, billing_cycle, next_date, category, marketplace, status").order("next_date"),
@@ -225,6 +231,9 @@ export function ExtrasProvider({ children }: { children: ReactNode }) {
           if (prefsRes.data.monthly_revenue_goal !== undefined && prefsRes.data.monthly_revenue_goal !== null) next.monthlyRevenueGoal = Number(prefsRes.data.monthly_revenue_goal);
           if (prefsRes.data.monthly_hours_goal !== undefined && prefsRes.data.monthly_hours_goal !== null) next.monthlyHoursGoal = Number(prefsRes.data.monthly_hours_goal);
           if (prefsRes.data.whatsapp_phone !== undefined && prefsRes.data.whatsapp_phone !== null) next.whatsappPhone = String(prefsRes.data.whatsapp_phone);
+          if (prefsRes.data.callmebot_apikey !== undefined && prefsRes.data.callmebot_apikey !== null) next.callmebotApiKey = String(prefsRes.data.callmebot_apikey);
+          if (prefsRes.data.telegram_chat_id !== undefined && prefsRes.data.telegram_chat_id !== null) next.telegramChatId = String(prefsRes.data.telegram_chat_id);
+          if (prefsRes.data.telegram_enabled !== undefined && prefsRes.data.telegram_enabled !== null) next.telegramEnabled = !!prefsRes.data.telegram_enabled;
           if (prefsRes.data.whatsapp_task_reminders !== undefined && prefsRes.data.whatsapp_task_reminders !== null) next.whatsappTaskReminders = !!prefsRes.data.whatsapp_task_reminders;
           if (prefsRes.data.whatsapp_renewal_alerts !== undefined && prefsRes.data.whatsapp_renewal_alerts !== null) next.whatsappRenewalAlerts = !!prefsRes.data.whatsapp_renewal_alerts;
           if (prefsRes.data.whatsapp_weekly_digest !== undefined && prefsRes.data.whatsapp_weekly_digest !== null) next.whatsappWeeklyDigest = !!prefsRes.data.whatsapp_weekly_digest;
@@ -337,6 +346,9 @@ export function ExtrasProvider({ children }: { children: ReactNode }) {
         setExtras((s) => ({ ...s, ...patch }));
         const row: Record<string, unknown> = {};
         if (patch.whatsappPhone !== undefined) row.whatsapp_phone = patch.whatsappPhone.trim();
+        if (patch.callmebotApiKey !== undefined) row.callmebot_apikey = patch.callmebotApiKey.trim();
+        if (patch.telegramChatId !== undefined) row.telegram_chat_id = patch.telegramChatId.trim();
+        if (patch.telegramEnabled !== undefined) row.telegram_enabled = patch.telegramEnabled;
         if (patch.whatsappTaskReminders !== undefined) row.whatsapp_task_reminders = patch.whatsappTaskReminders;
         if (patch.whatsappRenewalAlerts !== undefined) row.whatsapp_renewal_alerts = patch.whatsappRenewalAlerts;
         if (patch.whatsappWeeklyDigest !== undefined) row.whatsapp_weekly_digest = patch.whatsappWeeklyDigest;

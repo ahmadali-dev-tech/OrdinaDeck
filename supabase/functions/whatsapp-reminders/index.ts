@@ -1,36 +1,49 @@
-// Scheduled Supabase Edge Function: sends automated WhatsApp reminders & weekly digest
+// Scheduled Supabase Edge Function: sends automated reminders & weekly digest
+// simultaneously via CallMeBot (personal WhatsApp), Telegram Bot, and/or Meta WhatsApp Cloud API.
 // Deploy: supabase functions deploy whatsapp-reminders
 // Secrets:
-//   supabase secrets set WHATSAPP_TOKEN=... WHATSAPP_PHONE_NUMBER_ID=... CRON_SECRET=...
-// Trigger via Supabase Cron (pg_cron + pg_net) daily with header: Authorization: Bearer <CRON_SECRET>
+//   supabase secrets set TELEGRAM_BOT_TOKEN=... CRON_SECRET=...
+//   (Optional for Meta Cloud API: WHATSAPP_TOKEN=... WHATSAPP_PHONE_NUMBER_ID=...)
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+const TELEGRAM_BOT_TOKEN = Deno.env.get("TELEGRAM_BOT_TOKEN") ?? "";
 const WHATSAPP_TOKEN = Deno.env.get("WHATSAPP_TOKEN") ?? "";
 const PHONE_NUMBER_ID = Deno.env.get("WHATSAPP_PHONE_NUMBER_ID") ?? "";
 const CRON_SECRET = Deno.env.get("CRON_SECRET") ?? "";
 
-async function sendWhatsAppText(to: string, body: string) {
+async function sendCallMeBot(phone: string, apiKey: string, text: string) {
+  const clean = phone.replace(/[^\d]/g, "");
+  if (!clean || !apiKey) return false;
+  const url = `https://api.callmebot.com/whatsapp.php?phone=${encodeURIComponent(clean)}&text=${encodeURIComponent(text)}&apikey=${encodeURIComponent(apiKey)}`;
+  const res = await fetch(url);
+  if (!res.ok) console.error("CallMeBot error:", res.status, await res.text());
+  return res.ok;
+}
+
+async function sendTelegram(chatId: string, text: string) {
+  if (!chatId || !TELEGRAM_BOT_TOKEN) return false;
+  const res = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ chat_id: chatId, text, parse_mode: "Markdown" }),
+  });
+  if (!res.ok) console.error("Telegram error:", res.status, await res.text());
+  return res.ok;
+}
+
+async function sendMetaWhatsApp(to: string, body: string) {
   const clean = to.replace(/[^\d]/g, "");
-  if (!clean || !WHATSAPP_TOKEN || !PHONE_NUMBER_ID) return;
+  if (!clean || !WHATSAPP_TOKEN || !PHONE_NUMBER_ID) return false;
   const res = await fetch(`https://graph.facebook.com/v21.0/${PHONE_NUMBER_ID}/messages`, {
     method: "POST",
-    headers: {
-      Authorization: `Bearer ${WHATSAPP_TOKEN}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      messaging_product: "whatsapp",
-      to: clean,
-      type: "text",
-      text: { body },
-    }),
+    headers: { Authorization: `Bearer ${WHATSAPP_TOKEN}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ messaging_product: "whatsapp", to: clean, type: "text", text: { body } }),
   });
-  if (!res.ok) {
-    console.error("WhatsApp API error:", res.status, await res.text());
-  }
+  if (!res.ok) console.error("WhatsApp API error:", res.status, await res.text());
+  return res.ok;
 }
 
 Deno.serve(async (req) => {
@@ -48,13 +61,18 @@ Deno.serve(async (req) => {
 
   const { data: users, error } = await sb
     .from("user_preferences")
-    .select("user_id, base_currency, whatsapp_phone, whatsapp_task_reminders, whatsapp_renewal_alerts, whatsapp_weekly_digest")
-    .neq("whatsapp_phone", "");
+    .select("user_id, base_currency, whatsapp_phone, callmebot_apikey, telegram_chat_id, telegram_enabled, whatsapp_task_reminders, whatsapp_renewal_alerts, whatsapp_weekly_digest");
 
   if (error) return new Response(error.message, { status: 500 });
 
-  let sent = 0;
+  let sentWhatsApp = 0;
+  let sentTelegram = 0;
+
   for (const pref of users ?? []) {
+    const hasWhatsApp = !!(pref.whatsapp_phone && (pref.callmebot_apikey || (WHATSAPP_TOKEN && PHONE_NUMBER_ID)));
+    const hasTelegram = !!(pref.telegram_enabled && pref.telegram_chat_id && TELEGRAM_BOT_TOKEN);
+    if (!hasWhatsApp && !hasTelegram) continue;
+
     const lines: string[] = [];
 
     if (pref.whatsapp_task_reminders) {
@@ -100,13 +118,21 @@ Deno.serve(async (req) => {
       lines.push(`*Weekly Revenue:* ${total.toFixed(2)} ${pref.base_currency}`);
     }
 
-    if (lines.length) {
-      await sendWhatsAppText(pref.whatsapp_phone, `*OrdinaDeck Reminder*\n\n${lines.join("\n")}`);
-      sent++;
+    if (!lines.length) continue;
+    const message = `*OrdinaDeck Reminder*\n\n${lines.join("\n")}`;
+
+    if (pref.whatsapp_phone && pref.callmebot_apikey) {
+      if (await sendCallMeBot(pref.whatsapp_phone, pref.callmebot_apikey, message)) sentWhatsApp++;
+    } else if (pref.whatsapp_phone && WHATSAPP_TOKEN && PHONE_NUMBER_ID) {
+      if (await sendMetaWhatsApp(pref.whatsapp_phone, message)) sentWhatsApp++;
+    }
+
+    if (hasTelegram) {
+      if (await sendTelegram(pref.telegram_chat_id, message)) sentTelegram++;
     }
   }
 
-  return new Response(JSON.stringify({ ok: true, sent }), {
+  return new Response(JSON.stringify({ ok: true, sentWhatsApp, sentTelegram }), {
     headers: { "Content-Type": "application/json" },
   });
 });

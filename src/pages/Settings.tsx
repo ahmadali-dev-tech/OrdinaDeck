@@ -164,13 +164,22 @@ export default function Settings() {
           <Card id="settings-notifications" className="scroll-mt-5 rounded-2xl p-5 sm:p-6">
             <SectionHeading eyebrow="Stay informed" title="Notifications" description="Control optional browser alerts. In-app reminders and renewal alerts continue to appear while OrdinaDeck is open." icon={Bell} />
             <NotificationsRow />
-            <SettingRow title="WhatsApp number" description="Include country code (e.g. +923001234567) for reminders, weekly digests, and two-way AI bot linking.">
+            <SettingRow title="WhatsApp number (CallMeBot)" description="Include country code (e.g. +923001234567). Works with instant wa.me buttons and CallMeBot reminders.">
               <div className="flex gap-2">
                 <Input className="h-9 w-48 text-xs" placeholder="+923001234567" value={extras.whatsappPhone} onChange={(e) => setWhatsAppSettings({ whatsappPhone: e.target.value })} />
                 <Button size="sm" variant="outline" disabled={!extras.whatsappPhone.trim()} onClick={() => openWhatsApp(extras.whatsappPhone, `Hi! OrdinaDeck WhatsApp reminders are connected for ${data.settings.name || "my workspace"}.`)}><MessageCircle className="h-3.5 w-3.5 text-success" />Test</Button>
               </div>
             </SettingRow>
-            <SettingRow title="Automated WhatsApp alerts" description="Choose which reminders the scheduled Edge Function sends when WhatsApp Cloud API is configured." last>
+            <SettingRow title="CallMeBot API key" description='Optional free personal WhatsApp alerts: message "I allow callmebot to send me messages" to +34 644 71 81 99 on WhatsApp to get your key.'>
+              <Input className="h-9 w-48 text-xs" placeholder="CallMeBot API key" value={extras.callmebotApiKey} onChange={(e) => setWhatsAppSettings({ callmebotApiKey: e.target.value })} />
+            </SettingRow>
+            <SettingRow title="Telegram Bot Chat ID" description="For free automated reminders + two-way AI commands: message /start to your Telegram bot and paste your Chat ID here.">
+              <div className="flex items-center gap-3">
+                <Input className="h-9 w-40 text-xs" placeholder="e.g. 123456789" value={extras.telegramChatId} onChange={(e) => setWhatsAppSettings({ telegramChatId: e.target.value })} />
+                <label className="flex items-center gap-1.5 text-xs"><input type="checkbox" className="h-3.5 w-3.5" checked={extras.telegramEnabled} onChange={(e) => setWhatsAppSettings({ telegramEnabled: e.target.checked })} />Active</label>
+              </div>
+            </SettingRow>
+            <SettingRow title="Automated alert topics" description="Sent simultaneously to CallMeBot (WhatsApp) and Telegram Bot when configured." last>
               <div className="flex flex-wrap gap-3 text-xs">
                 <label className="flex items-center gap-1.5"><input type="checkbox" className="h-3.5 w-3.5" checked={extras.whatsappTaskReminders} onChange={(e) => setWhatsAppSettings({ whatsappTaskReminders: e.target.checked })} />Tasks</label>
                 <label className="flex items-center gap-1.5"><input type="checkbox" className="h-3.5 w-3.5" checked={extras.whatsappRenewalAlerts} onChange={(e) => setWhatsAppSettings({ whatsappRenewalAlerts: e.target.checked })} />Renewals</label>
