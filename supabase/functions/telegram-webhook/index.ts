@@ -7,7 +7,8 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
-const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+const SERVICE_ROLE_KEY =
+  Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? Deno.env.get("SERVICE_ROLE_KEY") ?? "";
 const BOT_TOKEN = Deno.env.get("TELEGRAM_BOT_TOKEN") ?? "";
 const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY") ?? "";
 const GEMINI_MODEL = Deno.env.get("GEMINI_MODEL") ?? "gemini-2.5-flash-lite";
@@ -65,12 +66,27 @@ Deno.serve(async (req) => {
     return new Response("OK", { status: 200 });
   }
 
-  const sb = createClient(SUPABASE_URL, SERVICE_ROLE_KEY);
-  const { data: match } = await sb
+  if (!SUPABASE_URL || !SERVICE_ROLE_KEY) {
+    await sendTelegram(chatId, "Server config error: missing SUPABASE_URL or SERVICE_ROLE_KEY.");
+    return new Response("OK", { status: 200 });
+  }
+
+  const sb = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+
+  const { data: match, error: matchErr } = await sb
     .from("user_preferences")
     .select("user_id, base_currency")
     .eq("telegram_chat_id", String(chatId))
+    .limit(1)
     .maybeSingle();
+
+  if (matchErr) {
+    console.error("user_preferences lookup error:", matchErr);
+    await sendTelegram(chatId, `Database lookup error: ${matchErr.message}`);
+    return new Response("OK", { status: 200 });
+  }
 
   if (!match) {
     await sendTelegram(
