@@ -28,7 +28,20 @@ async function sendTelegram(chatId: string | number, text: string) {
   }
 }
 
-async function callGemini(prompt: string, currency: string, today: string): Promise<{
+interface WorkspaceSnapshot {
+  income: Record<string, unknown>[];
+  expenses: Record<string, unknown>[];
+  orders: Record<string, unknown>[];
+  tasks: Record<string, unknown>[];
+  subscriptions: Record<string, unknown>[];
+}
+
+async function callGemini(
+  prompt: string,
+  currency: string,
+  today: string,
+  snapshot: WorkspaceSnapshot
+): Promise<{
   reply?: string;
   actions?: {
     type: "income" | "expense" | "task" | "order" | "note";
@@ -48,18 +61,24 @@ async function callGemini(prompt: string, currency: string, today: string): Prom
 
   const models = [
     GEMINI_MODEL,
+    "gemini-3.5-flash-lite",
     "gemini-2.5-flash",
     "gemini-2.0-flash",
     "gemini-2.5-flash-lite",
-    "gemini-3.5-flash-lite",
     "gemini-1.5-flash",
   ].filter(Boolean);
 
   const sys = `You are OrdinaDeck's Telegram assistant for a freelancer. Today is ${today}. Base currency is ${currency}.
-If the user describes income received, an expense/renewal paid, a new order, a task/reminder, or a note, extract them into "actions" as JSON.
-Return ONLY valid JSON matching:
+
+You have live read access to the user's OrdinaDeck database snapshot below:
+${JSON.stringify(snapshot)}
+
+Rules:
+1. If the user asks a question about their income, sources/resources, expenses, orders, tasks, or subscriptions, answer accurately using ONLY the database snapshot above (include exact amounts, currencies, sources/marketplaces, and dates). Never say you don't have access to their database. If there are genuinely 0 matching records in the snapshot, say so clearly.
+2. If the user describes NEW income received, an expense/renewal paid, a new order, a task/reminder, or a note to log, extract them into "actions" as JSON (and keep "reply" short).
+3. Return ONLY valid JSON matching:
 {
-  "reply": "Short helpful message or answer if no actions",
+  "reply": "Helpful answer using the snapshot, or confirmation if no actions",
   "actions": [
     { "type": "income"|"expense"|"task"|"order"|"note", "title": "...", "source": "...", "client": "...", "category": "...", "marketplace": "Direct|Upwork|Fiverr|...", "amount": 100, "currency": "${currency}", "date": "YYYY-MM-DD", "dueDate": "YYYY-MM-DD", "notes": "..." }
   ]
@@ -75,7 +94,7 @@ Return ONLY valid JSON matching:
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: sys }] },
           contents: [{ role: "user", parts: [{ text: prompt }] }],
-          generationConfig: { responseMimeType: "application/json", maxOutputTokens: 1000 },
+          generationConfig: { responseMimeType: "application/json", maxOutputTokens: 1200 },
         }),
       }
     );
@@ -111,7 +130,7 @@ Deno.serve(async (req) => {
   if (text === "/start" || text.toLowerCase() === "id") {
     await sendTelegram(
       chatId,
-      `Welcome to *OrdinaDeck*!\n\nYour Telegram Chat ID is:\n\`${chatId}\`\n\nPaste this ID in *OrdinaDeck → Settings → Notifications → Telegram Bot Chat ID*.\n\nCommands:\n• \`/summary\` — Active orders & open tasks\n• \`/add <task>\` — Create a new task\n• Or send natural language (e.g. "Received $500 from Upwork, remind me to submit tomorrow")`
+      `Welcome to *OrdinaDeck*!\n\nYour Telegram Chat ID is:\n\`${chatId}\`\n\nPaste this ID in *OrdinaDeck → Settings → Notifications → Telegram Bot Chat ID*.\n\nCommands:\n• \`/summary\` — Active orders & open tasks\n• \`/add <task>\` — Create a new task\n• Ask questions (e.g. "What income did I receive this month?") or log items in natural language!`
     );
     return new Response("OK", { status: 200 });
   }
@@ -177,8 +196,25 @@ Deno.serve(async (req) => {
     }
   } else {
     const cur = match.base_currency || "USD";
-    const parsed = await callGemini(text, cur, today);
+    const [incRes, expRes, ordRes, tskRes, subRes] = await Promise.all([
+      sb.from("income_transactions").select("amount, currency, source, category, marketplace, payment_date, notes").eq("user_id", match.user_id).order("payment_date", { ascending: false }).limit(50),
+      sb.from("expense_transactions").select("amount, currency, category, payment_method, expense_date, notes").eq("user_id", match.user_id).order("expense_date", { ascending: false }).limit(50),
+      sb.from("orders").select("title, client_name, marketplace, gross_amount, net_amount, currency, order_date, due_date, delivery_status, payment_status").eq("user_id", match.user_id).order("order_date", { ascending: false }).limit(30),
+      sb.from("tasks").select("title, priority, due_date, is_done").eq("user_id", match.user_id).eq("is_done", false).limit(30),
+      sb.from("subscriptions").select("service_name, amount, currency, billing_cycle, next_billing_date, is_active").eq("user_id", match.user_id).eq("is_active", true).limit(30),
+    ]);
+
+    const snapshot: WorkspaceSnapshot = {
+      income: incRes.data ?? [],
+      expenses: expRes.data ?? [],
+      orders: ordRes.data ?? [],
+      tasks: tskRes.data ?? [],
+      subscriptions: subRes.data ?? [],
+    };
+
+    const parsed = await callGemini(text, cur, today, snapshot);
     const saved: string[] = [];
+    const errors: string[] = [];
 
     for (const act of parsed.actions ?? []) {
       const c = (act.currency || cur).toUpperCase().slice(0, 3);
@@ -195,6 +231,7 @@ Deno.serve(async (req) => {
           notes: act.notes || "",
         });
         if (!error) saved.push(`✓ Income: ${amt} ${c} (${act.source || act.title || "Client"})`);
+        else errors.push(`Income error: ${error.message}`);
       } else if (act.type === "expense" && amt > 0) {
         const { error } = await sb.from("expense_transactions").insert({
           user_id: match.user_id,
@@ -207,6 +244,7 @@ Deno.serve(async (req) => {
           recurring: false,
         });
         if (!error) saved.push(`✓ Expense: ${amt} ${c} (${act.title || act.category || "Expense"})`);
+        else errors.push(`Expense error: ${error.message}`);
       } else if (act.type === "order" && amt > 0) {
         const { error } = await sb.from("orders").insert({
           user_id: match.user_id,
@@ -225,6 +263,7 @@ Deno.serve(async (req) => {
           notes: act.notes || "",
         });
         if (!error) saved.push(`✓ Order: ${act.title || "New Order"} (${amt} ${c})`);
+        else errors.push(`Order error: ${error.message}`);
       } else if (act.type === "task" && (act.title || act.notes)) {
         const title = act.title || act.notes || "Task";
         const { error } = await sb.from("tasks").insert({
@@ -237,6 +276,7 @@ Deno.serve(async (req) => {
           due_date: act.dueDate || act.date || null,
         });
         if (!error) saved.push(`✓ Task: ${title}${act.dueDate || act.date ? ` (due ${act.dueDate || act.date})` : ""}`);
+        else errors.push(`Task error: ${error.message}`);
       } else if (act.type === "note" && (act.notes || act.title)) {
         const { error } = await sb.from("notes").insert({
           user_id: match.user_id,
@@ -245,11 +285,14 @@ Deno.serve(async (req) => {
           category: act.category || "General",
         });
         if (!error) saved.push(`✓ Note: ${act.title || "Saved"}`);
+        else errors.push(`Note error: ${error.message}`);
       }
     }
 
     if (saved.length > 0) {
       await sendTelegram(chatId, `*Saved to OrdinaDeck:*\n${saved.join("\n")}`);
+    } else if (errors.length > 0) {
+      await sendTelegram(chatId, errors.join("\n"));
     } else {
       await sendTelegram(chatId, parsed.reply || "Done.");
     }
