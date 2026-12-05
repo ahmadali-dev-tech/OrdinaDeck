@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
   UserRound, SlidersHorizontal, Moon, Sun, Store, Bell,
@@ -6,7 +6,7 @@ import {
   ChevronRight, Sparkles, CircleHelp, Monitor, Database, Palette, RotateCcw,
   MessageCircle, Send, ExternalLink, Bot, CheckCircle2, Terminal,
   Coins, Target, Percent, Mic, FileSpreadsheet, HardDriveDownload, Info,
-  Eye, EyeOff, Copy, KeyRound, ShieldAlert, Smartphone, X, Pencil
+  Eye, EyeOff, Copy, KeyRound, ShieldAlert, Smartphone, X, Pencil, Laptop, MapPin, Clock, RefreshCw
 } from "lucide-react";
 import { Card, Input, Button } from "@/components/ui/primitives";
 import { useStore } from "@/store/store";
@@ -16,6 +16,7 @@ import { CURRENCIES } from "@/lib/fees";
 import { VOICE_LANGS } from "@/lib/useVoice";
 import { useAuth } from "@/auth/AuthProvider";
 import { supabase } from "@/lib/supabase";
+import { getDeviceId, registerCurrentDevice, revokeDeviceSession, revokeOtherDeviceSessions, type DeviceSession } from "@/lib/deviceSessions";
 import { clearCachedDataIfSynced } from "@/store/offlineDb";
 import { EXPORTS, exportBackup, exportCollection } from "@/lib/exportData";
 
@@ -355,6 +356,173 @@ function PasswordRow() {
         {busy ? "Updating password…" : "Update password"}
       </Button>
     </form>
+  );
+}
+
+function formatSessionTime(iso: string) {
+  try {
+    return new Date(iso).toLocaleString(undefined, {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+    });
+  } catch {
+    return iso;
+  }
+}
+
+function ActiveDevicesPanel() {
+  const auth = useAuth();
+  const [sessions, setSessions] = useState<DeviceSession[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [revokingAll, setRevokingAll] = useState(false);
+  const currentDeviceId = getDeviceId();
+
+  const load = async () => {
+    setLoading(true);
+    try {
+      const list = await registerCurrentDevice(false);
+      setSessions(list);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (auth.enabled && auth.userId) void load();
+    else setLoading(false);
+  }, [auth.enabled, auth.userId]);
+
+  if (!auth.enabled) return null;
+
+  const otherCount = sessions.filter((x) => x.device_id !== currentDeviceId).length;
+
+  return (
+    <div className="mt-4 rounded-2xl border border-border/80 bg-surface p-4 shadow-sm">
+      <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-3">
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary-soft text-primary">
+            <Laptop className="h-3.5 w-3.5" />
+          </div>
+          <div>
+            <div className="flex items-center gap-2">
+              <p className="text-xs font-bold">Logged-in Devices</p>
+              <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-subtle">
+                {sessions.length} active
+              </span>
+            </div>
+            <p className="text-[10px] text-subtle">See every device using your account, its location, login time, and sign out remotely.</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button size="sm" variant="ghost" disabled={loading} onClick={() => void load()}>
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+            Refresh
+          </Button>
+          {otherCount > 0 && (
+            <Button
+              size="sm"
+              variant="outline"
+              className="whitespace-nowrap"
+              disabled={revokingAll}
+              onClick={async () => {
+                setRevokingAll(true);
+                try {
+                  const next = await revokeOtherDeviceSessions();
+                  setSessions(next);
+                  toast.success("Signed out all other devices");
+                } catch (e) {
+                  toast.error((e as Error).message);
+                } finally {
+                  setRevokingAll(false);
+                }
+              }}
+            >
+              {revokingAll ? "Signing out…" : `Log out ${otherCount} other`}
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {loading && !sessions.length ? (
+        <p className="py-4 text-center text-xs text-subtle">Loading active devices…</p>
+      ) : !sessions.length ? (
+        <p className="py-4 text-center text-xs text-subtle">No active device records found yet. Run the latest SQL migration to enable device tracking.</p>
+      ) : (
+        <div className="space-y-2.5">
+          {sessions.map((item) => {
+            const isCurrent = item.device_id === currentDeviceId;
+            const isMobile = /iPhone|iPad|Android/i.test(item.os || item.device_name);
+            const DeviceIcon = isMobile ? Smartphone : Laptop;
+            return (
+              <div
+                key={item.device_id}
+                className={`flex flex-col gap-3 rounded-xl border p-3 sm:flex-row sm:items-center sm:justify-between ${
+                  isCurrent ? "border-indigo-500/25 bg-indigo-500/[0.04]" : "border-border/70 bg-muted/20"
+                }`}
+              >
+                <div className="flex items-start gap-3">
+                  <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+                    isCurrent ? "bg-primary-soft text-primary" : "bg-muted text-subtle"
+                  }`}>
+                    <DeviceIcon className="h-4 w-4" />
+                  </div>
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="text-xs font-bold text-fg">{item.device_name}</p>
+                      {isCurrent && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
+                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                          This device
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-subtle">
+                      <span className="inline-flex items-center gap-1">
+                        <MapPin className="h-3 w-3 shrink-0 text-primary" />
+                        {item.location || "Unknown location"}
+                        {item.ip_address ? ` (${item.ip_address})` : ""}
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <Clock className="h-3 w-3 shrink-0" />
+                        Logged in: {formatSessionTime(item.logged_in_at)}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {!isCurrent && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="shrink-0 whitespace-nowrap"
+                    disabled={busyId === item.device_id}
+                    onClick={async () => {
+                      setBusyId(item.device_id);
+                      try {
+                        const next = await revokeDeviceSession(item.device_id);
+                        setSessions(next);
+                        toast.success(`Logged out ${item.device_name}`);
+                      } catch (e) {
+                        toast.error((e as Error).message);
+                      } finally {
+                        setBusyId(null);
+                      }
+                    }}
+                  >
+                    <LogOut className="h-3.5 w-3.5" />
+                    {busyId === item.device_id ? "Logging out…" : "Log out"}
+                  </Button>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -730,6 +898,8 @@ export default function Settings() {
                   )}
                 </div>
               </div>
+
+              <ActiveDevicesPanel />
             </div>
           </Card>
 
