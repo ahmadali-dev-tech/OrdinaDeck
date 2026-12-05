@@ -1,147 +1,258 @@
 # OrdinaDeck
 
-**OrdinaDeck** is an AI-powered freelancer business management SaaS platform built with React, TypeScript, Vite, Tailwind CSS, and Supabase. It brings together client orders, quotes, CRM, tasks, calendar, rich-text notes, income, retainers, expenses, subscriptions, time tracking, invoicing, and natural-language AI commands in one offline-capable workspace.
+**OrdinaDeck** is an AI-powered freelance business workspace that brings orders, quotes, clients, tasks, time tracking, income, expenses, subscriptions, analytics, and two-way Telegram/WhatsApp automation into a single offline-first web app.
+
+Whether you work on Fiverr, Upwork, Freelancer.com, PeoplePerHour, or with direct clients, OrdinaDeck lets you manage your entire freelance business from the web app, by voice, or directly from Telegram.
 
 ---
 
-## What You Can Do in OrdinaDeck
+## Table of Contents
 
-### 1. Dashboard (`/`)
-- **Daily Overview & Quick Actions**: Personalized greeting, live workspace summary (active orders, overdue tasks, outstanding balance), and one-click shortcuts for **New order**, **Add income**, and **New task**.
-- **Inline AI & Voice Bar**: Type or speak multi-part updates directly from the dashboard (e.g., *"Received $500 from Upwork, renewed Figma for $15, remind me to submit the project tomorrow"*) and send them straight to the AI Command Center.
-- **Financial Overview (`Week`, `Month`, `Quarter`, `Year`)**:
-  - Tracks **Total earnings**, **Total expenses**, **Net profit** (with percentage change vs. the previous equal period), **Outstanding payments** (automatically deducting recorded partial/milestone payments), and **Monthly subscriptions**.
-  - **Tax Set-Aside Estimator**: When an estimated tax rate is set in Settings, displays **Estimated tax set-aside** and **After-tax profit**.
-  - **Multi-Currency Conversion**: Converts foreign-currency records into your base currency using your configured exchange rates.
-- **Monthly Goals & Daily Pace**: Live progress bars for **Monthly revenue goal** and **Monthly billable hours goal**, showing the exact daily target needed for the remaining days of the month.
-- **Charts & Operational Digests**:
-  - *Income vs. Expenses* bar chart, *Earnings by Platform* breakdown, and *6-Month Profit Trend* line chart.
-  - *Recent Transactions*, *Recent Orders*, *Upcoming Tasks*, *Overdue Tasks*, *Recent Notes*, and *Upcoming Renewals (14 days)*.
-
-### 2. Orders (`/orders`)
-- **Full Order Lifecycle**: Track orders across `pending`, `active`, `completed`, and `cancelled` delivery states and `unpaid`, `partial`, and `paid` payment states.
-- **Live Marketplace Fee Calculator**: Automatically computes platform fees and net earnings from your marketplace presets (Fiverr, Upwork, Freelancer.com, PeoplePerHour, Direct, or custom presets), with per-order override support.
-- **Automatic Income Sync**: Marking an order **paid** automatically creates (and keeps synced) a linked Income transaction for its net amount, respecting database foreign-key integrity.
-- **Partial Payments & Milestones**: Record deposits and milestone payments (e.g., *50% Deposit*) inside any order's detail drawer, with optional automatic Income logging and exact remaining-balance calculation.
-- **Time Tracking & Effective Hourly Rate**: Start/stop a live stopwatch or log manual minutes on any order to see total time tracked and your **effective hourly rate** (`net ÷ hours`).
-- **Invoice PDF Generator**: Generate a clean, printable/PDF invoice directly from any order with customizable invoice number, client profile details, and optional platform-fee deduction toggle.
-- **Brief & Deliverable Attachments**: Upload, preview/download, and remove files attached to an order via Supabase Storage (or local storage in Local mode).
-
-### 3. Quotes & Proposals (`/quotes`)
-- **Proposal Drafting**: Create client quotes with title, client name, marketplace, scope of work, gross amount, currency, estimated fee %, validity date, and status (`draft`, `sent`, `accepted`, `declined`, `converted`).
-- **PDF Quote Export**: Preview and print/save any proposal as a formatted PDF.
-- **1-Click Convert to Order**: Convert any quote into an active Order with one click, carrying over scope, pricing, client, and marketplace settings.
-
-### 4. Clients Directory (`/clients`)
-- **Automatic CRM Aggregation**: Automatically groups all orders and income entries by client, showing total orders, active projects, total net revenue, exact outstanding balance (with partial payments deducted), and last activity date.
-- **Client Profiles**: Click any client to store and sync their **Company**, **Email**, and **Client Notes**, and inspect their full order history.
-
-### 5. Tasks (`/tasks`)
-- **Quick Add & Full Task Form**: Capture tasks with title, work/personal type, priority (`low`, `medium`, `high`), category, event type, due date, and datetime reminder.
-- **List & Kanban Board Views**: Switch between a filterable list view (`All`, `Today`, `Upcoming`, `Overdue`, `Completed`) and a drag-and-drop 3-column Kanban board (`To do`, `In progress`, `Done`).
-- **Live Task Timer**: Start/stop a timer directly on any open task and view total tracked duration on the task card.
-- **Reminders**: In-app and optional browser desktop notifications for scheduled task reminders.
-
-### 6. Calendar (`/calendar`)
-- **Unified Schedule**: Automatically displays Task due dates, active Order deadlines, and active Subscription renewal dates in a monthly grid.
-- **Event Type Filters & Day Agenda**: Filter by event type, click any day to inspect scheduled items, toggle task completion inline, or add new calendar events directly to a selected date.
-
-### 7. Notes (`/notes`)
-- **Rich-Text Workspace**: Split-pane note list and distraction-free editor supporting Bold, Italic, Underline, Headings, Bulleted/Numbered Lists, Blockquotes, Links, and formatting cleanup.
-- **Organization & Auto-Save**: Pin important notes, categorize (`General`, `Ideas`, `Clients`, `Admin`, or custom), search full text, and auto-save changes.
-- **Note Attachments**: Attach reference files or documents directly to any note.
-
-### 8. Income (`/income`) & Recurring Retainers
-- **Income Ledger**: Record client payments, filter by category/marketplace/date range, and view monthly bar charts and marketplace breakdowns. Order-linked income entries are protected so they stay in sync with their source order.
-- **Recurring Retainers**: Set up weekly, monthly, quarterly, or yearly client retainers, monitor your **Monthly Retainer Run Rate**, pause/resume retainers, and click **Record payment** to log an income entry and advance the next billing date in one click.
-
-### 9. Expenses (`/expenses`)
-- **Expense Tracking**: Log one-time or recurring business expenses (`weekly`, `monthly`, `quarterly`, `yearly`) by category and payment method, with monthly trend and category breakdown charts.
-- **Receipt Attachments**: Attach receipt images or PDFs directly inside any expense record.
-
-### 10. Subscriptions (`/subscriptions`)
-- **Recurring Tool Tracker**: Track software and service subscriptions with billing cycle, next billing date, reminder window, and **Monthly / Annual Run Rate**.
-- **Upcoming Renewals & 1-Click Renew**: Highlight subscriptions renewing within 30 days (including overdue renewals), mark renewed in one click (advances the next billing date and logs an expense), or cancel/reactivate anytime.
-
-### 11. AI Assistant (`/assistant`) & Voice Commands
-- **Natural-Language Command Center**: Type or speak commands in **English**, **Urdu**, **Roman Urdu**, or **Hinglish** to create orders, income, expenses, subscriptions, tasks, notes, or update existing orders—plus ask financial questions (e.g., *"How much profit did I make this week?"*).
-- **Human-in-the-Loop Review Cards**: The AI never saves anything automatically. Every proposed action renders as an editable **Proposal Card** with validation and ambiguity checks; confirm individually or **Confirm all valid** at once.
-- **Voice Input**: Live browser speech recognition with transcript review/editing before sending.
-- **1-Click Weekly Business Digest**: Generate a structured 7-day summary covering revenue, expenses, profit, billable hours, top-earning client, overdue tasks, and upcoming renewals with prioritized next actions.
-
-### 12. Insights (`/insights`)
-- **Flexible Reporting**: Analyze performance across `This month`, `30 days`, `Quarter`, `Year`, `12 months`, or a `Custom` date range (up to 10 years), compared against the previous equal-length period.
-- **Deep Metrics**: Income, expenses, net profit, platform fees paid, highest-earning platform, monthly income growth, **Effective Hourly Rate**, **Estimated Tax Set-Aside & After-Tax Profit**, and subscription spend.
-- **Charts, Tables & CSV Exports**: Monthly comparison charts, category/marketplace bar lists, detailed Marketplace & Monthly summary tables, **Weekly Digest** launcher, and UTF-8 BOM CSV exports (monthly, marketplaces, and transactions).
-
-### 13. Global Command Palette (`⌘K` / `/`) & Topbar
-- **Keyboard-First Launcher**: Press `⌘K` (or `Ctrl+K` or `/`) from anywhere to search orders, tasks, notes, and subscriptions, jump to any page, trigger quick-create forms, or toggle Dark/Light mode.
-- **Live Timer Indicator**: Shows any running task/order timer in the top bar with one-click stop & save.
-- **Notifications & Sync Status**: Live connection/sync indicator, base currency badge, and dropdown alerts for overdue tasks and upcoming subscription renewals.
-
-### 14. Settings (`/settings`) & Help (`/help`)
-- **Workspace & Account**: Update display name, change password, or sign out (preserving unsynced offline changes).
-- **Preferences**: Base currency (`USD`, `EUR`, `GBP`, `PKR`, `INR`, `AED`, `CAD`, `AUD`), **Multi-Currency Conversion** toggle with customizable exchange rates, **Monthly Revenue & Hours Goals**, **Estimated Tax Rate (%)**, Light/Dark theme, Voice recognition language, and Marketplace fee presets.
-- **Data Export & Backups**: Export Orders, Income, Expenses, Subscriptions, Tasks, or Notes individually as CSV, or download a full JSON workspace backup.
-- **Help & Support (`/help`)**: One-click AI command examples, FAQ, troubleshooting guide, and copyable diagnostics.
+1. [Who OrdinaDeck Is For](#who-ordinadeck-is-for)
+2. [Key Highlights](#key-highlights)
+3. [Complete User Guide](#complete-user-guide)
+   - [Dashboard](#1-dashboard)
+   - [AI Assistant & Voice Commands](#2-ai-assistant--voice-commands)
+   - [Orders, Milestones & Invoice PDF](#3-orders-milestones--invoice-pdf)
+   - [Quotes & Proposals](#4-quotes--proposals)
+   - [Clients CRM](#5-clients-crm)
+   - [Tasks & Time Tracking](#6-tasks--time-tracking)
+   - [Calendar](#7-calendar)
+   - [Notes](#8-notes)
+   - [Income & Recurring Retainers](#9-income--recurring-retainers)
+   - [Expenses & Receipts](#10-expenses--receipts)
+   - [Subscriptions](#11-subscriptions)
+   - [Insights & Weekly Digest](#12-insights--weekly-digest)
+   - [Command Palette](#13-command-palette-k--ctrlk)
+   - [Telegram Bot Integration (`@OrdinaDeck_bot`)](#14-telegram-bot-integration-ordinadeck_bot)
+   - [WhatsApp Integration](#15-whatsapp-integration)
+   - [Settings, Security & Logged-in Devices](#16-settings-security--logged-in-devices)
+4. [Offline-First Sync & Privacy](#offline-first-sync--privacy)
+5. [Tech Stack & Project Structure](#tech-stack--project-structure)
+6. [Setup & Deployment Guide](#setup--deployment-guide)
 
 ---
 
-## Operating Modes
+## Who OrdinaDeck Is For
 
-- **Local Mode** (no Supabase keys configured): No sign-in required; all data is stored locally in the browser (`localStorage`), with optional sample data loader for testing.
-- **Cloud Mode** (Supabase configured): Email/password authentication with password recovery, Postgres database protected by Row Level Security (RLS), private Supabase Storage for attachments, IndexedDB offline caching + sync queue, and server-side AI command edge function.
+OrdinaDeck is built for solo freelancers, agencies, and independent consultants who want:
+- One place to track client orders, platform fees, net payouts, invoices, and retainers.
+- Fast natural-language and voice logging (supporting **English, Urdu, Roman Urdu, and Hinglish**).
+- Multi-currency totals with customizable exchange rates and tax set-aside estimates.
+- Remote business control and automated reminders via **Telegram** without opening the browser.
+- Full data ownership with offline IndexedDB caching, Supabase Row Level Security (RLS), and one-click CSV/JSON exports.
 
 ---
 
-## Setup & Deployment
+## Key Highlights
 
-### 1. Environment Variables
-```bash
-cp .env.example .env.local
+- **15+ Integrated Modules:** Dashboard, AI Assistant, Orders, Quotes, Clients, Tasks, Calendar, Notes, Income, Expenses, Subscriptions, Insights, Settings, Help, and Command Palette.
+- **Two-Way Telegram Bot (`@OrdinaDeck_bot`):** Log income/expenses/orders/tasks, ask live questions about your monthly numbers, and receive daily due-task & renewal alerts.
+- **Multi-Currency & Fee Calculator:** Auto-calculates marketplace commissions (Fiverr, Upwork, Direct, etc.) and converts foreign currencies into your base currency.
+- **Account & Device Security:** 2-step password verification, live strength meter, active device & location tracking, and per-device remote logout.
+- **PWA & Offline-First:** Works offline via IndexedDB (`Dexie`) and automatically syncs when reconnected.
+
+---
+
+## Complete User Guide
+
+### 1. Dashboard
+Your daily command center at `/`:
+- **KPI Overview:** Live net earnings, expenses, profit, outstanding payments, active orders, and open tasks converted into your base currency.
+- **Monthly Revenue & Hours Goals:** Visual progress bars and daily pace tracking based on targets configured in Settings.
+- **Tax Set-Aside Estimator:** Automatically calculates estimated tax reserve from your net profit using your configured tax rate.
+- **Visual Charts:** Interactive revenue vs. expense trends powered by Recharts.
+
+### 2. AI Assistant & Voice Commands
+Available at `/assistant` (and via voice microphone):
+- **Natural-Language Logging:** Type or speak commands like *"Received $500 from Upwork for website development, renewed Figma for $15, and remind me to submit the project tomorrow"*. OrdinaDeck parses multiple actions in one message.
+- **Human-in-the-Loop Confirmation:** Proposed records are shown as review cards—nothing is saved until you confirm.
+- **Multilingual Voice Recognition:** Supports **English, Urdu (اردو), Roman Urdu, and Hinglish** (configurable in Settings → Preferences).
+- **Live Business Queries:** Ask *"How is my business this month?"* or *"What are my active orders?"* and the app computes real totals from your stored records.
+
+### 3. Orders, Milestones & Invoice PDF
+Available at `/orders`:
+- **Marketplace Fee Calculator:** Select a platform (e.g., Fiverr, Upwork, Direct) and enter the gross amount—OrdinaDeck automatically computes platform fees and your net payout.
+- **Partial Payments & Milestones:** Split large projects into milestones, track paid vs. remaining balance, and update delivery/payment statuses (`pending`, `active`, `completed`, `cancelled` / `unpaid`, `partial`, `paid`).
+- **Invoice PDF Generator:** Open any order's invoice modal to generate and print/save a clean branded PDF invoice.
+- **File & Receipt Attachments:** Attach briefs, contracts, or deliverables directly to orders (stored in Supabase Storage `attachments` bucket when cloud sync is enabled).
+- **Instant WhatsApp Update:** Send a pre-filled order status message to the client via `wa.me`.
+
+### 4. Quotes & Proposals
+Available at `/quotes`:
+- Draft client proposals with scope, line items/amount, currency, and expiry/follow-up dates.
+- Track quote status (`draft`, `sent`, `accepted`, `declined`).
+- **1-Click Convert to Order:** Turn an accepted quote directly into an active Order without re-typing client details.
+
+### 5. Clients CRM
+Available at `/clients`:
+- Store client names, emails, phone/WhatsApp numbers, company, marketplace, and notes.
+- View each client's linked orders, total billed value, and open one-click WhatsApp chats.
+
+### 6. Tasks & Time Tracking
+Available at `/tasks`:
+- Organize work and personal tasks with priority (`low`, `medium`, `high`), due dates, reminders, categories, and event types.
+- **Time Tracking & Effective Hourly Rate:** Log hours spent on tasks/projects to calculate your true effective hourly rate in Insights.
+- Attach files and filter by open, overdue, or completed tasks.
+
+### 7. Calendar
+Available at `/calendar`:
+- Unified schedule view showing order due dates, task deadlines, and upcoming subscription renewals on an interactive monthly/daily calendar.
+
+### 8. Notes
+Available at `/notes`:
+- Capture client briefs, meeting notes, and project checklists with category filtering, search, and file attachments.
+
+### 9. Income & Recurring Retainers
+Available at `/income`:
+- Log incoming payments with amount, currency, payer/source, marketplace, category, and payment date.
+- **Order Linking:** Completed/paid orders link cleanly to income transactions (`orders_income_fk`) without duplicating revenue.
+- **Recurring Retainers:** Manage monthly client retainers and generate recurring income entries quickly.
+
+### 10. Expenses & Receipts
+Available at `/expenses`:
+- Record business expenses by category (Software, Hardware, Marketing, etc.), payment method, date, and recurring flag.
+- Upload receipt images/PDFs as attachments for tax time.
+
+### 11. Subscriptions
+Available at `/subscriptions`:
+- Track recurring tools (Figma, Adobe, Hosting, AI tools) with billing cycles (`weekly`, `monthly`, `quarterly`, `yearly`), next billing date, and active/cancelled status.
+- Triggers renewal alerts 3 days before billing.
+
+### 12. Insights & Weekly Digest
+Available at `/insights`:
+- Deep breakdown of revenue, expenses, net profit, marketplace performance, effective hourly rate, and estimated tax reserve.
+- **AI Weekly Business Digest:** Generates a concise summary of weekly revenue, completed orders, open tasks, and upcoming renewals.
+
+### 13. Command Palette (`⌘K` / `Ctrl+K`)
+Press `⌘K` (Mac), `Ctrl+K` (Windows/Linux), or `/` anywhere in the app to:
+- Jump directly to any page.
+- Search across orders, clients, tasks, notes, and quotes instantly.
+
+### 14. Telegram Bot Integration (`@OrdinaDeck_bot`)
+Control OrdinaDeck and receive alerts directly on Telegram:
+1. Open Telegram and search **`@OrdinaDeck_bot`** (or click **Open @OrdinaDeck_bot** in **Settings → Telegram & Alerts**).
+2. Tap **Start** (or send `/start`) to receive **Your Telegram Chat ID**.
+3. Paste that ID into **Settings → Telegram & Alerts → Telegram Chat ID** and keep **Active** checked.
+
+**What you can do from Telegram:**
+- **Log Records in Natural Language:** *"Received $500 from Upwork for website"*, *"Renewed Figma for $15"*, *"New Fiverr order for $250 due Friday"*
+- **Quick Commands:** `/summary` (active orders & open tasks), `/add <task>` (create a task immediately)
+- **Live Q&A:** Ask *"What income did I receive this month?"* or *"Show my expenses"*—Gemini reads your live Supabase records and answers accurately.
+- **Automated Reminders:** Daily notifications for due/overdue tasks, 3-day subscription renewals, and Monday weekly revenue digests.
+
+### 15. WhatsApp Integration
+- **Instant `wa.me` Actions:** Send quick payment reminders or order updates to clients or test messages to your own number from Settings.
+- **Automated Alerts (Optional):** Supports CallMeBot (when slots are open) and Meta WhatsApp Cloud API via `whatsapp-reminders` and `whatsapp-webhook`.
+
+### 16. Settings, Security & Logged-in Devices
+Available at `/settings`:
+- **Profile & Account:**
+  - Read-only **Display name** synced from your signup profile with an **Edit → Save / Cancel** flow.
+  - Verified **Sign-in email** with one-click copy.
+- **Password & Security (2-Step Verification):**
+  - Locked overview by default showing protection status and last updated date.
+  - **Step 1:** Verify your **Current password** against Supabase (with 5-attempt rate-limit cooldown).
+  - **Step 2:** Set **New password** + **Confirm password** with live 4-bar strength meter, 5-point checklist, and option to **Sign out all other devices**.
+- **Logged-in Devices & Location:**
+  - View every browser/device logged into your account with **device name**, **city/country location**, masked **IP**, and **login timestamp**.
+  - Click **Log out** on any individual device (or **Log out other**) to revoke its session remotely in real time.
+- **Workspace Preferences:** Base currency, multi-currency conversion & exchange rates, monthly revenue/hours goals, tax rate presets (`0%–30%`), Light/Dark theme, and voice language.
+- **Marketplace Fee Presets:** Add, edit, or remove default platform commission rates.
+- **Data, Export & Privacy:** Export individual tables as **CSV** or download a **Full JSON Backup** anytime.
+
+---
+
+## Offline-First Sync & Privacy
+
+- **Local Mode:** Works immediately without an account—all data stays in your browser's IndexedDB.
+- **Cloud Mode (Supabase):** Records are cached locally for instant speed and offline resilience, then synced automatically when online.
+- **Row Level Security (RLS):** Every table (`orders`, `income_transactions`, `expense_transactions`, `tasks`, `subscriptions`, `notes`, `clients`, `quotes`, `user_preferences`, `user_sessions`) enforces strict `user_id = auth.uid()` policies.
+- **Server-Side AI Keys:** `GEMINI_API_KEY` stays strictly in Supabase Secrets / server environment and never reaches the browser.
+
+---
+
+## Tech Stack & Project Structure
+
+- **Frontend:** React 18, TypeScript, Vite 5.4, Tailwind CSS, Radix UI, Framer Motion, Recharts, Lucide Icons, Sonner
+- **Offline Storage:** Dexie (IndexedDB) + `vite-plugin-pwa`
+- **Backend & Auth:** Supabase (PostgreSQL, Auth, Storage, Realtime, Edge Functions)
+- **AI Engine:** Google Gemini API (`ai-command`, `telegram-webhook`, `whatsapp-webhook`)
+
+```text
+OrdinaDeck/
+├── src/
+│   ├── ai/                  # AI client, query engine, record parser
+│   ├── auth/                # AuthProvider & remote session revocation listener
+│   ├── components/          # Layout (AppShell, Sidebar, Topbar, CommandPalette), orders, UI
+│   ├── lib/                 # Currency, digest, deviceSessions, WhatsApp, voice, CSV/JSON export
+│   ├── pages/               # Dashboard, Orders, Quotes, Clients, Tasks, Calendar, Notes, Income, Expenses, Subscriptions, Insights, Settings, Help
+│   └── store/               # Offline-first store, Dexie DB, Supabase remote sync
+├── supabase/
+│   ├── migrations/          # SQL schema, RLS policies, storage bucket, user_sessions
+│   └── functions/           # ai-command, telegram-webhook, whatsapp-reminders, whatsapp-webhook, device-session
+├── server/dev.mjs           # Local AI dev proxy
+└── wrangler.jsonc / vercel.json
 ```
-Fill in `.env.local`:
-- `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (from Supabase Project Settings → API).
-- `GEMINI_API_KEY`, `SUPABASE_URL`, and `SUPABASE_ANON_KEY` for the AI command server/function.
-- **Never** expose `service_role` keys or `GEMINI_API_KEY` in any `VITE_` client variable.
 
-### 2. Supabase Database & Storage Migrations
-Apply all migrations in `supabase/migrations/` in order using the Supabase CLI (`supabase link --project-ref <ref>` then `supabase db push`) or by running them in the Supabase SQL Editor:
-1. `20261201000000_init.sql` — Core tables (`profiles`, `user_preferences`, `marketplace_settings`, `clients`, `categories`, `income_transactions`, `expense_transactions`, `orders`, `subscriptions`, `tasks`, `notes`, `notifications`, `ai_conversations`, `ai_messages`), RLS policies, triggers, and `orders_income_fk`.
-2. `20261203000000_task_event_type.sql` — `event_type` column on `tasks`.
-3. `20261204000000_workspace_extras.sql` — `client_profiles`, `time_logs`, `retainers`, and tax/currency columns on `user_preferences`.
-4. `20261205000000_milestones_quotes_goals_attachments.sql` — `order_payments`, `quotes`, `attachments`, goal columns on `user_preferences`, and the private `attachments` Storage bucket + RLS policies.
+---
 
-In **Authentication → Providers**, keep Email enabled, set your Site URL, and add `http://localhost:5173` as a redirect URL for local development.
+## Setup & Deployment Guide
 
-### 3. Run Locally
+### 1. Install & Run Locally
 ```bash
 npm install
-npm run dev:ai   # Optional: local AI command server
-npm run dev      # Start Vite dev server
+cp .env.example .env.local
+```
+Fill `.env.local`:
+```env
+VITE_SUPABASE_URL=https://YOUR_PROJECT.supabase.co
+VITE_SUPABASE_ANON_KEY=your-anon-key
+GEMINI_API_KEY=your-gemini-api-key
+GEMINI_MODEL=gemini-3.5-flash-lite
+SUPABASE_URL=https://YOUR_PROJECT.supabase.co
+SUPABASE_ANON_KEY=your-anon-key
+```
+Start the frontend and local AI server in two terminals:
+```bash
+npm run dev
+npm run dev:ai
 ```
 
-### 4. Deploy AI Edge Function (Production)
+### 2. Apply Supabase Database Migrations
+Run all SQL files in `supabase/migrations/` in order (via `supabase db push` or the Supabase SQL Editor):
+1. `20261201000000_init.sql`
+2. `20261203000000_task_event_type.sql`
+3. `20261204000000_workspace_extras.sql`
+4. `20261205000000_milestones_quotes_goals_attachments.sql`
+5. `20261206000000_whatsapp_integration.sql`
+6. `20261207000000_callmebot_and_telegram.sql`
+7. `20261208000000_user_sessions.sql`
+
+### 3. Configure Supabase Secrets & Deploy Edge Functions
 ```bash
-supabase secrets set GEMINI_API_KEY=... ALLOWED_ORIGIN=https://your-app.example
+supabase secrets set \
+  GEMINI_API_KEY="your-gemini-api-key" \
+  GEMINI_MODEL="gemini-3.5-flash-lite" \
+  TELEGRAM_BOT_TOKEN="your-telegram-bot-token" \
+  SERVICE_ROLE_KEY="your-supabase-service-role-key" \
+  CRON_SECRET="your-cron-secret"
+```
+Deploy the Edge Functions:
+```bash
 supabase functions deploy ai-command
+supabase functions deploy device-session
+supabase functions deploy telegram-webhook --no-verify-jwt
+supabase functions deploy whatsapp-reminders --no-verify-jwt
+supabase functions deploy whatsapp-webhook --no-verify-jwt
 ```
-Set `VITE_AI_ENDPOINT=https://<ref>.supabase.co/functions/v1/ai-command` when building the frontend.
-
----
-
-## Offline & Sync Architecture
-
-- **Precached App Shell (PWA)**: Static assets are precached by the Vite PWA service worker (`npm run build && npm run preview` to test offline installability locally).
-- **IndexedDB Cache & Dependency-Safe Queue**: Cloud records are cached per user in IndexedDB. Offline edits are queued locally and synced sequentially on reconnect—automatically ordering parent `income` inserts before dependent `orders` inserts/updates so `orders_income_fk` is always satisfied.
-- **Conflict Resolution**: If a record is modified both offline and in the cloud, OrdinaDeck surfaces both versions so you can choose **Keep device version** or **Use cloud version**.
-
----
-
-## Testing
-
+Set your Telegram webhook URL (once):
 ```bash
-npm test      # Unit & integration tests (DB roundtrip runs if local Postgres is available)
-npm run build # TypeScript check (tsc -b) + production Vite bundle
-npm run test:db # Supabase RLS test suite
+curl "https://api.telegram.org/bot<TELEGRAM_BOT_TOKEN>/setWebhook?url=https://<PROJECT_REF>.supabase.co/functions/v1/telegram-webhook"
 ```
+
+### 4. Build & Deploy Frontend
+```bash
+npm run build
+```
+Deploy `dist/` to **Cloudflare Workers** (`wrangler.jsonc`), **Vercel** (`vercel.json`), or **Netlify** with `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` configured in your hosting environment. Production builds automatically route AI requests to `${VITE_SUPABASE_URL}/functions/v1/ai-command`.
