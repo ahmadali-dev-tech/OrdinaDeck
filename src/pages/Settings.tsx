@@ -62,13 +62,13 @@ function Toggle({
       aria-label={label}
       disabled={disabled}
       onClick={() => onChange(!checked)}
-      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border transition-colors focus:outline-none focus:ring-2 focus:ring-primary/30 disabled:cursor-not-allowed disabled:opacity-50 ${
-        checked ? "border-indigo-500 bg-indigo-600" : "border-border bg-muted"
+      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full p-0.5 transition-colors focus:outline-none focus:ring-2 focus:ring-primary/30 disabled:cursor-not-allowed disabled:opacity-50 ${
+        checked ? "bg-indigo-600" : "bg-muted ring-1 ring-inset ring-border"
       }`}
     >
       <span
-        className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-sm transition-transform ${
-          checked ? "translate-x-5" : "translate-x-1"
+        className={`pointer-events-none inline-block h-5 w-5 rounded-full bg-white shadow-sm transition-transform ${
+          checked ? "translate-x-5" : "translate-x-0"
         }`}
       />
     </button>
@@ -112,18 +112,15 @@ function NotificationSoundRow() {
         <Button size="sm" variant="outline" disabled={!enabled} onClick={() => playNotificationSound(choice, true)}>
           <Volume2 className="h-3.5 w-3.5 text-primary" />Test
         </Button>
-        <div className="flex items-center gap-2 pl-1">
-          <Toggle
-            checked={enabled}
-            label="Notification sound"
-            onChange={(next) => {
-              setEnabled(next);
-              setSoundEnabled(next);
-              toast.success(next ? "Notification sound enabled" : "Notification sound muted");
-            }}
-          />
-          <span className="text-xs font-medium text-subtle">{enabled ? "On" : "Muted"}</span>
-        </div>
+        <Toggle
+          checked={enabled}
+          label="Notification sound"
+          onChange={(next) => {
+            setEnabled(next);
+            setSoundEnabled(next);
+            toast.success(next ? "Notification sound enabled" : "Notification sound muted");
+          }}
+        />
       </div>
     </SettingRow>
   );
@@ -1350,22 +1347,35 @@ export default function Settings() {
             <SettingRow title="CallMeBot API key (Optional)" description='Free personal WhatsApp alerts when CallMeBot slots are open: message "I allow callmebot to send me messages" to +34 644 71 81 99.'>
               <Input className="h-9 w-48 text-xs" placeholder="CallMeBot API key" value={extras.callmebotApiKey} onChange={(e) => setWhatsAppSettings({ callmebotApiKey: e.target.value })} />
             </SettingRow>
-            <SettingRow title="Automated alert topics" description="Sent automatically to Telegram Bot (and WhatsApp when configured) for due tasks, 3-day renewals, and Monday digests." last>
-              <div className="flex flex-wrap items-center gap-4 text-xs font-medium">
-                <div className="flex items-center gap-2">
+            <div className="pt-4">
+              <div className="mb-3">
+                <p className="text-[13px] font-semibold">Automated alert topics</p>
+                <p className="mt-1 text-xs text-subtle">Choose which automated alerts are sent to your Telegram Bot (and WhatsApp when configured).</p>
+              </div>
+              <div className="grid gap-2.5 sm:grid-cols-3">
+                <div className="flex items-center justify-between gap-3 rounded-xl border border-border/70 bg-muted/20 p-3">
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold">Tasks</p>
+                    <p className="mt-0.5 text-[11px] text-subtle">Due today or overdue</p>
+                  </div>
                   <Toggle checked={extras.whatsappTaskReminders} label="Task reminders" onChange={(next) => setWhatsAppSettings({ whatsappTaskReminders: next })} />
-                  <span>Tasks</span>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center justify-between gap-3 rounded-xl border border-border/70 bg-muted/20 p-3">
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold">Renewals</p>
+                    <p className="mt-0.5 text-[11px] text-subtle">3 days before billing</p>
+                  </div>
                   <Toggle checked={extras.whatsappRenewalAlerts} label="Renewal alerts" onChange={(next) => setWhatsAppSettings({ whatsappRenewalAlerts: next })} />
-                  <span>Renewals</span>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center justify-between gap-3 rounded-xl border border-border/70 bg-muted/20 p-3">
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold">Weekly digest</p>
+                    <p className="mt-0.5 text-[11px] text-subtle">Monday revenue recap</p>
+                  </div>
                   <Toggle checked={extras.whatsappWeeklyDigest} label="Weekly digest" onChange={(next) => setWhatsAppSettings({ whatsappWeeklyDigest: next })} />
-                  <span>Weekly digest</span>
                 </div>
               </div>
-            </SettingRow>
+            </div>
           </Card>
 
           {/* 5. Data, Export & Privacy */}
