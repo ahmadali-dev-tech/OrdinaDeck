@@ -406,12 +406,12 @@ export default function Settings() {
 
             <div className="px-5 pb-6 sm:px-6">
               {/* Avatar & Quick Actions Row */}
-              <div className="-mt-8 mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-                <div className="flex items-end gap-4">
-                  <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border-4 border-surface bg-gradient-to-br from-indigo-500 to-violet-600 text-xl font-bold text-white shadow-lg">
+              <div className="relative z-10 mb-6 flex flex-col gap-4 pt-2 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-center gap-4">
+                  <div className="-mt-10 flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border-4 border-surface bg-gradient-to-br from-indigo-500 to-violet-600 text-xl font-bold text-white shadow-lg">
                     {initial}
                   </div>
-                  <div className="pb-0.5">
+                  <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <h2 className="text-lg font-bold tracking-tight">{data.settings.name || "OrdinaDeck Workspace"}</h2>
                       {auth.enabled && (
