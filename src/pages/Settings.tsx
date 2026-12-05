@@ -6,7 +6,7 @@ import {
   ChevronRight, Sparkles, CircleHelp, Monitor, Database, Palette, RotateCcw,
   MessageCircle, Send, ExternalLink, Bot, CheckCircle2, Terminal,
   Coins, Target, Percent, Mic, FileSpreadsheet, HardDriveDownload, Info,
-  Eye, EyeOff, Copy, KeyRound
+  Eye, EyeOff, Copy, KeyRound, ShieldAlert, Smartphone, X
 } from "lucide-react";
 import { Card, Input, Button } from "@/components/ui/primitives";
 import { useStore } from "@/store/store";
@@ -15,6 +15,7 @@ import { openWhatsApp } from "@/lib/whatsapp";
 import { CURRENCIES } from "@/lib/fees";
 import { VOICE_LANGS } from "@/lib/useVoice";
 import { useAuth } from "@/auth/AuthProvider";
+import { supabase } from "@/lib/supabase";
 import { clearCachedDataIfSynced } from "@/store/offlineDb";
 import { EXPORTS, exportBackup, exportCollection } from "@/lib/exportData";
 
@@ -82,42 +83,196 @@ function NotificationsRow() {
 
 function PasswordRow() {
   const auth = useAuth();
+  const [step, setStep] = useState<"locked" | "verify" | "update">("locked");
+  const [currentPw, setCurrentPw] = useState("");
   const [pw, setPw] = useState("");
   const [confirm, setConfirm] = useState("");
+  const [showCurrent, setShowCurrent] = useState(false);
   const [showPw, setShowPw] = useState(false);
+  const [signOutOthers, setSignOutOthers] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [revoking, setRevoking] = useState(false);
+  const [attempts, setAttempts] = useState(0);
+  const [lockedUntil, setLockedUntil] = useState<number>(0);
+  const [lastChanged, setLastChanged] = useState<string>(() => {
+    try { return localStorage.getItem("ordinadeck_pw_updated_at") || ""; } catch { return ""; }
+  });
 
   const hasLen = pw.length >= 8;
   const hasCase = /[a-z]/.test(pw) && /[A-Z]/.test(pw);
   const hasNumOrSym = /[0-9!@#$%^&*()_+\-=[\]{};':"\|,.<>/?]/.test(pw);
+  const isDifferent = pw.length > 0 && pw !== currentPw;
   const matches = pw.length > 0 && pw === confirm;
   const score = [hasLen, hasCase, hasNumOrSym, pw.length >= 12].filter(Boolean).length;
   const strengthLabel = !pw ? "Enter a new password" : score <= 1 ? "Weak" : score === 2 ? "Fair" : score === 3 ? "Good" : "Strong";
   const strengthColor = score <= 1 ? "bg-rose-500" : score === 2 ? "bg-amber-500" : score === 3 ? "bg-indigo-500" : "bg-emerald-500";
-  const canSubmit = hasLen && hasNumOrSym && matches && !busy;
+  const canSubmit = hasLen && hasCase && hasNumOrSym && isDifferent && matches && !busy;
+
+  const resetFlow = () => {
+    setStep("locked");
+    setCurrentPw("");
+    setPw("");
+    setConfirm("");
+    setShowCurrent(false);
+    setShowPw(false);
+  };
+
+  const handleVerifyCurrent = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (Date.now() < lockedUntil) {
+      const secs = Math.ceil((lockedUntil - Date.now()) / 1000);
+      return toast.error(`Too many failed attempts. Try again in ${secs}s.`);
+    }
+    if (!currentPw || !auth.email) return toast.error("Enter your current password");
+    setBusy(true);
+    try {
+      await auth.signIn(auth.email, currentPw);
+      setAttempts(0);
+      setStep("update");
+      toast.success("Identity verified. Choose your new password.");
+    } catch {
+      const next = attempts + 1;
+      setAttempts(next);
+      if (next >= 5) {
+        setLockedUntil(Date.now() + 30_000);
+        setAttempts(0);
+        toast.error("5 incorrect attempts. Locked for 30 seconds.");
+      } else {
+        toast.error(`Incorrect current password (${5 - next} attempts left)`);
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleUpdatePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!hasLen || !hasCase || !hasNumOrSym) return toast.error("Password does not meet security requirements");
+    if (!isDifferent) return toast.error("New password must be different from your current password");
+    if (!matches) return toast.error("Passwords do not match");
+    setBusy(true);
+    try {
+      await auth.updatePassword(pw);
+      if (signOutOthers && supabase) {
+        await supabase.auth.signOut({ scope: "others" }).catch(() => null);
+      }
+      const stamp = new Date().toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+      try { localStorage.setItem("ordinadeck_pw_updated_at", stamp); } catch { /* ignore */ }
+      setLastChanged(stamp);
+      resetFlow();
+      toast.success(signOutOthers ? "Password updated & other devices signed out" : "Password updated securely");
+    } catch (x) {
+      toast.error((x as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSignOutOthers = async () => {
+    if (!supabase) return;
+    setRevoking(true);
+    try {
+      const { error } = await supabase.auth.signOut({ scope: "others" });
+      if (error) throw new Error(error.message);
+      toast.success("All other devices have been signed out");
+    } catch (x) {
+      toast.error((x as Error).message);
+    } finally {
+      setRevoking(false);
+    }
+  };
+
+  if (step === "locked") {
+    return (
+      <div className="space-y-3.5">
+        <div className="space-y-2 rounded-xl border border-border/70 bg-muted/30 p-3 text-xs">
+          <div className="flex items-center justify-between">
+            <span className="text-subtle">Password protection</span>
+            <span className="inline-flex items-center gap-1 font-semibold text-emerald-600 dark:text-emerald-400">
+              <CheckCircle2 className="h-3.5 w-3.5" />Active
+            </span>
+          </div>
+          <div className="flex items-center justify-between">
+            <span className="text-subtle">Verification gate</span>
+            <span className="font-semibold text-fg">Current password required</span>
+          </div>
+          <div className="flex items-center justify-between">
+            <span className="text-subtle">Last updated</span>
+            <span className="font-semibold text-fg">{lastChanged || "Not changed recently"}</span>
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <Button type="button" size="sm" className="flex-1" onClick={() => setStep("verify")}>
+            <KeyRound className="h-3.5 w-3.5" />
+            Change password
+          </Button>
+          <Button type="button" size="sm" variant="outline" disabled={revoking} onClick={() => void handleSignOutOthers()}>
+            <Smartphone className="h-3.5 w-3.5" />
+            {revoking ? "Signing out…" : "Sign out other devices"}
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  if (step === "verify") {
+    return (
+      <form className="space-y-3.5" onSubmit={(e) => void handleVerifyCurrent(e)}>
+        <div className="flex items-center justify-between">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+            <ShieldAlert className="h-3 w-3" />Step 1 of 2 · Verify identity
+          </span>
+          <button type="button" onClick={resetFlow} className="inline-flex items-center gap-1 text-[11px] font-medium text-subtle hover:text-fg">
+            <X className="h-3 w-3" />Cancel
+          </button>
+        </div>
+
+        <p className="text-[11px] leading-relaxed text-subtle">
+          Enter your current password to unlock password changes for <span className="font-semibold text-fg">{auth.email}</span>.
+        </p>
+
+        <div className="relative">
+          <Input
+            type={showCurrent ? "text" : "password"}
+            autoComplete="current-password"
+            aria-label="Current password"
+            placeholder="Enter current password"
+            className="h-9 bg-surface pr-9 text-xs"
+            value={currentPw}
+            onChange={(e) => setCurrentPw(e.target.value)}
+            autoFocus
+          />
+          <button
+            type="button"
+            aria-label={showCurrent ? "Hide password" : "Show password"}
+            onClick={() => setShowCurrent((v) => !v)}
+            className="absolute right-2.5 top-2.5 text-subtle hover:text-fg"
+          >
+            {showCurrent ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+          </button>
+        </div>
+
+        <Button type="submit" size="sm" className="w-full" disabled={busy || !currentPw}>
+          <LockKeyhole className="h-3.5 w-3.5" />
+          {busy ? "Verifying…" : "Verify & continue"}
+        </Button>
+      </form>
+    );
+  }
 
   return (
-    <form
-      className="space-y-3.5"
-      onSubmit={async (e) => {
-        e.preventDefault();
-        if (!hasLen) return toast.error("Use at least 8 characters");
-        if (!hasNumOrSym) return toast.error("Include at least one number or symbol");
-        if (!matches) return toast.error("Passwords do not match");
-        setBusy(true);
-        try {
-          await auth.updatePassword(pw);
-          setPw("");
-          setConfirm("");
-          toast.success("Password updated securely");
-        } catch (x) {
-          toast.error((x as Error).message);
-        } finally {
-          setBusy(false);
-        }
-      }}
-    >
-      <div className="space-y-2.5">
+    <form className="space-y-3" onSubmit={(e) => void handleUpdatePassword(e)}>
+      <div className="flex items-center justify-between">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
+          <CheckCircle2 className="h-3 w-3" />Step 2 of 2 · Identity verified
+        </span>
+        <button type="button" onClick={resetFlow} className="inline-flex items-center gap-1 text-[11px] font-medium text-subtle hover:text-fg">
+          <X className="h-3 w-3" />Cancel
+        </button>
+      </div>
+
+      <div className="space-y-2">
         <div className="relative">
           <Input
             type={showPw ? "text" : "password"}
@@ -127,6 +282,7 @@ function PasswordRow() {
             className="h-9 bg-surface pr-9 text-xs"
             value={pw}
             onChange={(e) => setPw(e.target.value)}
+            autoFocus
           />
           <button
             type="button"
@@ -156,10 +312,10 @@ function PasswordRow() {
           <span className="font-semibold text-fg">{strengthLabel}</span>
         </div>
         <div className="grid grid-cols-4 gap-1.5">
-          {[1, 2, 3, 4].map((step) => (
+          {[1, 2, 3, 4].map((stepBar) => (
             <div
-              key={step}
-              className={`h-1.5 rounded-full transition-colors ${pw && score >= step ? strengthColor : "bg-muted"}`}
+              key={stepBar}
+              className={`h-1.5 rounded-full transition-colors ${pw && score >= stepBar ? strengthColor : "bg-muted"}`}
             />
           ))}
         </div>
@@ -167,19 +323,32 @@ function PasswordRow() {
 
       {/* Security checklist */}
       <div className="grid grid-cols-2 gap-1.5 text-[11px]">
-        <span className={`flex items-center gap-1.5 ${hasLen ? "text-emerald-600 dark:text-emerald-400 font-medium" : "text-subtle"}`}>
+        <span className={`flex items-center gap-1.5 ${hasLen ? "font-medium text-emerald-600 dark:text-emerald-400" : "text-subtle"}`}>
           <CheckCircle2 className="h-3 w-3 shrink-0" />8+ characters
         </span>
-        <span className={`flex items-center gap-1.5 ${hasCase ? "text-emerald-600 dark:text-emerald-400 font-medium" : "text-subtle"}`}>
+        <span className={`flex items-center gap-1.5 ${hasCase ? "font-medium text-emerald-600 dark:text-emerald-400" : "text-subtle"}`}>
           <CheckCircle2 className="h-3 w-3 shrink-0" />Upper &amp; lowercase
         </span>
-        <span className={`flex items-center gap-1.5 ${hasNumOrSym ? "text-emerald-600 dark:text-emerald-400 font-medium" : "text-subtle"}`}>
+        <span className={`flex items-center gap-1.5 ${hasNumOrSym ? "font-medium text-emerald-600 dark:text-emerald-400" : "text-subtle"}`}>
           <CheckCircle2 className="h-3 w-3 shrink-0" />Number or symbol
         </span>
-        <span className={`flex items-center gap-1.5 ${matches ? "text-emerald-600 dark:text-emerald-400 font-medium" : "text-subtle"}`}>
+        <span className={`flex items-center gap-1.5 ${isDifferent ? "font-medium text-emerald-600 dark:text-emerald-400" : "text-subtle"}`}>
+          <CheckCircle2 className="h-3 w-3 shrink-0" />Not current password
+        </span>
+        <span className={`col-span-2 flex items-center gap-1.5 ${matches ? "font-medium text-emerald-600 dark:text-emerald-400" : "text-subtle"}`}>
           <CheckCircle2 className="h-3 w-3 shrink-0" />Passwords match
         </span>
       </div>
+
+      <label className="flex items-center gap-2 rounded-lg bg-muted/40 px-2.5 py-2 text-[11px] text-subtle">
+        <input
+          type="checkbox"
+          className="h-3.5 w-3.5"
+          checked={signOutOthers}
+          onChange={(e) => setSignOutOthers(e.target.checked)}
+        />
+        Sign out all other devices after updating
+      </label>
 
       <Button type="submit" size="sm" className="w-full" disabled={!canSubmit}>
         <KeyRound className="h-3.5 w-3.5" />
