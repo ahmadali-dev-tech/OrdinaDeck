@@ -39,17 +39,15 @@ export function AppShell() {
       <Sidebar collapsed={collapsed} onToggle={() => setCollapsed((c) => !c)} mobileOpen={mobile} onClose={() => setMobile(false)} />
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar onMenu={() => setMobile(true)} />
-        {(!online || status === "syncing" || status === "offline" || status === "error" || pendingCount > 0) && (
+        {(!online || status === "offline" || status === "error") && (
           <div className="flex flex-wrap items-center gap-3 border-b bg-muted px-4 py-2 text-sm" role={status === "error" ? "alert" : "status"}>
             <span className="flex-1">
               {!online ? `Offline${pendingCount ? ` · ${pendingCount} change${pendingCount === 1 ? "" : "s"} waiting to sync` : " · showing saved data"}` :
                 status === "offline" ? `Sync paused${error ? `: ${error}` : ""}${pendingCount ? ` · ${pendingCount} change${pendingCount === 1 ? "" : "s"} waiting` : ""}` :
-                status === "syncing" ? "Syncing changes…" :
-                  status === "error" ? `Sync paused: ${error}` :
-                    `${pendingCount} change${pendingCount === 1 ? "" : "s"} waiting to sync`}
+                `Sync paused: ${error}`}
             </span>
-            {(status === "error" || (online && status === "offline") || (online && pendingCount > 0 && !conflicts.length)) && (
-              <Button size="sm" disabled={!online || status === "syncing"} onClick={() => void retrySync()}>Retry sync</Button>
+            {(status === "error" || (online && status === "offline")) && (
+              <Button size="sm" disabled={!online} onClick={() => void retrySync()}>Retry sync</Button>
             )}
           </div>
         )}
