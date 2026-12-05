@@ -49,7 +49,8 @@ OrdinaDeck is built for solo freelancers, agencies, and independent consultants 
 - **15+ Integrated Modules:** Dashboard, AI Assistant, Orders, Quotes, Clients, Tasks, Calendar, Notes, Income, Expenses, Subscriptions, Insights, Settings, Help, and Command Palette.
 - **Two-Way Telegram Bot (`@OrdinaDeck_bot`):** Log income/expenses/orders/tasks, ask live questions about your monthly numbers, and receive daily due-task & renewal alerts.
 - **Multi-Currency & Fee Calculator:** Auto-calculates marketplace commissions (Fiverr, Upwork, Direct, etc.) and converts foreign currencies into your base currency.
-- **Account & Device Security:** 2-step password verification, live strength meter, active device & location tracking, and per-device remote logout.
+- **Account & Device Security:** 2-step password verification, live strength meter, active device & location tracking, per-device remote logout, and instant Telegram alerts on new-device logins.
+- **Audio Reminders & Mobile UX:** Built-in notification chime tones (`Tone 1` / `Tone 2`), shareable client invoice links (`/share`), live FX rate sync, JSON backup restore, and a mobile bottom navigation bar.
 - **PWA & Offline-First:** Works offline via IndexedDB (`Dexie`) and automatically syncs when reconnected.
 
 ---
@@ -74,7 +75,7 @@ Available at `/assistant` (and via voice microphone):
 Available at `/orders`:
 - **Marketplace Fee Calculator:** Select a platform (e.g., Fiverr, Upwork, Direct) and enter the gross amount—OrdinaDeck automatically computes platform fees and your net payout.
 - **Partial Payments & Milestones:** Split large projects into milestones, track paid vs. remaining balance, and update delivery/payment statuses (`pending`, `active`, `completed`, `cancelled` / `unpaid`, `partial`, `paid`).
-- **Invoice PDF Generator:** Open any order's invoice modal to generate and print/save a clean branded PDF invoice.
+- **Invoice PDF & Shareable Client Links:** Open any order's invoice modal to print/save a branded PDF or click **Copy share link** to share a read-only `/share` invoice URL with clients.
 - **File & Receipt Attachments:** Attach briefs, contracts, or deliverables directly to orders (stored in Supabase Storage `attachments` bucket when cloud sync is enabled).
 - **Instant WhatsApp Update:** Send a pre-filled order status message to the client via `wa.me`.
 
@@ -139,7 +140,7 @@ Control OrdinaDeck and receive alerts directly on Telegram:
 - **Log Records in Natural Language:** *"Received $500 from Upwork for website"*, *"Renewed Figma for $15"*, *"New Fiverr order for $250 due Friday"*
 - **Quick Commands:** `/summary` (active orders & open tasks), `/add <task>` (create a task immediately)
 - **Live Q&A:** Ask *"What income did I receive this month?"* or *"Show my expenses"*—Gemini reads your live Supabase records and answers accurately.
-- **Automated Reminders:** Daily notifications for due/overdue tasks, 3-day subscription renewals, and Monday weekly revenue digests.
+- **Automated Reminders & Security Alerts:** Daily notifications for due/overdue tasks, 3-day subscription renewals, Monday weekly revenue digests, and instant **New Device Login** security alerts.
 
 ### 15. WhatsApp Integration
 - **Instant `wa.me` Actions:** Send quick payment reminders or order updates to clients or test messages to your own number from Settings.
@@ -157,9 +158,9 @@ Available at `/settings`:
 - **Logged-in Devices & Location:**
   - View every browser/device logged into your account with **device name**, **city/country location**, masked **IP**, and **login timestamp**.
   - Click **Log out** on any individual device (or **Log out other**) to revoke its session remotely in real time.
-- **Workspace Preferences:** Base currency, multi-currency conversion & exchange rates, monthly revenue/hours goals, tax rate presets (`0%–30%`), Light/Dark theme, and voice language.
+- **Workspace Preferences:** Base currency, multi-currency conversion with one-click **Fetch live rates**, monthly revenue/hours goals, tax rate presets (`0%–30%`), Light/Dark theme, voice language, and **Notification Sound** alerts (`Tone 1 (Chime)` / `Tone 2 (Pop)` with live preview).
 - **Marketplace Fee Presets:** Add, edit, or remove default platform commission rates.
-- **Data, Export & Privacy:** Export individual tables as **CSV** or download a **Full JSON Backup** anytime.
+- **Data, Export, Restore & Privacy:** Export individual tables as **CSV**, download a **Full JSON Backup**, or click **Restore JSON** to import records back into your workspace.
 
 ---
 
@@ -185,8 +186,8 @@ OrdinaDeck/
 │   ├── ai/                  # AI client, query engine, record parser
 │   ├── auth/                # AuthProvider & remote session revocation listener
 │   ├── components/          # Layout (AppShell, Sidebar, Topbar, CommandPalette), orders, UI
-│   ├── lib/                 # Currency, digest, deviceSessions, WhatsApp, voice, CSV/JSON export
-│   ├── pages/               # Dashboard, Orders, Quotes, Clients, Tasks, Calendar, Notes, Income, Expenses, Subscriptions, Insights, Settings, Help
+│   ├── lib/                 # Currency (live FX), digest, deviceSessions, sound, shareLink, importData, WhatsApp, voice, CSV/JSON export
+│   ├── pages/               # Dashboard, Orders, Quotes, Clients, Tasks, Calendar, Notes, Income, Expenses, Subscriptions, Insights, Settings, Help, SharedView
 │   └── store/               # Offline-first store, Dexie DB, Supabase remote sync
 ├── supabase/
 │   ├── migrations/          # SQL schema, RLS policies, storage bucket, user_sessions
