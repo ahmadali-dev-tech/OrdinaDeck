@@ -6,7 +6,7 @@ import {
   ChevronRight, Sparkles, CircleHelp, Monitor, Database, Palette, RotateCcw,
   MessageCircle, Send, ExternalLink, Bot, CheckCircle2, Terminal,
   Coins, Target, Percent, Mic, FileSpreadsheet, HardDriveDownload, Info,
-  Eye, EyeOff, Copy, KeyRound, ShieldAlert, Smartphone, X, Pencil, Laptop, MapPin, Clock, RefreshCw, Volume2
+  Eye, EyeOff, Copy, KeyRound, ShieldAlert, Smartphone, X, Pencil, Laptop, MapPin, Clock, RefreshCw, Volume2, Upload
 } from "lucide-react";
 import { Card, Input, Button } from "@/components/ui/primitives";
 import { useStore } from "@/store/store";
@@ -20,6 +20,8 @@ import { getDeviceId, registerCurrentDevice, revokeDeviceSession, revokeOtherDev
 import { getSoundChoice, isSoundEnabled, playNotificationSound, setSoundChoice, setSoundEnabled, SOUND_OPTIONS, type SoundChoice } from "@/lib/sound";
 import { clearCachedDataIfSynced } from "@/store/offlineDb";
 import { EXPORTS, exportBackup, exportCollection } from "@/lib/exportData";
+import { importBackupIntoStore, parseBackupJson } from "@/lib/importData";
+import { fetchLiveRates } from "@/lib/currency";
 
 function SectionHeading({ eyebrow, title, description, icon: Icon, badge }: {
   eyebrow: string; title: string; description: string; icon: React.ElementType; badge?: string;
@@ -592,7 +594,7 @@ function ActiveDevicesPanel() {
 }
 
 function ExportSection() {
-  const { data } = useStore();
+  const { data, add, setSettings } = useStore();
   return (
     <div className="grid gap-3 sm:grid-cols-2">
       <div className="rounded-xl border border-border/70 bg-surface p-4">
@@ -626,13 +628,13 @@ function ExportSection() {
         <div>
           <div className="flex items-center gap-2 text-xs font-semibold">
             <HardDriveDownload className="h-4 w-4 text-primary" />
-            Complete Workspace Backup (JSON)
+            Backup &amp; Restore (JSON)
           </div>
           <p className="mt-1.5 text-[11px] leading-relaxed text-subtle">
-            Download a full portable snapshot of all orders, income, expenses, tasks, subscriptions, notes, and settings.
+            Download a full portable snapshot or restore records from an existing OrdinaDeck JSON backup file.
           </p>
         </div>
-        <div className="mt-3">
+        <div className="mt-3 flex flex-wrap gap-2">
           <Button
             size="sm"
             variant="primary"
@@ -642,8 +644,31 @@ function ExportSection() {
             }}
           >
             <Download className="h-3.5 w-3.5" />
-            Download full backup
+            Download backup
           </Button>
+          <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-surface px-3 text-xs font-semibold hover:bg-muted">
+            <Upload className="h-3.5 w-3.5 text-primary" />
+            Restore JSON
+            <input
+              type="file"
+              accept="application/json,.json"
+              className="hidden"
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                if (!file) return;
+                try {
+                  const text = await file.text();
+                  const parsed = parseBackupJson(text);
+                  if (!window.confirm(`Import ${parsed.total} record(s) from ${file.name} into your workspace?`)) return;
+                  const count = importBackupIntoStore(parsed, add, setSettings);
+                  toast.success(`Restored ${count} record(s) from backup`);
+                } catch (err) {
+                  toast.error((err as Error).message || "Could not restore backup");
+                }
+              }}
+            />
+          </label>
         </div>
       </div>
     </div>
@@ -660,6 +685,7 @@ export default function Settings() {
   const [displayName, setDisplayName] = useState(data.settings.name || accountName);
   const [editingName, setEditingName] = useState(false);
   const [savingName, setSavingName] = useState(false);
+  const [fetchingRates, setFetchingRates] = useState(false);
   const [newMarketplace, setNewMarketplace] = useState("");
   const sections = useMemo(() => [
     { id: "profile", label: "Profile & Account", icon: UserRound },
@@ -1010,11 +1036,33 @@ export default function Settings() {
               </SettingRow>
               {extras.useConversion && (
                 <div className="space-y-2.5 pt-3">
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="text-xs font-semibold text-subtle">Exchange rates (1 unit → {data.settings.currency})</p>
-                    <Button size="sm" variant="ghost" onClick={() => { resetRates(data.settings.currency); toast.success("Exchange rates reset"); }}>
-                      <RotateCcw className="h-3.5 w-3.5" />Reset defaults
-                    </Button>
+                    <div className="flex items-center gap-1.5">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={fetchingRates}
+                        onClick={async () => {
+                          setFetchingRates(true);
+                          try {
+                            const live = await fetchLiveRates(data.settings.currency, CURRENCIES);
+                            Object.entries(live).forEach(([cur, rate]) => setExchangeRate(cur, rate));
+                            toast.success(`Live rates updated for ${data.settings.currency}`);
+                          } catch (err) {
+                            toast.error((err as Error).message || "Failed to fetch live rates");
+                          } finally {
+                            setFetchingRates(false);
+                          }
+                        }}
+                      >
+                        <RefreshCw className={`h-3.5 w-3.5 ${fetchingRates ? "animate-spin" : ""}`} />
+                        {fetchingRates ? "Fetching…" : "Fetch live rates"}
+                      </Button>
+                      <Button size="sm" variant="ghost" onClick={() => { resetRates(data.settings.currency); toast.success("Exchange rates reset"); }}>
+                        <RotateCcw className="h-3.5 w-3.5" />Reset defaults
+                      </Button>
+                    </div>
                   </div>
                   <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                     {CURRENCIES.filter((c) => c !== data.settings.currency).map((cur) => (

@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { format, parseISO } from "date-fns";
-import { Printer } from "lucide-react";
+import { Printer, Link2 } from "lucide-react";
+import { toast } from "sonner";
+import { buildShareUrl } from "@/lib/shareLink";
 import { Modal } from "@/components/ui/dialog";
 import { Badge, Button, Input } from "@/components/ui/primitives";
 import { money } from "@/lib/utils";
@@ -160,8 +162,30 @@ export function InvoiceModal({
           </div>
         </div>
 
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
           <Button onClick={() => onOpenChange(false)}>Close</Button>
+          <Button
+            variant="outline"
+            onClick={() => {
+              const url = buildShareUrl({
+                kind: "invoice",
+                number,
+                title: order.title,
+                client: order.client,
+                workspaceName,
+                currency: order.currency,
+                amount: total,
+                date: order.orderDate,
+                dueDate: order.dueDate,
+                status: order.payment,
+                notes: order.description,
+              });
+              void navigator.clipboard?.writeText(url);
+              toast.success("Shareable invoice link copied");
+            }}
+          >
+            <Link2 className="h-4 w-4" />Copy share link
+          </Button>
           <Button variant="primary" onClick={printInvoice}><Printer className="h-4 w-4" />Print / Save PDF</Button>
         </div>
       </div>

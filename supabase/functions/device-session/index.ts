@@ -5,6 +5,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
+const TELEGRAM_BOT_TOKEN = Deno.env.get("TELEGRAM_BOT_TOKEN") ?? "";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -17,6 +18,47 @@ const json = (status: number, body: unknown) =>
     status,
     headers: { "Content-Type": "application/json", ...cors },
   });
+
+async function notifyNewDeviceTelegram(
+  sb: ReturnType<typeof createClient>,
+  userId: string,
+  deviceName: string,
+  location: string,
+  ip: string
+) {
+  if (!TELEGRAM_BOT_TOKEN) return;
+  const { data: pref } = await sb
+    .from("user_preferences")
+    .select("telegram_chat_id, telegram_enabled")
+    .eq("user_id", userId)
+    .maybeSingle();
+
+  if (!pref?.telegram_enabled || !pref?.telegram_chat_id) return;
+
+  const text = [
+    `*New Device Login Detected*`,
+    `Device: ${deviceName}`,
+    `Location: ${location}${ip ? ` (${ip})` : ""}`,
+    `Time: ${new Date().toISOString().replace("T", " ").slice(0, 16)} UTC`,
+    ``,
+    `If this wasn't you, open OrdinaDeck → Settings → Profile & account → Logged-in Devices to log it out.`,
+  ].join("\n");
+
+  const url = `https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`;
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ chat_id: pref.telegram_chat_id, text, parse_mode: "Markdown" }),
+  }).catch(() => null);
+
+  if (res && !res.ok) {
+    await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ chat_id: pref.telegram_chat_id, text }),
+    }).catch(() => null);
+  }
+}
 
 function getClientIp(req: Request): string {
   const cf = req.headers.get("cf-connecting-ip");
@@ -110,6 +152,9 @@ Deno.serve(async (req) => {
       { onConflict: "user_id,device_id" }
     );
     if (upsertErr) return json(500, { error: upsertErr.message });
+    if (!existing) {
+      await notifyNewDeviceTelegram(sb, userId, String(body?.device_name ?? "Browser"), location, maskIp(ip));
+    }
   } else if (action === "revoke") {
     const targetId = String(body?.target_device_id ?? "").trim();
     if (!targetId) return json(400, { error: "Missing target_device_id" });

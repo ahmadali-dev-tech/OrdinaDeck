@@ -23,6 +23,30 @@ export function defaultRatesForBase(base: string): Record<string, number> {
   return out;
 }
 
+/** Fetches live FX rates from open.er-api.com and returns 1 foreign unit -> base currency. */
+export async function fetchLiveRates(base: string, currencies: string[]): Promise<Record<string, number>> {
+  const res = await fetch(`https://open.er-api.com/v6/latest/${encodeURIComponent(base)}`, {
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!res.ok) throw new Error(`Exchange rate service returned ${res.status}`);
+  const json = await res.json();
+  if (json?.result !== "success" || !json?.rates) {
+    throw new Error("Unexpected response from exchange rate service");
+  }
+  const out: Record<string, number> = {};
+  for (const cur of currencies) {
+    if (cur === base) {
+      out[cur] = 1;
+      continue;
+    }
+    const perBase = Number(json.rates[cur]);
+    if (perBase > 0) {
+      out[cur] = Number((1 / perBase).toFixed(4));
+    }
+  }
+  return out;
+}
+
 export function convertAmount(
   amount: number,
   fromCurrency: string,

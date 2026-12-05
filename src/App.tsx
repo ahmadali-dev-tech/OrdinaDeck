@@ -23,6 +23,7 @@ const Notes = lazy(() => import("@/pages/Notes"));
 const Assistant = lazy(() => import("@/pages/Assistant"));
 const Insights = lazy(() => import("@/pages/Insights"));
 const Help = lazy(() => import("@/pages/Help"));
+const SharedView = lazy(() => import("@/pages/SharedView"));
 const NotFound = lazy(() => import("@/pages/NotFound"));
 
 function Gate({ children }: { children: React.ReactNode }) {
@@ -48,6 +49,10 @@ export default function App() {
       <StoreProvider>
         <ExtrasProvider>
           <BrowserRouter>
+            <Suspense fallback={<BrandLoader message="Opening document…" />}>
+              <Routes>
+                <Route path="/share" element={<SharedView />} />
+                <Route path="*" element={
             <Gate>
               <Suspense fallback={<BrandLoader message="Opening your workspace…" />}>
                 <Routes>
@@ -71,6 +76,9 @@ export default function App() {
                 </Routes>
               </Suspense>
             </Gate>
+                } />
+              </Routes>
+            </Suspense>
             <Toaster position="bottom-right" richColors />
           </BrowserRouter>
         </ExtrasProvider>
