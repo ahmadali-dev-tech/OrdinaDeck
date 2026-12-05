@@ -164,6 +164,30 @@ Deno.serve(async (req) => {
       .eq("user_id", userId)
       .eq("device_id", targetId);
     if (error) return json(500, { error: error.message });
+  } else if (action === "test_telegram") {
+    if (!TELEGRAM_BOT_TOKEN) return json(500, { error: "TELEGRAM_BOT_TOKEN secret is not set in Supabase." });
+    const { data: pref, error: prefErr } = await sb
+      .from("user_preferences")
+      .select("telegram_chat_id, telegram_enabled")
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (prefErr) return json(500, { error: prefErr.message });
+    if (!pref?.telegram_chat_id) return json(400, { error: "No Telegram Chat ID saved in your cloud preferences yet." });
+    if (!pref.telegram_enabled) return json(400, { error: "Telegram bot is currently paused in Settings." });
+
+    const tgRes = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        chat_id: pref.telegram_chat_id,
+        text: "OrdinaDeck test alert: Your Telegram reminders and new-device login alerts are connected!",
+      }),
+    });
+    if (!tgRes.ok) {
+      const errText = await tgRes.text().catch(() => "");
+      return json(502, { error: `Telegram API error (${tgRes.status}): ${errText}` });
+    }
+    return json(200, { ok: true });
   } else if (action === "revoke_others") {
     const currentId = String(body?.current_device_id ?? "").trim();
     const { error } = await sb

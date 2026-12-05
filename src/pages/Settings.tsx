@@ -16,7 +16,7 @@ import { CURRENCIES } from "@/lib/fees";
 import { VOICE_LANGS } from "@/lib/useVoice";
 import { useAuth } from "@/auth/AuthProvider";
 import { supabase } from "@/lib/supabase";
-import { getDeviceId, registerCurrentDevice, revokeDeviceSession, revokeOtherDeviceSessions, type DeviceSession } from "@/lib/deviceSessions";
+import { getDeviceId, registerCurrentDevice, revokeDeviceSession, revokeOtherDeviceSessions, sendTelegramTest, type DeviceSession } from "@/lib/deviceSessions";
 import { getSoundChoice, isSoundEnabled, playNotificationSound, setSoundChoice, setSoundEnabled, SOUND_OPTIONS, type SoundChoice } from "@/lib/sound";
 import { clearCachedDataIfSynced } from "@/store/offlineDb";
 import { EXPORTS, exportBackup, exportCollection } from "@/lib/exportData";
@@ -686,6 +686,7 @@ export default function Settings() {
   const [editingName, setEditingName] = useState(false);
   const [savingName, setSavingName] = useState(false);
   const [fetchingRates, setFetchingRates] = useState(false);
+  const [testingTg, setTestingTg] = useState(false);
   const [newMarketplace, setNewMarketplace] = useState("");
   const sections = useMemo(() => [
     { id: "profile", label: "Profile & Account", icon: UserRound },
@@ -1300,16 +1301,37 @@ export default function Settings() {
                     <p className="mt-0.5 text-xs text-subtle">Free two-way AI control + daily reminders on Telegram.</p>
                   </div>
                 </div>
-                <a
-                  href="https://t.me/OrdinaDeck_bot"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-3.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-indigo-700"
-                >
-                  <Send className="h-3.5 w-3.5" />
-                  Open @OrdinaDeck_bot
-                  <ExternalLink className="h-3 w-3 opacity-80" />
-                </a>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={testingTg || !extras.telegramChatId.trim()}
+                    onClick={async () => {
+                      setTestingTg(true);
+                      try {
+                        await sendTelegramTest();
+                        toast.success("Test alert sent to your Telegram!");
+                      } catch (err) {
+                        toast.error((err as Error).message);
+                      } finally {
+                        setTestingTg(false);
+                      }
+                    }}
+                  >
+                    <Bell className="h-3.5 w-3.5 text-primary" />
+                    {testingTg ? "Sending…" : "Test alert"}
+                  </Button>
+                  <a
+                    href="https://t.me/OrdinaDeck_bot"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-3.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-indigo-700"
+                  >
+                    <Send className="h-3.5 w-3.5" />
+                    Open @OrdinaDeck_bot
+                    <ExternalLink className="h-3 w-3 opacity-80" />
+                  </a>
+                </div>
               </div>
 
               {/* 3-Step Connection Guide */}

@@ -180,3 +180,22 @@ export async function isCurrentDeviceRevoked(userId: string): Promise<boolean> {
   if (error || !data) return false;
   return Boolean(data.revoked_at);
 }
+
+export async function sendTelegramTest(): Promise<void> {
+  if (!supabase || !SUPABASE_URL) throw new Error("Cloud sync is not enabled.");
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) throw new Error("Please sign in first.");
+  const res = await fetch(`${SUPABASE_URL}/functions/v1/device-session`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+      ...(SUPABASE_ANON ? { apikey: SUPABASE_ANON } : {}),
+    },
+    body: JSON.stringify({ action: "test_telegram" }),
+    signal: AbortSignal.timeout(8000),
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(json?.error || `Edge Function error (${res.status}). Make sure device-session is deployed.`);
+}
