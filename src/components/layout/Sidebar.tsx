@@ -22,7 +22,7 @@ export function Sidebar({ collapsed, onToggle, mobileOpen, onClose }: Props) {
         <BrandMark className="h-7 w-7 shrink-0" />
         {!narrow && <span className="ml-2 font-semibold tracking-tight">OrdinaDeck</span>}
       </div>
-      <nav className={cn("flex-1 overflow-y-auto p-2 pt-4", narrow ? "space-y-0.5" : "space-y-5")}>
+      <nav className={cn("no-scrollbar flex-1 overflow-y-auto p-2 pt-4", narrow ? "space-y-0.5" : "space-y-5")}>
         {NAV.map((g) => (
           <div key={g.group}>
             {!narrow && <p className="mb-1 px-2 text-[11px] font-semibold uppercase tracking-wider text-subtle">{g.group}</p>}

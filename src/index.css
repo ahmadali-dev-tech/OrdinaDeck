@@ -317,3 +317,5 @@ body { @apply bg-bg text-fg font-sans antialiased; font-size: 14px; }
 @media (prefers-reduced-motion: reduce) {
   .od-loader-brand-halo, .od-loader-logo, .od-loader-pulse i, .od-loader-orbit, .od-loader-track span { animation: none; }
 }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
