@@ -43,6 +43,38 @@ function SectionHeading({ eyebrow, title, description, icon: Icon, badge }: {
   );
 }
 
+function Toggle({
+  checked,
+  onChange,
+  label,
+  disabled = false,
+}: {
+  checked: boolean;
+  onChange: (next: boolean) => void;
+  label?: string;
+  disabled?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      disabled={disabled}
+      onClick={() => onChange(!checked)}
+      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border transition-colors focus:outline-none focus:ring-2 focus:ring-primary/30 disabled:cursor-not-allowed disabled:opacity-50 ${
+        checked ? "border-indigo-500 bg-indigo-600" : "border-border bg-muted"
+      }`}
+    >
+      <span
+        className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-sm transition-transform ${
+          checked ? "translate-x-5" : "translate-x-1"
+        }`}
+      />
+    </button>
+  );
+}
+
 function SettingRow({ title, description, children, last = false }: {
   title: string; description?: string; children: React.ReactNode; last?: boolean;
 }) {
@@ -80,19 +112,18 @@ function NotificationSoundRow() {
         <Button size="sm" variant="outline" disabled={!enabled} onClick={() => playNotificationSound(choice, true)}>
           <Volume2 className="h-3.5 w-3.5 text-primary" />Test
         </Button>
-        <label className="flex items-center gap-1.5 pl-1 text-xs font-medium">
-          <input
-            type="checkbox"
-            className="h-3.5 w-3.5"
+        <div className="flex items-center gap-2 pl-1">
+          <Toggle
             checked={enabled}
-            onChange={(e) => {
-              setEnabled(e.target.checked);
-              setSoundEnabled(e.target.checked);
-              toast.success(e.target.checked ? "Notification sound enabled" : "Notification sound muted");
+            label="Notification sound"
+            onChange={(next) => {
+              setEnabled(next);
+              setSoundEnabled(next);
+              toast.success(next ? "Notification sound enabled" : "Notification sound muted");
             }}
           />
-          On
-        </label>
+          <span className="text-xs font-medium text-subtle">{enabled ? "On" : "Muted"}</span>
+        </div>
       </div>
     </SettingRow>
   );
@@ -383,15 +414,10 @@ function PasswordRow() {
         </span>
       </div>
 
-      <label className="flex items-center gap-2 rounded-lg bg-muted/40 px-2.5 py-2 text-[11px] text-subtle">
-        <input
-          type="checkbox"
-          className="h-3.5 w-3.5"
-          checked={signOutOthers}
-          onChange={(e) => setSignOutOthers(e.target.checked)}
-        />
-        Sign out all other devices after updating
-      </label>
+      <div className="flex items-center justify-between gap-3 rounded-xl bg-muted/40 px-3 py-2 text-[11px] text-subtle">
+        <span>Sign out all other devices after updating</span>
+        <Toggle checked={signOutOthers} onChange={setSignOutOthers} label="Sign out all other devices after updating" />
+      </div>
 
       <Button type="submit" size="sm" className="w-full" disabled={!canSubmit}>
         <KeyRound className="h-3.5 w-3.5" />
@@ -973,15 +999,17 @@ export default function Settings() {
                 description={`Automatically convert foreign-currency orders, income, and expenses into ${data.settings.currency} across totals.`}
                 last={!extras.useConversion}
               >
-                <label className="flex items-center gap-2 text-xs font-semibold">
-                  <input
-                    type="checkbox"
-                    className="h-4 w-4"
+                <div className="flex items-center gap-2.5">
+                  <Toggle
                     checked={extras.useConversion}
-                    onChange={(e) => { setUseConversion(e.target.checked); toast.success(e.target.checked ? "Conversion enabled" : "Conversion disabled"); }}
+                    label="Multi-currency conversion"
+                    onChange={(next) => {
+                      setUseConversion(next);
+                      toast.success(next ? "Conversion enabled" : "Conversion disabled");
+                    }}
                   />
-                  {extras.useConversion ? "Enabled" : "Disabled"}
-                </label>
+                  <span className="text-xs font-semibold">{extras.useConversion ? "Enabled" : "Disabled"}</span>
+                </div>
               </SettingRow>
               {extras.useConversion && (
                 <div className="space-y-2.5 pt-3">
@@ -1271,18 +1299,17 @@ export default function Settings() {
                     value={extras.telegramChatId}
                     onChange={(e) => setWhatsAppSettings({ telegramChatId: e.target.value.trim() })}
                   />
-                  <label className="flex items-center gap-1.5 text-xs font-medium">
-                    <input
-                      type="checkbox"
-                      className="h-4 w-4"
+                  <div className="flex items-center gap-2">
+                    <Toggle
                       checked={extras.telegramEnabled}
-                      onChange={(e) => {
-                        setWhatsAppSettings({ telegramEnabled: e.target.checked });
-                        toast.success(e.target.checked ? "Telegram bot enabled" : "Telegram bot paused");
+                      label="Telegram bot active"
+                      onChange={(next) => {
+                        setWhatsAppSettings({ telegramEnabled: next });
+                        toast.success(next ? "Telegram bot enabled" : "Telegram bot paused");
                       }}
                     />
-                    Active
-                  </label>
+                    <span className="text-xs font-medium">{extras.telegramEnabled ? "Active" : "Paused"}</span>
+                  </div>
                 </div>
               </div>
 
@@ -1324,10 +1351,19 @@ export default function Settings() {
               <Input className="h-9 w-48 text-xs" placeholder="CallMeBot API key" value={extras.callmebotApiKey} onChange={(e) => setWhatsAppSettings({ callmebotApiKey: e.target.value })} />
             </SettingRow>
             <SettingRow title="Automated alert topics" description="Sent automatically to Telegram Bot (and WhatsApp when configured) for due tasks, 3-day renewals, and Monday digests." last>
-              <div className="flex flex-wrap gap-3 text-xs">
-                <label className="flex items-center gap-1.5"><input type="checkbox" className="h-3.5 w-3.5" checked={extras.whatsappTaskReminders} onChange={(e) => setWhatsAppSettings({ whatsappTaskReminders: e.target.checked })} />Tasks</label>
-                <label className="flex items-center gap-1.5"><input type="checkbox" className="h-3.5 w-3.5" checked={extras.whatsappRenewalAlerts} onChange={(e) => setWhatsAppSettings({ whatsappRenewalAlerts: e.target.checked })} />Renewals</label>
-                <label className="flex items-center gap-1.5"><input type="checkbox" className="h-3.5 w-3.5" checked={extras.whatsappWeeklyDigest} onChange={(e) => setWhatsAppSettings({ whatsappWeeklyDigest: e.target.checked })} />Weekly digest</label>
+              <div className="flex flex-wrap items-center gap-4 text-xs font-medium">
+                <div className="flex items-center gap-2">
+                  <Toggle checked={extras.whatsappTaskReminders} label="Task reminders" onChange={(next) => setWhatsAppSettings({ whatsappTaskReminders: next })} />
+                  <span>Tasks</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Toggle checked={extras.whatsappRenewalAlerts} label="Renewal alerts" onChange={(next) => setWhatsAppSettings({ whatsappRenewalAlerts: next })} />
+                  <span>Renewals</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Toggle checked={extras.whatsappWeeklyDigest} label="Weekly digest" onChange={(next) => setWhatsAppSettings({ whatsappWeeklyDigest: next })} />
+                  <span>Weekly digest</span>
+                </div>
               </div>
             </SettingRow>
           </Card>
