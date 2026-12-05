@@ -14,12 +14,28 @@ const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY") ?? "";
 const GEMINI_MODEL = Deno.env.get("GEMINI_MODEL") ?? "gemini-2.5-flash-lite";
 
 async function sendTelegram(chatId: string | number, text: string) {
-  if (!BOT_TOKEN) return;
-  await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
+  if (!BOT_TOKEN) {
+    console.error("Missing TELEGRAM_BOT_TOKEN secret");
+    return;
+  }
+  const url = `https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`;
+  const res = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ chat_id: chatId, text, parse_mode: "Markdown" }),
   });
+  if (!res.ok) {
+    const errText = await res.text();
+    console.warn("Telegram Markdown send failed, retrying plain text:", res.status, errText);
+    const plain = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ chat_id: chatId, text }),
+    });
+    if (!plain.ok) {
+      console.error("Telegram plain send failed:", plain.status, await plain.text());
+    }
+  }
 }
 
 async function askGemini(prompt: string, currency: string): Promise<string> {
