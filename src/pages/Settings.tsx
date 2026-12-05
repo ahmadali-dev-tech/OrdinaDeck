@@ -5,7 +5,8 @@ import {
   Download, ShieldCheck, LockKeyhole, LogOut, Plus, Trash2, Check,
   ChevronRight, Sparkles, CircleHelp, Monitor, Database, Palette, RotateCcw,
   MessageCircle, Send, ExternalLink, Bot, CheckCircle2, Terminal,
-  Coins, Target, Percent, Mic, FileSpreadsheet, HardDriveDownload, Info
+  Coins, Target, Percent, Mic, FileSpreadsheet, HardDriveDownload, Info,
+  Eye, EyeOff, Copy, KeyRound
 } from "lucide-react";
 import { Card, Input, Button } from "@/components/ui/primitives";
 import { useStore } from "@/store/store";
@@ -82,18 +83,33 @@ function NotificationsRow() {
 function PasswordRow() {
   const auth = useAuth();
   const [pw, setPw] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [showPw, setShowPw] = useState(false);
   const [busy, setBusy] = useState(false);
+
+  const hasLen = pw.length >= 8;
+  const hasCase = /[a-z]/.test(pw) && /[A-Z]/.test(pw);
+  const hasNumOrSym = /[0-9!@#$%^&*()_+\-=[\]{};':"\|,.<>/?]/.test(pw);
+  const matches = pw.length > 0 && pw === confirm;
+  const score = [hasLen, hasCase, hasNumOrSym, pw.length >= 12].filter(Boolean).length;
+  const strengthLabel = !pw ? "Enter a new password" : score <= 1 ? "Weak" : score === 2 ? "Fair" : score === 3 ? "Good" : "Strong";
+  const strengthColor = score <= 1 ? "bg-rose-500" : score === 2 ? "bg-amber-500" : score === 3 ? "bg-indigo-500" : "bg-emerald-500";
+  const canSubmit = hasLen && hasNumOrSym && matches && !busy;
+
   return (
     <form
-      className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between"
+      className="space-y-3.5"
       onSubmit={async (e) => {
         e.preventDefault();
-        if (pw.length < 8) return toast.error("Use at least 8 characters");
+        if (!hasLen) return toast.error("Use at least 8 characters");
+        if (!hasNumOrSym) return toast.error("Include at least one number or symbol");
+        if (!matches) return toast.error("Passwords do not match");
         setBusy(true);
         try {
           await auth.updatePassword(pw);
           setPw("");
-          toast.success("Password updated");
+          setConfirm("");
+          toast.success("Password updated securely");
         } catch (x) {
           toast.error((x as Error).message);
         } finally {
@@ -101,22 +117,74 @@ function PasswordRow() {
         }
       }}
     >
-      <div>
-        <p className="text-[13px] font-semibold">Change password</p>
-        <p className="mt-1 text-xs text-subtle">Choose a strong password with at least 8 characters.</p>
-      </div>
-      <div className="flex gap-2">
+      <div className="space-y-2.5">
+        <div className="relative">
+          <Input
+            type={showPw ? "text" : "password"}
+            autoComplete="new-password"
+            aria-label="New password"
+            placeholder="New password (8+ chars)"
+            className="h-9 bg-surface pr-9 text-xs"
+            value={pw}
+            onChange={(e) => setPw(e.target.value)}
+          />
+          <button
+            type="button"
+            aria-label={showPw ? "Hide password" : "Show password"}
+            onClick={() => setShowPw((v) => !v)}
+            className="absolute right-2.5 top-2.5 text-subtle hover:text-fg"
+          >
+            {showPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+          </button>
+        </div>
+
         <Input
-          type="password"
+          type={showPw ? "text" : "password"}
           autoComplete="new-password"
-          aria-label="New password"
-          placeholder="New password (8+ chars)"
-          className="w-48"
-          value={pw}
-          onChange={(e) => setPw(e.target.value)}
+          aria-label="Confirm new password"
+          placeholder="Confirm new password"
+          className="h-9 bg-surface text-xs"
+          value={confirm}
+          onChange={(e) => setConfirm(e.target.value)}
         />
-        <Button type="submit" size="sm" disabled={busy || !pw}>{busy ? "Updating…" : "Update"}</Button>
       </div>
+
+      {/* Strength meter */}
+      <div className="space-y-1.5">
+        <div className="flex items-center justify-between text-[11px]">
+          <span className="text-subtle">Password strength</span>
+          <span className="font-semibold text-fg">{strengthLabel}</span>
+        </div>
+        <div className="grid grid-cols-4 gap-1.5">
+          {[1, 2, 3, 4].map((step) => (
+            <div
+              key={step}
+              className={`h-1.5 rounded-full transition-colors ${pw && score >= step ? strengthColor : "bg-muted"}`}
+            />
+          ))}
+        </div>
+      </div>
+
+      {/* Security checklist */}
+      <div className="grid grid-cols-2 gap-1.5 text-[11px]">
+        <span className={`flex items-center gap-1.5 ${hasLen ? "text-emerald-600 dark:text-emerald-400 font-medium" : "text-subtle"}`}>
+          <CheckCircle2 className="h-3 w-3 shrink-0" />8+ characters
+        </span>
+        <span className={`flex items-center gap-1.5 ${hasCase ? "text-emerald-600 dark:text-emerald-400 font-medium" : "text-subtle"}`}>
+          <CheckCircle2 className="h-3 w-3 shrink-0" />Upper &amp; lowercase
+        </span>
+        <span className={`flex items-center gap-1.5 ${hasNumOrSym ? "text-emerald-600 dark:text-emerald-400 font-medium" : "text-subtle"}`}>
+          <CheckCircle2 className="h-3 w-3 shrink-0" />Number or symbol
+        </span>
+        <span className={`flex items-center gap-1.5 ${matches ? "text-emerald-600 dark:text-emerald-400 font-medium" : "text-subtle"}`}>
+          <CheckCircle2 className="h-3 w-3 shrink-0" />Passwords match
+        </span>
+      </div>
+
+      <Button type="submit" size="sm" className="w-full" disabled={!canSubmit}>
+        <KeyRound className="h-3.5 w-3.5" />
+        {busy ? "Updating password…" : "Update password"}
+      </Button>
     </form>
   );
 }
@@ -320,71 +388,140 @@ export default function Settings() {
         {/* Main Content */}
         <div className="min-w-0 space-y-5">
           {/* 1. Profile & Account */}
-          <Card id="settings-profile" className="scroll-mt-5 rounded-2xl p-5 sm:p-6">
-            <SectionHeading
-              eyebrow="Your account"
-              title="Profile & account"
-              description="Manage your workspace identity, sign-in credentials, and cloud synchronization status."
-              icon={UserRound}
-              badge={auth.enabled ? "Cloud Synced" : "Local Mode"}
-            />
-
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/70 bg-muted/30 p-4">
-              <div className="flex items-center gap-3.5">
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-600 text-base font-bold text-white shadow-sm">
-                  {initial}
-                </div>
-                <div>
-                  <p className="text-sm font-bold">{data.settings.name || "OrdinaDeck Workspace"}</p>
-                  <p className="mt-0.5 text-xs text-subtle">{auth.email || "Local browser storage · No sign-in required"}</p>
-                </div>
+          <Card id="settings-profile" className="scroll-mt-5 overflow-hidden rounded-2xl p-0">
+            {/* Cover Banner + Overlapping Avatar */}
+            <div className="relative h-24 bg-gradient-to-r from-[#111827] via-indigo-950 to-violet-950 px-6">
+              <div className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-violet-500/25 blur-2xl" />
+              <div className="pointer-events-none absolute bottom-0 left-1/3 h-24 w-48 rounded-full bg-indigo-500/20 blur-2xl" />
+              <div className="relative flex h-full items-start justify-between pt-4">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[.14em] text-violet-200 backdrop-blur-sm">
+                  <UserRound className="h-3 w-3" />Your Account
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-500/15 px-2.5 py-1 text-[10px] font-semibold text-emerald-300">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                  {auth.enabled ? (pendingCount > 0 ? `${pendingCount} pending sync` : "Cloud Synced") : "Local Mode"}
+                </span>
               </div>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                {pendingCount > 0 ? `${pendingCount} pending sync` : "All changes saved"}
-              </span>
             </div>
 
-            <SettingRow title="Display name" description="Shown in your dashboard greeting, invoices, and workspace header.">
-              <div className="flex gap-2">
-                <Input
-                  className="w-48"
-                  value={displayName}
-                  onChange={(e) => setDisplayName(e.target.value)}
-                  onBlur={saveName}
-                  onKeyDown={(e) => { if (e.key === "Enter") { e.currentTarget.blur(); saveName(); } }}
-                  placeholder="Your name"
-                />
-                <Button size="sm" onClick={saveName}>Save</Button>
-              </div>
-            </SettingRow>
-
-            <SettingRow title="Email address" description="Your sign-in identity for this OrdinaDeck workspace." last={!auth.enabled}>
-              <div className="rounded-lg bg-muted px-3 py-2 text-xs font-medium">{auth.email || "Local mode — no account email"}</div>
-            </SettingRow>
-
-            {auth.enabled && (
-              <>
-                <div className="border-t border-border/70"><PasswordRow /></div>
-                <div className="flex flex-col gap-3 border-t border-border/70 pt-4 sm:flex-row sm:items-center sm:justify-between">
-                  <div>
-                    <p className="text-[13px] font-semibold">Sign out</p>
-                    <p className="mt-1 text-xs text-subtle">Sign out of this device. Unsynced changes stay safely cached locally.</p>
+            <div className="px-5 pb-6 sm:px-6">
+              {/* Avatar & Quick Actions Row */}
+              <div className="-mt-8 mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+                <div className="flex items-end gap-4">
+                  <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border-4 border-surface bg-gradient-to-br from-indigo-500 to-violet-600 text-xl font-bold text-white shadow-lg">
+                    {initial}
                   </div>
+                  <div className="pb-0.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="text-lg font-bold tracking-tight">{data.settings.name || "OrdinaDeck Workspace"}</h2>
+                      {auth.enabled && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-primary-soft px-2 py-0.5 text-[10px] font-semibold text-primary">
+                          <ShieldCheck className="h-3 w-3" />RLS Protected
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-0.5 text-xs text-subtle">{auth.email || "Local browser storage · No sign-in required"}</p>
+                  </div>
+                </div>
+                {auth.enabled && (
                   <Button size="sm" variant="outline" disabled={signingOut} onClick={() => void signOut()}>
                     <LogOut className="h-3.5 w-3.5" />
                     {signingOut ? "Signing out…" : "Sign out"}
                   </Button>
-                </div>
-              </>
-            )}
-
-            {!auth.enabled && (
-              <div className="mt-4 rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-xs leading-relaxed text-subtle">
-                <CircleHelp className="mr-2 inline h-4 w-4 text-amber-500" />
-                Local mode is active. Add Supabase environment keys to enable accounts, cloud sync, and Telegram integration.
+                )}
               </div>
-            )}
+
+              {/* 2-Card Grid: Account Details + Password Security */}
+              <div className="grid gap-4 lg:grid-cols-2">
+                {/* Account Details Card */}
+                <div className="flex flex-col justify-between rounded-2xl border border-border/80 bg-surface p-4 shadow-sm">
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between border-b border-border/60 pb-3">
+                      <div className="flex items-center gap-2">
+                        <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary-soft text-primary">
+                          <UserRound className="h-3.5 w-3.5" />
+                        </div>
+                        <div>
+                          <p className="text-xs font-bold">Account Details</p>
+                          <p className="text-[10px] text-subtle">Identity &amp; workspace email</p>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="text-xs font-semibold">Display name</label>
+                      <p className="mt-0.5 text-[11px] text-subtle">Used in your dashboard greeting, invoices, and header.</p>
+                      <div className="mt-2 flex gap-2">
+                        <Input
+                          className="h-9 text-xs"
+                          value={displayName}
+                          onChange={(e) => setDisplayName(e.target.value)}
+                          onBlur={saveName}
+                          onKeyDown={(e) => { if (e.key === "Enter") { e.currentTarget.blur(); saveName(); } }}
+                          placeholder="Your name"
+                        />
+                        <Button size="sm" onClick={saveName}>Save</Button>
+                      </div>
+                    </div>
+
+                    <div className="border-t border-border/60 pt-3.5">
+                      <div className="flex items-center justify-between">
+                        <label className="text-xs font-semibold">Sign-in email</label>
+                        {auth.email && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
+                            <CheckCircle2 className="h-3 w-3" />Verified
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-0.5 text-[11px] text-subtle">Primary email for cloud sync and account recovery.</p>
+                      <div className="mt-2 flex items-center justify-between gap-2 rounded-xl border border-border/70 bg-muted/40 px-3 py-2">
+                        <span className="truncate text-xs font-medium">{auth.email || "Local mode — no account email"}</span>
+                        {auth.email && (
+                          <button
+                            type="button"
+                            onClick={() => { void navigator.clipboard?.writeText(auth.email!); toast.success("Email copied"); }}
+                            className="shrink-0 rounded-md p-1 text-subtle hover:bg-muted hover:text-fg"
+                            aria-label="Copy email"
+                          >
+                            <Copy className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="mt-4 flex items-center justify-between rounded-xl bg-muted/40 px-3 py-2 text-[11px] text-subtle">
+                    <span>Offline cache</span>
+                    <span className="font-semibold text-fg">{auth.enabled ? "Enabled (auto-sync)" : "Browser only"}</span>
+                  </div>
+                </div>
+
+                {/* Password & Security Card */}
+                <div className="rounded-2xl border border-border/80 bg-surface p-4 shadow-sm">
+                  <div className="mb-3.5 flex items-center justify-between border-b border-border/60 pb-3">
+                    <div className="flex items-center gap-2">
+                      <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary-soft text-primary">
+                        <LockKeyhole className="h-3.5 w-3.5" />
+                      </div>
+                      <div>
+                        <p className="text-xs font-bold">Password &amp; Security</p>
+                        <p className="text-[10px] text-subtle">Update credentials &amp; check strength</p>
+                      </div>
+                    </div>
+                    <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-subtle">Encrypted</span>
+                  </div>
+
+                  {auth.enabled ? (
+                    <PasswordRow />
+                  ) : (
+                    <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-3.5 text-xs leading-relaxed text-subtle">
+                      <CircleHelp className="mr-2 inline h-4 w-4 text-amber-500" />
+                      Local mode is active. Connect Supabase to enable password login, cloud sync, and Telegram integration.
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
           </Card>
 
           {/* 2. Preferences */}
