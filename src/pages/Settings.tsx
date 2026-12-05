@@ -6,7 +6,7 @@ import {
   ChevronRight, Sparkles, CircleHelp, Monitor, Database, Palette, RotateCcw,
   MessageCircle, Send, ExternalLink, Bot, CheckCircle2, Terminal,
   Coins, Target, Percent, Mic, FileSpreadsheet, HardDriveDownload, Info,
-  Eye, EyeOff, Copy, KeyRound, ShieldAlert, Smartphone, X, Pencil, Laptop, MapPin, Clock, RefreshCw
+  Eye, EyeOff, Copy, KeyRound, ShieldAlert, Smartphone, X, Pencil, Laptop, MapPin, Clock, RefreshCw, Volume2
 } from "lucide-react";
 import { Card, Input, Button } from "@/components/ui/primitives";
 import { useStore } from "@/store/store";
@@ -17,6 +17,7 @@ import { VOICE_LANGS } from "@/lib/useVoice";
 import { useAuth } from "@/auth/AuthProvider";
 import { supabase } from "@/lib/supabase";
 import { getDeviceId, registerCurrentDevice, revokeDeviceSession, revokeOtherDeviceSessions, type DeviceSession } from "@/lib/deviceSessions";
+import { getSoundChoice, isSoundEnabled, playNotificationSound, setSoundChoice, setSoundEnabled, SOUND_OPTIONS, type SoundChoice } from "@/lib/sound";
 import { clearCachedDataIfSynced } from "@/store/offlineDb";
 import { EXPORTS, exportBackup, exportCollection } from "@/lib/exportData";
 
@@ -53,6 +54,47 @@ function SettingRow({ title, description, children, last = false }: {
       </div>
       <div className="shrink-0">{children}</div>
     </div>
+  );
+}
+
+function NotificationSoundRow() {
+  const [enabled, setEnabled] = useState(() => isSoundEnabled());
+  const [choice, setChoice] = useState<SoundChoice>(() => getSoundChoice());
+  return (
+    <SettingRow title="Notification sound" description="Play an audio chime when task reminders or alerts trigger while OrdinaDeck is open.">
+      <div className="flex flex-wrap items-center gap-2">
+        <select
+          aria-label="Notification sound tone"
+          className="h-9 rounded-xl border border-border bg-surface px-2.5 text-xs font-semibold outline-none focus:ring-2 focus:ring-primary/20"
+          value={choice}
+          disabled={!enabled}
+          onChange={(e) => {
+            const next = e.target.value as SoundChoice;
+            setChoice(next);
+            setSoundChoice(next);
+            playNotificationSound(next, true);
+          }}
+        >
+          {SOUND_OPTIONS.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+        </select>
+        <Button size="sm" variant="outline" disabled={!enabled} onClick={() => playNotificationSound(choice, true)}>
+          <Volume2 className="h-3.5 w-3.5 text-primary" />Test
+        </Button>
+        <label className="flex items-center gap-1.5 pl-1 text-xs font-medium">
+          <input
+            type="checkbox"
+            className="h-3.5 w-3.5"
+            checked={enabled}
+            onChange={(e) => {
+              setEnabled(e.target.checked);
+              setSoundEnabled(e.target.checked);
+              toast.success(e.target.checked ? "Notification sound enabled" : "Notification sound muted");
+            }}
+          />
+          On
+        </label>
+      </div>
+    </SettingRow>
   );
 }
 
@@ -1271,6 +1313,7 @@ export default function Settings() {
             </div>
 
             <NotificationsRow />
+            <NotificationSoundRow />
             <SettingRow title="WhatsApp number (Optional)" description="Include country code (e.g. +923001234567). Works with instant wa.me buttons and CallMeBot reminders.">
               <div className="flex gap-2">
                 <Input className="h-9 w-48 text-xs" placeholder="+923001234567" value={extras.whatsappPhone} onChange={(e) => setWhatsAppSettings({ whatsappPhone: e.target.value })} />

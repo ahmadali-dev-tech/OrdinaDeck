@@ -25,7 +25,7 @@ export default defineConfig({
         { src: "/favicon/web-app-manifest-512x512.png", sizes: "512x512", type: "image/png", purpose: "any" },
       ],
     },
-    workbox: { globPatterns: ["**/*.{js,css,html,svg,png,ico,woff2}"] },
+    workbox: { globPatterns: ["**/*.{js,css,html,svg,png,ico,woff2,mp3}"] },
   })],
   server: { proxy: { "/api": "http://localhost:8787" } },
   resolve: { alias: { "@": path.resolve(__dirname, "src") } },
