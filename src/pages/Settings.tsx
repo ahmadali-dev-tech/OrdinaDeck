@@ -202,13 +202,13 @@ function PasswordRow() {
           </div>
         </div>
 
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <Button type="button" size="sm" className="flex-1" onClick={() => setStep("verify")}>
-            <KeyRound className="h-3.5 w-3.5" />
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" size="sm" className="flex-1 whitespace-nowrap" onClick={() => setStep("verify")}>
+            <KeyRound className="h-3.5 w-3.5 shrink-0" />
             Change password
           </Button>
-          <Button type="button" size="sm" variant="outline" disabled={revoking} onClick={() => void handleSignOutOthers()}>
-            <Smartphone className="h-3.5 w-3.5" />
+          <Button type="button" size="sm" variant="outline" className="flex-1 whitespace-nowrap" disabled={revoking} onClick={() => void handleSignOutOthers()}>
+            <Smartphone className="h-3.5 w-3.5 shrink-0" />
             {revoking ? "Signing out…" : "Sign out other devices"}
           </Button>
         </div>
