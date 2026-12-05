@@ -8,8 +8,8 @@ const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SERVICE_ROLE_KEY =
   Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? Deno.env.get("SERVICE_ROLE_KEY") ?? "";
 const BOT_TOKEN = Deno.env.get("TELEGRAM_BOT_TOKEN") ?? "";
-const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY") ?? "";
-const GEMINI_MODEL = Deno.env.get("GEMINI_MODEL") ?? "";
+const GEMINI_API_KEY = (Deno.env.get("GEMINI_API_KEY") ?? "").trim();
+const GEMINI_MODEL = (Deno.env.get("GEMINI_MODEL") ?? "").trim();
 
 async function sendTelegram(chatId: string | number, text: string) {
   if (!BOT_TOKEN) return;
@@ -44,9 +44,17 @@ async function callGemini(prompt: string, currency: string, today: string): Prom
     notes?: string;
   }[];
 }> {
-  if (!GEMINI_API_KEY) return { reply: "GEMINI_API_KEY is not configured in Supabase Secrets." };
+  if (!GEMINI_API_KEY) return { reply: "GEMINI_API_KEY is missing in Supabase Secrets." };
 
-  const models = [GEMINI_MODEL, "gemini-2.5-flash", "gemini-2.0-flash", "gemini-2.5-flash-lite"].filter(Boolean);
+  const models = [
+    GEMINI_MODEL,
+    "gemini-2.5-flash",
+    "gemini-2.0-flash",
+    "gemini-2.5-flash-lite",
+    "gemini-3.5-flash-lite",
+    "gemini-1.5-flash",
+  ].filter(Boolean);
+
   const sys = `You are OrdinaDeck's Telegram assistant for a freelancer. Today is ${today}. Base currency is ${currency}.
 If the user describes income received, an expense/renewal paid, a new order, a task/reminder, or a note, extract them into "actions" as JSON.
 Return ONLY valid JSON matching:
@@ -57,12 +65,13 @@ Return ONLY valid JSON matching:
   ]
 }`;
 
+  let lastError = "No response from Gemini";
   for (const model of models) {
     const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`,
       {
         method: "POST",
-        headers: { "Content-Type": "application/json", "x-goog-api-key": GEMINI_API_KEY },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: sys }] },
           contents: [{ role: "user", parts: [{ text: prompt }] }],
@@ -71,8 +80,10 @@ Return ONLY valid JSON matching:
       }
     );
     if (!res.ok) {
-      const errBody = await res.text().catch(() => "");
-      console.warn(`Gemini ${model} failed:`, res.status, errBody);
+      const errJson = await res.json().catch(() => null);
+      const errMsg = errJson?.error?.message || (await res.text().catch(() => ""));
+      lastError = `${model} (${res.status}): ${String(errMsg).slice(0, 180)}`;
+      console.warn("Gemini error:", lastError);
       continue;
     }
     const json = await res.json().catch(() => null);
@@ -84,7 +95,7 @@ Return ONLY valid JSON matching:
       return { reply: raw };
     }
   }
-  return { reply: "AI service could not process that. Check that GEMINI_API_KEY is valid in Supabase Secrets." };
+  return { reply: `Gemini error: ${lastError}` };
 }
 
 Deno.serve(async (req) => {
