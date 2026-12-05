@@ -2,7 +2,12 @@ import { format } from "date-fns";
 import { SUPABASE_ANON, supabase } from "@/lib/supabase";
 import type { AIResponse } from "./types";
 
-const ENDPOINT = (import.meta.env.VITE_AI_ENDPOINT as string | undefined) || "/api/ai-command";
+const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.replace(/\/+$/, "");
+const ENDPOINT =
+  (import.meta.env.VITE_AI_ENDPOINT as string | undefined) ||
+  (import.meta.env.PROD && SUPABASE_URL
+    ? `${SUPABASE_URL}/functions/v1/ai-command`
+    : "/api/ai-command");
 export interface AIContext { today: string; weekday: string; timezone: string; currency: string; marketplaces: string[]; source: "text" | "voice" }
 export const buildContext = (currency: string, marketplaces: string[], source: "text" | "voice" = "text"): AIContext => ({
   today: format(new Date(), "yyyy-MM-dd"), weekday: format(new Date(), "EEEE"), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, currency, marketplaces, source,
