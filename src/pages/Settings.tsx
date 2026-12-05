@@ -6,7 +6,7 @@ import {
   ChevronRight, Sparkles, CircleHelp, Monitor, Database, Palette, RotateCcw,
   MessageCircle, Send, ExternalLink, Bot, CheckCircle2, Terminal,
   Coins, Target, Percent, Mic, FileSpreadsheet, HardDriveDownload, Info,
-  Eye, EyeOff, Copy, KeyRound, ShieldAlert, Smartphone, X
+  Eye, EyeOff, Copy, KeyRound, ShieldAlert, Smartphone, X, Pencil
 } from "lucide-react";
 import { Card, Input, Button } from "@/components/ui/primitives";
 import { useStore } from "@/store/store";
@@ -423,7 +423,10 @@ export default function Settings() {
   const { extras, setTaxRate, setUseConversion, setExchangeRate, resetRates, setGoals, setWhatsAppSettings } = useExtras();
   const [signingOut, setSigningOut] = useState(false);
   const [active, setActive] = useState("profile");
-  const [displayName, setDisplayName] = useState(data.settings.name);
+  const accountName = (auth.session?.user?.user_metadata?.display_name as string | undefined) || "";
+  const [displayName, setDisplayName] = useState(data.settings.name || accountName);
+  const [editingName, setEditingName] = useState(false);
+  const [savingName, setSavingName] = useState(false);
   const [newMarketplace, setNewMarketplace] = useState("");
   const sections = useMemo(() => [
     { id: "profile", label: "Profile & Account", icon: UserRound },
@@ -451,9 +454,20 @@ export default function Settings() {
     }
   };
 
-  const saveName = () => {
-    setSettings({ name: displayName.trim() });
-    toast.success("Profile updated");
+  const saveName = async () => {
+    const clean = displayName.trim();
+    if (!clean) return toast.error("Display name cannot be empty");
+    setSavingName(true);
+    try {
+      setSettings({ name: clean });
+      if (auth.enabled && supabase) {
+        await supabase.auth.updateUser({ data: { display_name: clean } }).catch(() => null);
+      }
+      setEditingName(false);
+      toast.success("Display name updated");
+    } finally {
+      setSavingName(false);
+    }
   };
 
   const saveMarketplace = (i: number, patch: Partial<{ name: string; feePct: number }>) => {
@@ -575,14 +589,14 @@ export default function Settings() {
 
             <div className="px-5 pb-6 sm:px-6">
               {/* Avatar & Quick Actions Row */}
-              <div className="relative z-10 mb-6 flex flex-col gap-4 pt-2 sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex items-center gap-4">
-                  <div className="-mt-10 flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border-4 border-surface bg-gradient-to-br from-indigo-500 to-violet-600 text-xl font-bold text-white shadow-lg">
+              <div className="mb-6 flex flex-col gap-4 pt-5 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-center gap-3.5">
+                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-600 text-lg font-bold text-white shadow-md shadow-indigo-500/20">
                     {initial}
                   </div>
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="text-lg font-bold tracking-tight">{data.settings.name || "OrdinaDeck Workspace"}</h2>
+                      <h2 className="text-lg font-bold leading-tight tracking-tight">{data.settings.name || accountName || "OrdinaDeck Workspace"}</h2>
                       {auth.enabled && (
                         <span className="inline-flex items-center gap-1 rounded-full bg-primary-soft px-2 py-0.5 text-[10px] font-semibold text-primary">
                           <ShieldCheck className="h-3 w-3" />RLS Protected
@@ -618,19 +632,45 @@ export default function Settings() {
                     </div>
 
                     <div>
-                      <label className="text-xs font-semibold">Display name</label>
-                      <p className="mt-0.5 text-[11px] text-subtle">Used in your dashboard greeting, invoices, and header.</p>
-                      <div className="mt-2 flex gap-2">
-                        <Input
-                          className="h-9 text-xs"
-                          value={displayName}
-                          onChange={(e) => setDisplayName(e.target.value)}
-                          onBlur={saveName}
-                          onKeyDown={(e) => { if (e.key === "Enter") { e.currentTarget.blur(); saveName(); } }}
-                          placeholder="Your name"
-                        />
-                        <Button size="sm" onClick={saveName}>Save</Button>
+                      <div className="flex items-center justify-between">
+                        <label className="text-xs font-semibold">Display name</label>
+                        {!editingName && (
+                          <button
+                            type="button"
+                            onClick={() => { setDisplayName(data.settings.name || accountName || ""); setEditingName(true); }}
+                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline"
+                          >
+                            <Pencil className="h-3 w-3" />Edit
+                          </button>
+                        )}
                       </div>
+                      <p className="mt-0.5 text-[11px] text-subtle">Synced from your account profile for greetings and invoices.</p>
+                      {editingName ? (
+                        <div className="mt-2 flex gap-2">
+                          <Input
+                            className="h-9 text-xs"
+                            value={displayName}
+                            onChange={(e) => setDisplayName(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") void saveName();
+                              if (e.key === "Escape") setEditingName(false);
+                            }}
+                            placeholder="Enter display name"
+                            autoFocus
+                          />
+                          <Button size="sm" disabled={savingName} onClick={() => void saveName()}>
+                            {savingName ? "Saving…" : "Save"}
+                          </Button>
+                          <Button size="sm" variant="outline" onClick={() => setEditingName(false)}>
+                            Cancel
+                          </Button>
+                        </div>
+                      ) : (
+                        <div className="mt-2 flex items-center justify-between gap-2 rounded-xl border border-border/70 bg-muted/40 px-3 py-2">
+                          <span className="truncate text-xs font-semibold">{data.settings.name || accountName || "Not set"}</span>
+                          <span className="text-[10px] font-medium text-subtle">Account name</span>
+                        </div>
+                      )}
                     </div>
 
                     <div className="border-t border-border/60 pt-3.5">
