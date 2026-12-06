@@ -11,9 +11,9 @@ import { formatDuration, useExtras } from "@/lib/workspaceExtras";
 import { differenceInCalendarDays, format, parseISO } from "date-fns";
 import { toast } from "sonner";
 
-const item = "flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none data-[highlighted]:bg-muted";
-const panel = "z-50 min-w-[200px] rounded-md border bg-surface p-1 shadow-lg";
-const profilePanel = "z-50 w-60 rounded-xl border bg-surface p-2 shadow-xl";
+const item = "flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-sm outline-none data-[highlighted]:bg-primary-soft data-[highlighted]:text-primary";
+const panel = "glass animate__animated animate__fadeIn z-50 min-w-[200px] rounded-xl p-1.5 shadow-lift";
+const profilePanel = "glass animate__animated animate__fadeIn z-50 w-64 rounded-2xl p-2 shadow-lift";
 const profileItem = "flex cursor-pointer items-center gap-3 rounded-lg px-2 py-2 text-sm outline-none transition-colors data-[highlighted]:bg-muted";
 
 export function Topbar({ onMenu }: { onMenu: () => void }) {
@@ -88,20 +88,20 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
     status === "ready" ? "text-success" : "text-subtle";
 
   return (
-    <header className="flex h-14 shrink-0 items-center gap-3 border-b bg-surface px-4">
+    <header className="glass sticky top-0 z-30 flex h-16 shrink-0 items-center gap-3 border-x-0 border-t-0 px-4 md:px-7">
       <Button variant="ghost" size="icon" className="h-9 w-9 rounded-lg text-subtle hover:bg-muted hover:text-fg focus-visible:ring-2 focus-visible:ring-primary/50 md:hidden" onClick={onMenu} aria-label="Open menu"><MenuIcon className="h-5 w-5" /></Button>
       <div className="hidden shrink-0 sm:block">
         <nav className="flex items-center gap-1 whitespace-nowrap text-xs text-subtle" aria-label="Breadcrumb">
           <Link to="/" className="hover:text-fg">OrdinaDeck</Link><ChevronRight className="h-3 w-3" /><span>{page?.label ?? "Page"}</span>
         </nav>
-        <h1 className="truncate text-sm font-semibold leading-tight">{page?.label ?? "Page"}</h1>
+        <h1 className="font-display truncate text-base font-bold leading-tight">{page?.label ?? "Page"}</h1>
       </div>
       <div className="relative mx-auto w-full min-w-0 max-w-md">
         <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-subtle" />
-        <Input className="pl-9 pr-14" placeholder="Search orders, tasks, notes…" value={q} onChange={(e) => setQ(e.target.value)} onBlur={() => setTimeout(() => setQ(""), 150)} />
+        <Input className="rounded-full bg-muted/60 pl-9 pr-14" placeholder="Search orders, tasks, notes…" value={q} onChange={(e) => setQ(e.target.value)} onBlur={() => setTimeout(() => setQ(""), 150)} />
         <button type="button" onClick={() => setPaletteOpen(true)} title="Open Command Palette (⌘K)" className="absolute right-2 top-1.5 rounded border bg-muted/60 px-1.5 py-0.5 text-[10px] font-medium text-subtle hover:text-fg">⌘K</button>
         {q.trim().length >= 2 && (
-          <div className="absolute z-40 mt-1 w-full rounded-md border bg-surface p-1 shadow-lg">
+          <div className="glass animate__animated animate__fadeInUp absolute z-40 mt-2 w-full rounded-2xl p-1.5 shadow-lift" style={{ ["--animate-duration" as string]: ".2s" }}>
             {results.length === 0 && <p className="px-2 py-3 text-center text-xs text-subtle">No matches</p>}
             {results.map((r) => (
               <button key={r.kind + r.id} onMouseDown={() => nav(r.to)} className="flex w-full items-center justify-between rounded-sm px-2 py-1.5 text-left text-sm hover:bg-muted">
@@ -120,7 +120,7 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
               if (log) toast.success(`Logged ${formatDuration(log.seconds)} on "${log.label}"`);
             }}
             title={`Stop timer for ${extras.activeTimer.label}`}
-            className="inline-flex h-8 items-center gap-1.5 rounded-full border border-primary/30 bg-primary-soft px-2.5 text-xs font-semibold text-primary hover:opacity-90"
+            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-primary/30 bg-primary-soft px-3 text-xs font-semibold text-primary hover:opacity-90"
           >
             <span className="h-2 w-2 animate-pulse rounded-full bg-primary" />
             <span className="max-w-[90px] truncate hidden md:inline">{extras.activeTimer.label}</span>
@@ -128,7 +128,7 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
             <Square className="h-3 w-3 fill-current" />
           </button>
         )}
-        <Menu.Root><Menu.Trigger asChild><Button variant="primary" size="sm" className="h-8 rounded-lg px-2.5 shadow-sm"><Plus className="h-4 w-4" /><span className="hidden lg:inline">Quick add</span></Button></Menu.Trigger>
+        <Menu.Root><Menu.Trigger asChild><Button variant="primary" size="sm" className="h-9 rounded-full px-3.5"><Plus className="h-4 w-4" /><span className="hidden lg:inline">Quick add</span></Button></Menu.Trigger>
           <Menu.Portal><Menu.Content align="end" sideOffset={6} className={panel}>
             {quick.map(({ to, label, icon: I }) => <Menu.Item key={to} className={item} onSelect={() => nav(to)}><I className="h-4 w-4 text-subtle" />{label}</Menu.Item>)}
           </Menu.Content></Menu.Portal></Menu.Root>
@@ -147,10 +147,10 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
             {alerts.length === 0 && <p className="px-2 py-4 text-center text-xs text-subtle">You're all caught up</p>}
             {alerts.map((a) => <Menu.Item key={a.id} className={item} onSelect={() => nav(a.to)}>{a.text}</Menu.Item>)}
           </Menu.Content></Menu.Portal></Menu.Root>
-        <Menu.Root><Menu.Trigger asChild><Button variant="ghost" size="icon" aria-label="Profile menu"><div className="flex h-7 w-7 items-center justify-center rounded-full bg-primary-soft text-xs font-semibold text-primary">{(data.settings.name[0] || "U").toUpperCase()}</div></Button></Menu.Trigger>
+        <Menu.Root><Menu.Trigger asChild><Button variant="ghost" size="icon" aria-label="Profile menu"><div className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-accent to-[hsl(24_95%_55%)] text-xs font-bold text-[hsl(200_62%_9%)]">{(data.settings.name[0] || "U").toUpperCase()}</div></Button></Menu.Trigger>
           <Menu.Portal><Menu.Content align="end" sideOffset={8} className={profilePanel}>
             <div className="flex items-center gap-3 px-2 py-2">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-soft text-sm font-semibold text-primary">{(data.settings.name[0] || "U").toUpperCase()}</div>
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-accent to-[hsl(24_95%_55%)] text-sm font-bold text-[hsl(200_62%_9%)]">{(data.settings.name[0] || "U").toUpperCase()}</div>
               <div className="min-w-0">
                 <p className="truncate text-sm font-semibold">{data.settings.name || "Your workspace"}</p>
                 <p className="text-xs text-subtle">Account preferences</p>

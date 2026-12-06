@@ -1,9 +1,11 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { BarChart3, Download, MessageCircle, Sparkles } from "lucide-react";
+import { BarChart3, Banknote, Download, Sparkles, Trophy, TrendingUp } from "lucide-react";
+import { FaWhatsapp } from "react-icons/fa6";
+import { AreaGlow, GradientBars } from "@/components/charts/charts";
+import { BrandName } from "@/components/ui/BrandIcon";
 import { toast } from "sonner";
-import { Button, Card, EmptyState, Input } from "@/components/ui/primitives";
+import { Button, Card, EmptyState, Input, Segmented } from "@/components/ui/primitives";
 import { Section, Stat } from "@/components/dashboard/widgets";
 import { BarList, StatCard } from "@/components/finance/parts";
 import { useStore } from "@/store/store";
@@ -16,7 +18,6 @@ import { money } from "@/lib/utils";
 import { EXPORTS, exportCollection, stamp } from "@/lib/exportData";
 
 const PRESETS: [Preset, string][] = [["month", "This month"], ["30d", "Last 30 days"], ["quarter", "This quarter"], ["year", "This year"], ["12m", "Last 12 months"], ["custom", "Custom"]];
-const tip = { contentStyle: { background: "hsl(var(--surface))", border: "1px solid hsl(var(--border))", borderRadius: 8, fontSize: 12 } };
 const MAX_DAYS = 3660;
 
 export default function Insights() {
@@ -50,16 +51,12 @@ export default function Insights() {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="stagger space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="flex max-w-full flex-wrap gap-1 rounded-md border bg-surface p-0.5" role="tablist" aria-label="Report period">
-          {PRESETS.map(([p, l]) => (
-            <button key={p} role="tab" aria-selected={p === preset} onClick={() => setPreset(p)}
-              className={"rounded px-3 py-1 text-xs font-medium " + (p === preset ? "bg-primary text-primary-fg" : "text-subtle hover:text-fg")}>{l}</button>))}
-        </div>
+        <Segmented id="insights-period" value={preset} onChange={setPreset} options={PRESETS} />
         <div className="flex flex-wrap gap-2">
           <Button size="sm" variant="primary" onClick={() => { const d = buildWeeklyDigest(data, extras); nav("/assistant", { state: { prompt: d.prompt } }); }}><Sparkles className="h-4 w-4" />Weekly Digest</Button>
-          <Button size="sm" onClick={() => openWhatsApp(extras.whatsappPhone, digestWhatsAppMessage(buildWeeklyDigest(data, extras)))}><MessageCircle className="h-4 w-4 text-success" />WhatsApp Digest</Button>
+          <Button size="sm" onClick={() => openWhatsApp(extras.whatsappPhone, digestWhatsAppMessage(buildWeeklyDigest(data, extras)))}><FaWhatsapp className="h-4 w-4 text-[#25D366]" />WhatsApp Digest</Button>
           <Button size="sm" onClick={() => exportReport("monthly")}><Download className="h-4 w-4" />Monthly</Button>
           <Button size="sm" onClick={() => exportReport("marketplaces")}><Download className="h-4 w-4" />Marketplaces</Button>
           <Button size="sm" onClick={exportTransactions}><Download className="h-4 w-4" />Transactions</Button>
@@ -77,9 +74,9 @@ export default function Insights() {
 
       {ins.empty ? <Card><EmptyState icon={BarChart3} title="No data in this period" hint="Add orders, income or expenses, or pick a wider date range." /></Card> : (<>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <Stat label="Income" value={ins.income} prev={ins.incomeP} currency={c} />
-          <Stat label="Expenses" value={ins.spend} prev={ins.spendP} currency={c} invert />
-          <Stat label="Net profit" value={ins.profit} prev={ins.profitP} currency={c} />
+          <Stat label="Income" value={ins.income} prev={ins.incomeP} currency={c} icon={TrendingUp} accent="hsl(var(--success))" series={ins.months.map((x: any) => x.income)} />
+          <Stat label="Expenses" value={ins.spend} prev={ins.spendP} currency={c} invert icon={Banknote} accent="hsl(var(--danger))" series={ins.months.map((x: any) => x.expense)} />
+          <Stat label="Net profit" value={ins.profit} prev={ins.profitP} currency={c} icon={Trophy} accent="hsl(var(--primary))" series={ins.months.map((x: any) => x.profit)} />
           <StatCard label="Platform fees paid" value={money(ins.fees, c)} sub={ins.gross ? `${((ins.fees / ins.gross) * 100).toFixed(1)}% of ${money(ins.gross, c)} gross orders` : "No orders in this period"} tone="text-warn" />
           <StatCard label="Highest earning platform" value={ins.topPlatform?.name ?? "—"} sub={ins.topPlatform ? money(ins.topPlatform.value, c) + " income" : "No income yet"} />
           <StatCard label="Latest monthly income growth" value={growthLast === null ? "—" : `${growthLast >= 0 ? "+" : "−"}${Math.abs(growthLast).toFixed(1)}%`} sub="Last month in range vs the month before" tone={growthLast === null ? "" : growthLast >= 0 ? "text-success" : "text-danger"} />
@@ -92,13 +89,9 @@ export default function Insights() {
         </div>
 
         <div className="grid gap-4 lg:grid-cols-2">
-          <Section title="Income vs expenses by month"><div className="h-60"><ResponsiveContainer><BarChart data={ins.months} barGap={2}>
-            <CartesianGrid vertical={false} stroke="hsl(var(--border))" /><XAxis dataKey="label" tickLine={false} axisLine={false} fontSize={11} /><YAxis tickLine={false} axisLine={false} fontSize={11} width={48} />
-            <Tooltip {...tip} cursor={false} formatter={(v: number) => money(v, c)} /><Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />
-            <Bar dataKey="income" name="Income" fill="hsl(var(--success))" radius={[3, 3, 0, 0]} /><Bar dataKey="expense" name="Expenses" fill="hsl(var(--danger))" radius={[3, 3, 0, 0]} /></BarChart></ResponsiveContainer></div></Section>
-          <Section title="Business profit trend"><div className="h-60"><ResponsiveContainer><LineChart data={ins.months}>
-            <CartesianGrid vertical={false} stroke="hsl(var(--border))" /><XAxis dataKey="label" tickLine={false} axisLine={false} fontSize={11} /><YAxis tickLine={false} axisLine={false} fontSize={11} width={48} />
-            <Tooltip {...tip} cursor={false} formatter={(v: number) => money(v, c)} /><Line type="monotone" dataKey="profit" name="Profit" stroke="hsl(var(--primary))" strokeWidth={2} dot={{ r: 3 }} /></LineChart></ResponsiveContainer></div></Section>
+          <Section title="Income vs expenses by month"><GradientBars data={ins.months} xKey="label" currency={c} height={250}
+            series={[{ key: "income", name: "Income", color: "hsl(var(--primary))" }, { key: "expense", name: "Expenses", color: "hsl(var(--accent))" }]} /></Section>
+          <Section title="Business profit trend"><AreaGlow data={ins.months} xKey="label" currency={c} height={250} series={[{ key: "profit", name: "Profit", color: "hsl(var(--success))" }]} /></Section>
         </div>
 
         <div className="grid gap-4 lg:grid-cols-3">
@@ -112,7 +105,7 @@ export default function Insights() {
             <div className="overflow-x-auto"><table className="w-full min-w-[520px] text-left text-sm">
               <thead className="text-xs text-subtle"><tr>{["Marketplace", "Orders", "Gross", "Fees", "Net", "Fee %"].map((h, i) => <th key={h} className={"pb-2 font-medium " + (i ? "pl-4 text-right" : "")}>{h}</th>)}</tr></thead>
               <tbody className="divide-y">{ins.marketplaces.map((m) => (
-                <tr key={m.name}><td className="py-2 font-medium">{m.name}</td><td className="pl-4 text-right">{m.orders}</td><td className="pl-4 text-right">{money(m.gross, c)}</td>
+                <tr key={m.name}><td className="py-2.5 font-medium"><BrandName name={m.name} size={24} /></td><td className="pl-4 text-right">{m.orders}</td><td className="pl-4 text-right">{money(m.gross, c)}</td>
                   <td className="pl-4 text-right text-warn">{money(m.fees, c)}</td><td className="pl-4 text-right font-medium">{money(m.net, c)}</td><td className="pl-4 text-right">{m.feePct.toFixed(1)}%</td></tr>))}</tbody>
             </table></div>)}
         </Section>

@@ -1,5 +1,6 @@
 import { NavLink, useLocation } from "react-router-dom";
 import { LayoutDashboard, Briefcase, Sparkles, CheckSquare, Settings } from "lucide-react";
+import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 
 const ITEMS = [
@@ -17,7 +18,7 @@ export function MobileNav() {
   return (
     <nav
       aria-label="Mobile navigation"
-      className="fixed inset-x-0 bottom-0 z-30 flex h-16 items-center justify-around border-t border-border bg-surface/95 px-2 backdrop-blur md:hidden"
+      className="glass fixed inset-x-3 bottom-3 z-30 flex h-16 items-center justify-around rounded-2xl px-1.5 shadow-lift md:hidden"
     >
       {ITEMS.map(({ to, label, icon: Icon }) => {
         const active = isActive(to);
@@ -27,12 +28,13 @@ export function MobileNav() {
             to={to}
             end={to === "/"}
             className={cn(
-              "flex flex-1 flex-col items-center justify-center gap-1 rounded-xl py-1.5 text-[11px] font-semibold transition-colors",
+              "relative flex flex-1 flex-col items-center justify-center gap-1 rounded-xl py-1.5 text-[11px] font-semibold transition-colors",
               active ? "text-primary" : "text-subtle hover:text-fg"
             )}
           >
-            <Icon className={cn("h-4 w-4", active && "text-primary")} />
-            <span>{label}</span>
+            {active && <motion.span layoutId="mnav" className="absolute inset-0 rounded-xl bg-primary-soft" transition={{ type: "spring", stiffness: 420, damping: 34 }} />}
+            <Icon className="relative h-[18px] w-[18px]" />
+            <span className="relative">{label}</span>
           </NavLink>
         );
       })}

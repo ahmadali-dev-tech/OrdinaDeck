@@ -1,3 +1,4 @@
+import { FaWhatsapp } from "react-icons/fa6";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { format, parseISO, startOfDay } from "date-fns";
@@ -273,7 +274,7 @@ export default function Orders() {
               {view.delivery !== "completed" && view.delivery !== "cancelled" && <Button size="sm" onClick={() => quick(view, { delivery: "completed" })}>Mark completed</Button>}
               {view.payment !== "paid" && view.delivery !== "cancelled" && <Button size="sm" onClick={() => quick(view, { payment: "paid" })}>Mark paid</Button>}
               <Button size="sm" onClick={() => setInvoiceOrder(view)}><FileText className="h-3.5 w-3.5" />Invoice PDF</Button>
-              <Button size="sm" onClick={() => { const cp = view.client ? extras.clientProfiles[view.client.trim().toLowerCase()] : undefined; openWhatsApp(cp?.phone, orderWhatsAppMessage(view, viewRemaining, data.settings.name)); }}><MessageCircle className="h-3.5 w-3.5 text-success" />WhatsApp</Button>
+              <Button size="sm" onClick={() => { const cp = view.client ? extras.clientProfiles[view.client.trim().toLowerCase()] : undefined; openWhatsApp(cp?.phone, orderWhatsAppMessage(view, viewRemaining, data.settings.name)); }}><FaWhatsapp className="h-3.5 w-3.5 text-[#25D366]" />WhatsApp</Button>
               <Button size="sm" onClick={() => { setForm(view); setViewId(null); }}><Pencil className="h-3.5 w-3.5" />Edit</Button>
               <Button size="sm" className="text-danger" onClick={() => setDelId(view.id)}><Trash2 className="h-3.5 w-3.5" />Delete</Button>
             </div>

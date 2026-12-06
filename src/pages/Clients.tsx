@@ -1,3 +1,4 @@
+import { FaWhatsapp } from "react-icons/fa6";
 import { useMemo, useState } from "react";
 import { format, parseISO } from "date-fns";
 import { toast } from "sonner";
@@ -200,7 +201,7 @@ export default function Clients() {
               </Field>
               <div className="flex flex-wrap gap-2">
                 <Button type="submit" size="sm" variant="primary">Save client details</Button>
-                <Button type="button" size="sm" onClick={() => openWhatsApp(phone, `Hi ${selected.name}, reaching out from ${data.settings.name || "OrdinaDeck"}.`)}><MessageCircle className="h-3.5 w-3.5 text-success" />WhatsApp</Button>
+                <Button type="button" size="sm" onClick={() => openWhatsApp(phone, `Hi ${selected.name}, reaching out from ${data.settings.name || "OrdinaDeck"}.`)}><FaWhatsapp className="h-3.5 w-3.5 text-[#25D366]" />WhatsApp</Button>
               </div>
             </form>
 

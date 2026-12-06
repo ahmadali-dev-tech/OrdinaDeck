@@ -105,16 +105,20 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json(405, { error: "Method not allowed" });
 
   const authHeader = req.headers.get("authorization") ?? "";
-  if (!authHeader) return json(401, { error: "Missing authorization" });
+  const token = authHeader.replace(/^Bearer\s+/i, "").trim();
+  if (!token) return json(401, { error: "Missing authorization token" });
+
+  const authRes = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
+    headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${token}` },
+  }).catch(() => null);
+  const userObj = authRes?.ok ? await authRes.json().catch(() => null) : null;
+  if (!userObj?.id) return json(401, { error: "Unauthorized: invalid or expired session" });
+  const userId = String(userObj.id);
 
   const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-    global: { headers: { Authorization: authHeader } },
+    global: { headers: { Authorization: `Bearer ${token}` } },
     auth: { persistSession: false, autoRefreshToken: false },
   });
-
-  const { data: userRes, error: userErr } = await sb.auth.getUser();
-  if (userErr || !userRes?.user) return json(401, { error: "Unauthorized" });
-  const userId = userRes.user.id;
 
   const body = await req.json().catch(() => ({}));
   const action = body?.action as string | undefined;

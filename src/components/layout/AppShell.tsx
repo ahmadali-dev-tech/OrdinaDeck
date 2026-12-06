@@ -37,6 +37,7 @@ export function AppShell() {
   useEffect(() => { localStorage.setItem("ordinadeck:sidebar", collapsed ? "1" : "0"); }, [collapsed]);
   return (
     <div className="flex h-full">
+      <div className="app-ambient" aria-hidden="true" />
       <Sidebar collapsed={collapsed} onToggle={() => setCollapsed((c) => !c)} mobileOpen={mobile} onClose={() => setMobile(false)} />
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar onMenu={() => setMobile(true)} />
@@ -87,7 +88,7 @@ export function AppShell() {
             </Button>
           </div>
         </Modal>
-        <main className="flex-1 overflow-y-auto p-4 pb-20 md:p-6 md:pb-6">
+        <main className="flex-1 overflow-y-auto p-4 pb-28 md:p-7 md:pb-7">
           <motion.div key={pathname} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.18 }} className="mx-auto max-w-7xl">
             <Outlet />
           </motion.div>

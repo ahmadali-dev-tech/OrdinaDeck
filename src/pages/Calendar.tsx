@@ -27,7 +27,7 @@ type CalendarEvent = {
 };
 const eventTones = [
   { color: "text-blue-700 dark:text-blue-300", dot: "bg-blue-500", soft: "bg-blue-50 border-blue-200 dark:bg-blue-500/15 dark:border-blue-400/20", accent: "border-l-blue-500" },
-  { color: "text-violet-700 dark:text-violet-300", dot: "bg-violet-500", soft: "bg-violet-50 border-violet-200 dark:bg-violet-500/15 dark:border-violet-400/20", accent: "border-l-violet-500" },
+  { color: "text-cyan-700 dark:text-cyan-300", dot: "bg-cyan-500", soft: "bg-cyan-50 border-cyan-200 dark:bg-cyan-500/15 dark:border-cyan-400/20", accent: "border-l-cyan-500" },
   { color: "text-emerald-700 dark:text-emerald-300", dot: "bg-emerald-500", soft: "bg-emerald-50 border-emerald-200 dark:bg-emerald-500/15 dark:border-emerald-400/20", accent: "border-l-emerald-500" },
   { color: "text-amber-700 dark:text-amber-300", dot: "bg-amber-500", soft: "bg-amber-50 border-amber-200 dark:bg-amber-500/15 dark:border-amber-400/20", accent: "border-l-amber-500" },
   { color: "text-rose-700 dark:text-rose-300", dot: "bg-rose-500", soft: "bg-rose-50 border-rose-200 dark:bg-rose-500/15 dark:border-rose-400/20", accent: "border-l-rose-500" },

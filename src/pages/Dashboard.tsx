@@ -1,9 +1,10 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { format, getDaysInMonth, parseISO } from "date-fns";
-import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { Sparkles, BarChart3, Briefcase, CheckSquare, CreditCard, Inbox, StickyNote, Wallet } from "lucide-react";
-import { Badge, Button, EmptyState } from "@/components/ui/primitives";
+import { Sparkles, BarChart3, Briefcase, CheckCheck, CheckSquare, Clock3, CreditCard, Inbox, PiggyBank, Receipt, StickyNote, TrendingDown, TrendingUp, Wallet, AlertTriangle, ArrowDownLeft, ArrowUpRight, Plus } from "lucide-react";
+import { Badge, Button, Card, EmptyState, Segmented } from "@/components/ui/primitives";
+import { AreaGlow, Donut, GradientBars, Gauge } from "@/components/charts/charts";
+import { BrandIcon, BrandName } from "@/components/ui/BrandIcon";
 import { Section, Stat } from "@/components/dashboard/widgets";
 import { useStore } from "@/store/store";
 import { compute, type Period } from "@/store/metrics";
@@ -18,8 +19,6 @@ import { useVoice } from "@/lib/useVoice";
 import { cloudEnabled } from "@/lib/supabase";
 
 const PERIODS: Period[] = ["week", "month", "quarter", "year"];
-const COLORS = ["hsl(var(--primary))", "hsl(var(--success))", "hsl(var(--warn))", "hsl(var(--danger))", "hsl(var(--subtle))"];
-const tip = { contentStyle: { background: "hsl(var(--surface))", border: "1px solid hsl(var(--border))", borderRadius: 8, fontSize: 12 } };
 const tone = (s: string) => (["completed", "paid"].includes(s) ? "success" : ["cancelled", "unpaid"].includes(s) ? "danger" : s === "active" ? "primary" : "warn") as "success" | "danger" | "primary" | "warn";
 
 export default function Dashboard() {
@@ -51,26 +50,29 @@ export default function Dashboard() {
     : "Your workspace is empty. Add your first order, income or task to get started.";
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="text-xs text-subtle">{format(new Date(), "EEEE, MMMM d, yyyy")}</p>
-          <h2 className="text-xl font-semibold tracking-tight">{greet}{data.settings.name ? `, ${data.settings.name}` : ""}</h2>
-          <p className="mt-0.5 text-sm text-subtle">{summary}</p>
+    <div className="stagger space-y-6">
+      <section className="relative overflow-hidden rounded-3xl p-6 text-white shadow-lift md:p-8" style={{ backgroundImage: "url(/bg/hero-waves.svg)", backgroundSize: "cover", backgroundPosition: "center" }}>
+        <div className="pointer-events-none absolute -right-10 top-4 hidden h-40 w-40 animate-floaty rounded-full bg-[hsl(var(--accent))] opacity-90 blur-[1px] md:block" style={{ boxShadow: "0 0 80px 20px hsl(var(--accent) / .45)" }} />
+        <div className="relative z-10 flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0">
+            <p className="text-xs font-medium text-white/70">{format(new Date(), "EEEE, MMMM d, yyyy")}</p>
+            <h2 className="font-display mt-1 text-3xl font-extrabold tracking-tight md:text-4xl">{greet}{data.settings.name ? `, ${data.settings.name}` : ""}</h2>
+            <p className="mt-2 max-w-xl text-sm text-white/80">{summary}</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {[["/orders?new=1", "New order", Briefcase], ["/income?new=1", "Add income", TrendingUp], ["/tasks?new=1", "New task", CheckSquare]].map(([to, l, I]) => {
+              const Ic = I as React.ElementType;
+              return <Link key={to as string} to={to as string} className="inline-flex h-9 items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3.5 text-sm font-semibold backdrop-blur transition hover:-translate-y-px hover:bg-white/20"><Ic className="h-4 w-4" />{l as string}</Link>;
+            })}
+          </div>
         </div>
-        <div className="flex flex-wrap gap-2">
-          {[["/orders?new=1", "New order"], ["/income?new=1", "Add income"], ["/tasks?new=1", "New task"]].map(([to, l]) => (
-            <Link key={to} to={to} className="inline-flex h-8 items-center rounded-md border bg-surface px-3 text-sm font-medium hover:bg-muted">{l}</Link>
-          ))}
-        </div>
-      </div>
-
-      <form className="flex items-center gap-2 rounded-lg border bg-surface p-2 pl-3" onSubmit={(e) => { e.preventDefault(); if (cmd.trim()) navigate("/assistant", { state: { prompt: cmd.trim() } }); }}>
-        <Sparkles className="h-4 w-4 shrink-0 text-primary" />
-        <input value={cmd} onChange={(e) => setCmd(e.target.value)} maxLength={1000} aria-label="AI command" placeholder='Try: "Received $500 from Upwork, renewed Figma for $15, remind me to submit the project tomorrow"' className="h-8 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-subtle" />
-        <VoiceButton v={v} lang={lang} />
-        <Button size="sm" variant="primary" type="submit" disabled={!cmd.trim()}>Ask AI</Button>
-      </form>
+        <form className="relative z-10 mt-6 flex items-center gap-2 rounded-2xl border border-white/20 bg-white/10 p-2 pl-4 backdrop-blur-md transition focus-within:border-white/50 focus-within:bg-white/20" onSubmit={(e) => { e.preventDefault(); if (cmd.trim()) navigate("/assistant", { state: { prompt: cmd.trim() } }); }}>
+          <Sparkles className="h-5 w-5 shrink-0 text-[hsl(var(--accent))]" />
+          <input value={cmd} onChange={(e) => setCmd(e.target.value)} maxLength={1000} aria-label="AI command" placeholder='Try: "Received $500 from Upwork, renewed Figma for $15, remind me to submit the project tomorrow"' className="h-10 min-w-0 flex-1 bg-transparent text-sm text-white outline-none placeholder:text-white/60" />
+          <div className="[&_button]:border-white/25 [&_button]:bg-white/15 [&_button]:text-white [&_button:hover]:bg-white/25 [&_button:hover]:text-white"><VoiceButton v={v} lang={lang} /></div>
+          <Button size="sm" variant="accent" type="submit" disabled={!cmd.trim()} className="h-9 rounded-xl px-4">Ask AI</Button>
+        </form>
+      </section>
       <Modal open={v.state !== "idle"} onOpenChange={(o) => !o && v.cancel()} title="Voice command" description="Speak, review the transcript, then send it to the AI assistant.">
         <VoicePanel v={v} lang={lang} onSubmit={(t) => navigate("/assistant", { state: { prompt: t, source: "voice" } })} />
       </Modal>
@@ -79,22 +81,17 @@ export default function Dashboard() {
         <NamePrompt onSave={(n) => { setSettings({ name: n }); toast.success("Welcome, " + n); }} />
       )}
 
-      <div className="flex items-center justify-between">
-        <h2 className="text-sm font-semibold">Financial overview</h2>
-        <div className="inline-flex rounded-md border bg-surface p-0.5" role="tablist">
-          {PERIODS.map((p) => (
-            <button key={p} role="tab" aria-selected={p === period} onClick={() => setPeriod(p)}
-              className={"rounded px-3 py-1 text-xs font-medium capitalize " + (p === period ? "bg-primary text-primary-fg" : "text-subtle hover:text-fg")}>{p}</button>
-          ))}
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-display text-xl font-bold">Financial overview</h2>
+        <Segmented id="period" value={period} onChange={setPeriod} options={PERIODS.map((p) => [p, p] as [Period, string])} />
       </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
-        <Stat label="Total earnings" value={m.earn} prev={m.earnP} currency={c} />
-        <Stat label="Total expenses" value={m.spend} prev={m.spendP} currency={c} invert />
-        <Stat label="Net profit" value={m.profit} prev={m.profitP} currency={c} />
-        <Stat label="Outstanding payments" value={m.outstanding} prev={0} currency={c} noCompare />
-        <Stat label="Monthly subscriptions" value={m.subMonthly} prev={0} currency={c} noCompare />
+      <div className="stagger grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
+        <Stat label="Total earnings" value={m.earn} prev={m.earnP} currency={c} icon={TrendingUp} accent="hsl(var(--success))" series={m.series.map((x: any) => x.income)} />
+        <Stat label="Total expenses" value={m.spend} prev={m.spendP} currency={c} invert icon={TrendingDown} accent="hsl(var(--danger))" series={m.series.map((x: any) => x.expense)} />
+        <Stat label="Net profit" value={m.profit} prev={m.profitP} currency={c} icon={PiggyBank} accent="hsl(var(--primary))" series={m.series.map((x: any) => x.income - x.expense)} />
+        <Stat label="Outstanding payments" value={m.outstanding} prev={0} currency={c} noCompare icon={Receipt} accent="hsl(var(--accent))" />
+        <Stat label="Monthly subscriptions" value={m.subMonthly} prev={0} currency={c} noCompare icon={CreditCard} accent="hsl(200 90% 55%)" />
       </div>
       {extras.taxRatePct > 0 && (
         <p className="text-xs text-subtle">
@@ -103,7 +100,7 @@ export default function Dashboard() {
       )}
       {m.otherCurrency > 0 && <p className="text-xs text-subtle">{m.otherCurrency} transaction(s) in other currencies are excluded from totals until currency conversion is enabled in Settings.</p>}
 
-            {(extras.monthlyRevenueGoal > 0 || extras.monthlyHoursGoal > 0) && (() => {
+      {(extras.monthlyRevenueGoal > 0 || extras.monthlyHoursGoal > 0) && (() => {
         const now = new Date();
         const daysLeft = Math.max(1, getDaysInMonth(now) - now.getDate() + 1);
         const revPct = extras.monthlyRevenueGoal > 0 ? Math.min(100, (m.monthEarn / extras.monthlyRevenueGoal) * 100) : 0;
@@ -111,83 +108,78 @@ export default function Dashboard() {
         const revNeed = Math.max(0, extras.monthlyRevenueGoal - m.monthEarn);
         const hrsNeed = Math.max(0, extras.monthlyHoursGoal - m.monthHours);
         return (
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-2">
             {extras.monthlyRevenueGoal > 0 && (
-              <div className="rounded-lg border bg-surface p-4 space-y-2">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-subtle">Monthly revenue goal</span>
-                  <span className="font-semibold">{money(m.monthEarn, c)} / {money(extras.monthlyRevenueGoal, c)} ({revPct.toFixed(0)}%)</span>
+              <Card spotlight className="flex items-center gap-5 p-5">
+                <Gauge pct={revPct} color="hsl(var(--primary))" label="of goal" />
+                <div className="min-w-0 space-y-1">
+                  <p className="text-xs font-semibold text-subtle">Monthly revenue goal</p>
+                  <p className="font-display text-lg font-bold">{money(m.monthEarn, c)} <span className="text-sm font-medium text-subtle">/ {money(extras.monthlyRevenueGoal, c)}</span></p>
+                  <p className="text-xs text-subtle">{revNeed === 0 ? "Goal reached this month!" : `${money(revNeed / daysLeft, c)}/day needed across ${daysLeft} remaining day(s)`}</p>
                 </div>
-                <div className="h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary transition-all" style={{ width: `${revPct}%` }} /></div>
-                <p className="text-[11px] text-subtle">{revNeed === 0 ? "Goal reached this month!" : `${money(revNeed / daysLeft, c)}/day needed across ${daysLeft} remaining day(s)`}</p>
-              </div>
+              </Card>
             )}
             {extras.monthlyHoursGoal > 0 && (
-              <div className="rounded-lg border bg-surface p-4 space-y-2">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-subtle">Monthly billable hours goal</span>
-                  <span className="font-semibold">{m.monthHours.toFixed(1)}h / {extras.monthlyHoursGoal}h ({hrsPct.toFixed(0)}%)</span>
+              <Card spotlight className="flex items-center gap-5 p-5">
+                <Gauge pct={hrsPct} color="hsl(var(--accent))" label="of goal" />
+                <div className="min-w-0 space-y-1">
+                  <p className="text-xs font-semibold text-subtle">Monthly billable hours goal</p>
+                  <p className="font-display text-lg font-bold">{m.monthHours.toFixed(1)}h <span className="text-sm font-medium text-subtle">/ {extras.monthlyHoursGoal}h</span></p>
+                  <p className="text-xs text-subtle">{hrsNeed === 0 ? "Hours target reached!" : `${(hrsNeed / daysLeft).toFixed(1)}h/day needed across ${daysLeft} remaining day(s)`}</p>
                 </div>
-                <div className="h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-success transition-all" style={{ width: `${hrsPct}%` }} /></div>
-                <p className="text-[11px] text-subtle">{hrsNeed === 0 ? "Hours target reached!" : `${(hrsNeed / daysLeft).toFixed(1)}h/day needed across ${daysLeft} remaining day(s)`}</p>
-              </div>
+              </Card>
             )}
           </div>
         );
       })()}
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {[["Active orders", m.counts.active, ""], ["Completed", m.counts.completed, ""], ["Pending payments", m.counts.pendingPay, ""], ["Overdue orders", m.counts.overdue, m.counts.overdue ? "text-danger" : ""]].map(([l, v, cls]) => (
-          <div key={l as string} className="rounded-lg border bg-surface px-4 py-3"><p className="text-xs text-subtle">{l}</p><p className={"text-2xl font-semibold " + cls}>{v}</p></div>
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        {([["Active orders", m.counts.active, Briefcase, "hsl(var(--primary))"], ["Completed", m.counts.completed, CheckCheck, "hsl(var(--success))"], ["Pending payments", m.counts.pendingPay, Clock3, "hsl(var(--accent))"], ["Overdue orders", m.counts.overdue, AlertTriangle, "hsl(var(--danger))"]] as [string, number, React.ElementType, string][]).map(([l, v, I, col]) => (
+          <Card key={l} spotlight className="flex items-center gap-3 px-4 py-3.5">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl" style={{ background: `color-mix(in srgb, ${col} 16%, transparent)`, color: col }}><I className="h-5 w-5" /></span>
+            <div><p className="text-xs font-semibold text-subtle">{l}</p><p className="font-display text-2xl font-bold leading-tight">{v}</p></div>
+          </Card>
         ))}
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Section title="Income vs expenses" className="lg:col-span-2">
-          <div className="h-60">
-            <ResponsiveContainer><BarChart data={m.series} barGap={2}>
-              <CartesianGrid vertical={false} stroke="hsl(var(--border))" /><XAxis dataKey="label" tickLine={false} axisLine={false} fontSize={11} /><YAxis tickLine={false} axisLine={false} fontSize={11} width={44} />
-              <Tooltip {...tip} cursor={false} formatter={(v: number) => money(v, c)} /><Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />
-              <Bar dataKey="income" name="Income" fill="hsl(var(--success))" radius={[3, 3, 0, 0]} /><Bar dataKey="expense" name="Expenses" fill="hsl(var(--danger))" radius={[3, 3, 0, 0]} />
-            </BarChart></ResponsiveContainer>
-          </div>
+          <GradientBars data={m.series} xKey="label" currency={c} height={250}
+            series={[{ key: "income", name: "Income", color: "hsl(var(--primary))" }, { key: "expense", name: "Expenses", color: "hsl(var(--accent))" }]} />
         </Section>
         <Section title="Earnings by platform">
           {m.platforms.length === 0 ? <EmptyState icon={BarChart3} title="No income in this period" /> : (
-            <div className="space-y-3">
-              {m.platforms.slice(0, 5).map((p, i) => {
-                const max = m.platforms[0].value;
-                return (<div key={p.name}><div className="flex justify-between text-xs"><span>{p.name}</span><span className="font-medium">{money(p.value, c)}</span></div>
-                  <div className="mt-1 h-1.5 rounded bg-muted"><div className="h-full rounded" style={{ width: `${(p.value / max) * 100}%`, background: COLORS[i % COLORS.length] }} /></div></div>);
-              })}
+            <div className="space-y-4">
+              <Donut items={m.platforms.slice(0, 5)} currency={c} center="Total" />
+              <div className="space-y-2 border-t pt-3">
+                {m.platforms.slice(0, 5).map((p) => (
+                  <div key={p.name} className="flex items-center justify-between text-xs"><BrandName name={p.name} size={24} /><span className="font-bold">{money(p.value, c)}</span></div>
+                ))}
+              </div>
             </div>
           )}
         </Section>
         <Section title="Monthly profit (last 6 months)" className="lg:col-span-2">
-          <div className="h-52">
-            <ResponsiveContainer><LineChart data={m.monthlyProfit}>
-              <CartesianGrid vertical={false} stroke="hsl(var(--border))" /><XAxis dataKey="label" tickLine={false} axisLine={false} fontSize={11} /><YAxis tickLine={false} axisLine={false} fontSize={11} width={44} />
-              <Tooltip {...tip} cursor={false} formatter={(v: number) => money(v, c)} /><Line type="monotone" dataKey="profit" name="Profit" stroke="hsl(var(--primary))" strokeWidth={2} dot={{ r: 3 }} />
-            </LineChart></ResponsiveContainer>
-          </div>
+          <AreaGlow data={m.monthlyProfit} xKey="label" currency={c} height={230} series={[{ key: "profit", name: "Profit", color: "hsl(var(--success))" }]} />
         </Section>
         <Section title="Recent transactions">
           {m.transactions.length === 0 ? <EmptyState icon={Wallet} title="No transactions yet" /> : (
-            <ul className="divide-y">{m.transactions.map((t) => (
-              <li key={t.type + t.id} className="flex items-center justify-between py-2 text-sm">
-                <div><p className="font-medium">{t.label}</p><p className="text-xs text-subtle">{format(parseISO(t.date), "MMM d")}</p></div>
-                <span className={t.type === "income" ? "font-medium text-success" : "font-medium text-danger"}>{t.type === "income" ? "+" : "−"}{money(t.amount, c)}</span>
+            <ul className="space-y-1">{m.transactions.map((t) => (
+              <li key={t.type + t.id} className="flex items-center gap-3 rounded-xl p-2 text-sm transition hover:bg-muted/60">
+                <span className={"flex h-9 w-9 shrink-0 items-center justify-center rounded-xl " + (t.type === "income" ? "bg-success/10 text-success" : "bg-danger/10 text-danger")}>{t.type === "income" ? <ArrowDownLeft className="h-4 w-4" /> : <ArrowUpRight className="h-4 w-4" />}</span>
+                <div className="min-w-0 flex-1"><p className="truncate font-semibold">{t.label}</p><p className="text-xs text-subtle">{format(parseISO(t.date), "MMM d")}</p></div>
+                <span className={t.type === "income" ? "font-bold text-success" : "font-bold text-danger"}>{t.type === "income" ? "+" : "−"}{money(t.amount, c)}</span>
               </li>))}</ul>
           )}
         </Section>
       </div>
 
-      <Section title="Recent orders" action={<Link to="/orders" className="text-xs text-primary hover:underline">View all</Link>}>
+      <Section title="Recent orders" action={<Link to="/orders" className="rounded-full bg-primary-soft px-3 py-1 text-xs font-semibold text-primary transition hover:bg-primary/15">View all</Link>}>
         {m.recentOrders.length === 0 ? <EmptyState icon={Briefcase} title="No orders yet" hint="Orders you create will appear here with fee and net earnings." /> : (
           <div className="overflow-x-auto"><table className="w-full text-left text-sm">
             <thead className="text-xs text-subtle"><tr>{["Order", "Client", "Platform", "Net", "Due", "Status", "Payment"].map((h) => <th key={h} className="pb-2 pr-4 font-medium">{h}</th>)}</tr></thead>
             <tbody className="divide-y">{m.recentOrders.map((o) => (
-              <tr key={o.id}><td className="py-2 pr-4 font-medium">{o.title}</td><td className="pr-4">{o.client}</td><td className="pr-4">{o.marketplace}</td>
+              <tr key={o.id}><td className="py-2 pr-4 font-medium">{o.title}</td><td className="pr-4">{o.client}</td><td className="pr-4"><BrandName name={o.marketplace} size={22} /></td>
                 <td className="pr-4">{money(o.net, o.currency)}</td><td className="pr-4">{o.dueDate ? format(parseISO(o.dueDate), "MMM d") : "—"}</td>
                 <td className="pr-4"><Badge tone={tone(o.delivery)}>{o.delivery}</Badge></td><td><Badge tone={tone(o.payment)}>{o.payment}</Badge></td></tr>))}</tbody>
           </table></div>
@@ -205,7 +197,7 @@ export default function Dashboard() {
           {m.recentNotes.length === 0 ? <EmptyState icon={StickyNote} title="No notes yet" /> : <ul className="space-y-2">{m.recentNotes.map((n) => <li key={n.id} className="truncate text-sm">{n.title || "Untitled"}</li>)}</ul>}
         </Section>
         <Section title="Upcoming renewals (14 days)">
-          {m.renewals.length === 0 ? <EmptyState icon={CreditCard} title="No renewals soon" /> : <ul className="space-y-2">{m.renewals.map((s) => <li key={s.id} className="flex justify-between text-sm"><span>{s.name}</span><span className="text-xs text-subtle">{format(parseISO(s.nextBilling), "MMM d")} · {money(s.amount, s.currency)}</span></li>)}</ul>}
+          {m.renewals.length === 0 ? <EmptyState icon={CreditCard} title="No renewals soon" /> : <ul className="space-y-2">{m.renewals.map((s) => <li key={s.id} className="flex items-center justify-between gap-2 text-sm"><BrandName name={s.name} size={24} /><span className="text-xs text-subtle">{format(parseISO(s.nextBilling), "MMM d")} · {money(s.amount, s.currency)}</span></li>)}</ul>}
         </Section>
       </div>
 
@@ -223,9 +215,9 @@ export default function Dashboard() {
 function NamePrompt({ onSave }: { onSave: (n: string) => void }) {
   const [v, setV] = useState("");
   return (
-    <form className="flex flex-wrap items-center gap-2 rounded-lg border bg-primary-soft px-4 py-3" onSubmit={(e) => { e.preventDefault(); if (v.trim()) onSave(v.trim()); }}>
+    <form className="flex flex-wrap items-center gap-2 rounded-2xl border border-primary/20 bg-primary-soft px-4 py-3" onSubmit={(e) => { e.preventDefault(); if (v.trim()) onSave(v.trim()); }}>
       <span className="text-sm">What should we call you?</span>
-      <input value={v} onChange={(e) => setV(e.target.value)} placeholder="Your name" className="h-8 rounded-md border bg-surface px-3 text-sm" />
+      <input value={v} onChange={(e) => setV(e.target.value)} placeholder="Your name" className="h-9 rounded-xl border bg-surface px-3 text-sm outline-none focus:ring-4 focus:ring-primary/15" />
       <Button size="sm" variant="primary" type="submit" disabled={!v.trim()}>Save</Button>
     </form>
   );

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 900" preserveAspectRatio="xMidYMax slice">
+<defs><linearGradient id="a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#07222E"/><stop offset="1" stop-color="#05303B"/></linearGradient>
+<radialGradient id="b" cx=".1" cy=".95" r=".7"><stop offset="0" stop-color="#14B8A6" stop-opacity=".35"/><stop offset="1" stop-color="#14B8A6" stop-opacity="0"/></radialGradient></defs>
+<rect width="260" height="900" fill="url(#a)"/><rect width="260" height="900" fill="url(#b)"/>
+<g fill="none" stroke="#6EE7D5" stroke-opacity=".10" stroke-width="1">
+<path d="M-10 640 C 60 600, 120 690, 190 650 S 270 600 280 620"/><path d="M-10 664 C 60 624, 120 714, 190 674 S 270 624 280 644"/>
+<path d="M-10 688 C 60 648, 120 738, 190 698 S 270 648 280 668"/><path d="M-10 712 C 60 672, 120 762, 190 722 S 270 672 280 692"/>
+<path d="M-10 736 C 60 696, 120 786, 190 746 S 270 696 280 716"/><path d="M-10 760 C 60 720, 120 810, 190 770 S 270 720 280 740"/>
+<path d="M-10 784 C 60 744, 120 834, 190 794 S 270 744 280 764"/><path d="M-10 808 C 60 768, 120 858, 190 818 S 270 768 280 788"/>
+</g></svg>

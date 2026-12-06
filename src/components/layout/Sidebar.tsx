@@ -1,6 +1,7 @@
 import { NavLink, useLocation } from "react-router-dom";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import { ChevronsLeft, ChevronsRight, X } from "lucide-react";
+import { motion } from "framer-motion";
 import { NAV } from "./nav";
 import { BrandMark } from "@/components/brand/BrandMark";
 import { cn } from "@/lib/utils";
@@ -17,24 +18,26 @@ export function Sidebar({ collapsed, onToggle, mobileOpen, onClose }: Props) {
   // drop the "flex" utility and collapse each row to two stacked lines.
   const isActivePath = (to: string) => (to === "/" ? pathname === "/" : pathname === to || pathname.startsWith(`${to}/`));
   const body = (narrow: boolean) => (
-    <div className="flex h-full flex-col">
-      <div className={cn("flex h-14 items-center border-b px-4", narrow && "justify-center px-0")}>
-        <BrandMark className="h-7 w-7 shrink-0" />
-        {!narrow && <span className="ml-2 font-semibold tracking-tight">OrdinaDeck</span>}
+    <div className="flex h-full flex-col text-[hsl(190_25%_92%)]" style={{ backgroundImage: "url(/bg/sidebar-topo.svg)", backgroundSize: "cover", backgroundPosition: "bottom" }}>
+      <div className={cn("flex h-16 items-center px-4", narrow && "justify-center px-0")}>
+        <BrandMark className="h-9 w-9 shrink-0 drop-shadow-[0_6px_14px_rgba(20,184,166,.45)]" />
+        {!narrow && <span className="font-display ml-2.5 text-lg font-bold tracking-tight text-white">Ordina<span className="text-[hsl(var(--accent))]">Deck</span></span>}
       </div>
       <nav className={cn("no-scrollbar flex-1 overflow-y-auto p-2 pt-4", narrow ? "space-y-0.5" : "space-y-5")}>
         {NAV.map((g) => (
           <div key={g.group}>
-            {!narrow && <p className="mb-1 px-2 text-[11px] font-semibold uppercase tracking-wider text-subtle">{g.group}</p>}
+            {!narrow && <p className="mb-1.5 px-2.5 text-[11px] font-semibold text-[hsl(190_20%_62%)]">{g.group}</p>}
             <div className="space-y-0.5">
               {g.items.map(({ to, label, icon: Icon }) => (
                 <Tooltip.Root key={to} delayDuration={100}>
                   <Tooltip.Trigger asChild>
                     <NavLink to={to} end={to === "/"} onClick={onClose}
-                      className={cn("flex h-9 items-center gap-3 rounded-md px-2.5 text-sm text-subtle transition-colors hover:bg-muted hover:text-fg",
-                        narrow && "justify-center px-0", isActivePath(to) && "bg-primary-soft font-medium text-primary hover:bg-primary-soft hover:text-primary")}>
-                      <Icon className="h-4 w-4 shrink-0" />
-                      {!narrow && label}
+                      className={cn("group relative flex h-10 items-center gap-3 rounded-xl px-2.5 text-sm text-[hsl(190_18%_72%)] transition-colors hover:bg-white/[.07] hover:text-white",
+                        narrow && "justify-center px-0", isActivePath(to) && "font-semibold text-white")}>
+                      {isActivePath(to) && <motion.span layoutId={narrow ? "nav-pill-n" : "nav-pill"} className="absolute inset-0 rounded-xl bg-gradient-to-r from-[hsl(176_72%_40%/.38)] to-[hsl(189_94%_30%/.12)] ring-1 ring-inset ring-[hsl(176_80%_55%/.35)]" transition={{ type: "spring", stiffness: 400, damping: 34 }} />}
+                      {isActivePath(to) && !narrow && <span className="absolute -left-2 h-5 w-1 rounded-full bg-[hsl(var(--accent))] shadow-[0_0_12px_hsl(var(--accent))]" />}
+                      <Icon className={cn("relative h-[18px] w-[18px] shrink-0 transition-transform group-hover:scale-110", isActivePath(to) && "text-[hsl(176_85%_62%)]")} />
+                      {!narrow && <span className="relative">{label}</span>}
                     </NavLink>
                   </Tooltip.Trigger>
                   {narrow && (
@@ -46,9 +49,9 @@ export function Sidebar({ collapsed, onToggle, mobileOpen, onClose }: Props) {
           </div>
         ))}
       </nav>
-      <div className={cn("flex items-center gap-2 border-t p-3", narrow && "justify-center")}>
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold">{name[0]?.toUpperCase()}</div>
-        {!narrow && <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{name}</p><p className="text-xs text-subtle">Local workspace</p></div>}
+      <div className={cn("m-3 flex items-center gap-2.5 rounded-2xl border border-white/10 bg-white/[.06] p-2.5 backdrop-blur", narrow && "justify-center")}>
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[hsl(var(--accent))] to-[hsl(24_95%_55%)] text-sm font-bold text-[hsl(200_62%_9%)]">{name[0]?.toUpperCase()}</div>
+        {!narrow && <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-white">{name}</p><p className="flex items-center gap-1.5 text-xs text-[hsl(190_20%_66%)]"><i className="h-1.5 w-1.5 rounded-full bg-[hsl(156_70%_55%)] animate-pulse" />Workspace</p></div>}
       </div>
     </div>
   );
@@ -58,16 +61,16 @@ export function Sidebar({ collapsed, onToggle, mobileOpen, onClose }: Props) {
         <div className="relative h-full">
           {body(collapsed)}
           <button onClick={onToggle} aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            className="absolute -right-3 top-4 flex h-6 w-6 items-center justify-center rounded-full border bg-surface text-subtle hover:text-fg">
+            className="absolute -right-3 top-5 z-10 flex h-6 w-6 items-center justify-center rounded-full border bg-surface text-subtle shadow-md hover:text-primary">
             {collapsed ? <ChevronsRight className="h-3.5 w-3.5" /> : <ChevronsLeft className="h-3.5 w-3.5" />}
           </button>
         </div>
       </aside>
       {mobileOpen && (
         <div className="fixed inset-0 z-40 md:hidden">
-          <div className="absolute inset-0 bg-black/40" onClick={onClose} />
-          <aside className="absolute inset-y-0 left-0 w-64 border-r bg-surface shadow-xl">
-            <button onClick={onClose} aria-label="Close menu" className="absolute right-2 top-3 rounded p-1 text-subtle hover:bg-muted"><X className="h-4 w-4" /></button>
+          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
+          <aside className="animate__animated animate__slideInLeft absolute inset-y-0 left-0 w-64 bg-[hsl(var(--ink))] shadow-2xl" style={{ ["--animate-duration" as string]: ".25s" }}>
+            <button onClick={onClose} aria-label="Close menu" className="absolute right-2 top-4 z-10 rounded p-1 text-white/70 hover:bg-white/10"><X className="h-4 w-4" /></button>
             {body(false)}
           </aside>
         </div>

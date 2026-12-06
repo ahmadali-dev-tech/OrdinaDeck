@@ -1,3 +1,4 @@
+import { FaWhatsapp, FaTelegram } from "react-icons/fa6";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -65,7 +66,7 @@ function Toggle({
       disabled={disabled}
       onClick={() => onChange(!checked)}
       className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full p-0.5 transition-colors focus:outline-none focus:ring-2 focus:ring-primary/30 disabled:cursor-not-allowed disabled:opacity-50 ${
-        checked ? "bg-indigo-600" : "bg-muted ring-1 ring-inset ring-border"
+        checked ? "bg-teal-600" : "bg-muted ring-1 ring-inset ring-border"
       }`}
     >
       <span
@@ -178,7 +179,7 @@ function PasswordRow() {
   const matches = pw.length > 0 && pw === confirm;
   const score = [hasLen, hasCase, hasNumOrSym, pw.length >= 12].filter(Boolean).length;
   const strengthLabel = !pw ? "Enter a new password" : score <= 1 ? "Weak" : score === 2 ? "Fair" : score === 3 ? "Good" : "Strong";
-  const strengthColor = score <= 1 ? "bg-rose-500" : score === 2 ? "bg-amber-500" : score === 3 ? "bg-indigo-500" : "bg-emerald-500";
+  const strengthColor = score <= 1 ? "bg-rose-500" : score === 2 ? "bg-amber-500" : score === 3 ? "bg-teal-500" : "bg-emerald-500";
   const canSubmit = hasLen && hasCase && hasNumOrSym && isDifferent && matches && !busy;
 
   const resetFlow = () => {
@@ -528,7 +529,7 @@ function ActiveDevicesPanel() {
               <div
                 key={item.device_id}
                 className={`flex flex-col gap-3 rounded-xl border p-3 sm:flex-row sm:items-center sm:justify-between ${
-                  isCurrent ? "border-indigo-500/25 bg-indigo-500/[0.04]" : "border-border/70 bg-muted/20"
+                  isCurrent ? "border-teal-500/25 bg-teal-500/[0.04]" : "border-border/70 bg-muted/20"
                 }`}
               >
                 <div className="flex items-start gap-3">
@@ -753,12 +754,12 @@ export default function Settings() {
   return (
     <div className="mx-auto max-w-[1180px] space-y-7 pb-10">
       {/* Hero Header */}
-      <div className="relative overflow-hidden rounded-3xl bg-[#111827] px-6 py-7 text-white shadow-xl shadow-indigo-950/10 sm:px-8 sm:py-8">
-        <div className="pointer-events-none absolute -right-12 -top-28 h-72 w-72 rounded-full bg-violet-500/20 blur-3xl" />
-        <div className="pointer-events-none absolute bottom-[-130px] left-[42%] h-64 w-64 rounded-full bg-indigo-500/15 blur-3xl" />
+      <div className="relative overflow-hidden rounded-3xl bg-[#111827] px-6 py-7 text-white shadow-xl shadow-teal-950/10 sm:px-8 sm:py-8">
+        <div className="pointer-events-none absolute -right-12 -top-28 h-72 w-72 rounded-full bg-cyan-500/20 blur-3xl" />
+        <div className="pointer-events-none absolute bottom-[-130px] left-[42%] h-64 w-64 rounded-full bg-teal-500/15 blur-3xl" />
         <div className="relative flex flex-col justify-between gap-6 sm:flex-row sm:items-end">
           <div>
-            <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[.07] px-3 py-1 text-[10px] font-semibold uppercase tracking-[.15em] text-violet-200">
+            <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[.07] px-3 py-1 text-[10px] font-semibold uppercase tracking-[.15em] text-cyan-200">
               <Sparkles className="h-3 w-3" />Workspace controls
             </div>
             <h1 className="text-3xl font-bold tracking-tight sm:text-[34px]">Settings</h1>
@@ -772,7 +773,7 @@ export default function Settings() {
               {auth.enabled ? "Cloud sync active" : "Local workspace"}
             </span>
             <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[.05] px-3 py-1.5">
-              <Send className="h-3 w-3 text-indigo-300" />
+              <FaTelegram className="h-3.5 w-3.5 text-[#27A7E7]" />
               {telegramConnected ? "Telegram linked" : "Telegram not linked"}
             </span>
           </div>
@@ -801,7 +802,7 @@ export default function Settings() {
 
           <Card className="rounded-2xl p-4">
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 to-indigo-600 text-sm font-bold text-white">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-500 to-teal-600 text-sm font-bold text-white">
                 {initial}
               </div>
               <div className="min-w-0">
@@ -833,11 +834,11 @@ export default function Settings() {
           {/* 1. Profile & Account */}
           <Card id="settings-profile" className="scroll-mt-5 overflow-hidden rounded-2xl p-0">
             {/* Cover Banner + Overlapping Avatar */}
-            <div className="relative h-24 bg-gradient-to-r from-[#111827] via-indigo-950 to-violet-950 px-6">
-              <div className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-violet-500/25 blur-2xl" />
-              <div className="pointer-events-none absolute bottom-0 left-1/3 h-24 w-48 rounded-full bg-indigo-500/20 blur-2xl" />
+            <div className="relative h-24 bg-gradient-to-r from-[#111827] via-teal-950 to-cyan-950 px-6">
+              <div className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-cyan-500/25 blur-2xl" />
+              <div className="pointer-events-none absolute bottom-0 left-1/3 h-24 w-48 rounded-full bg-teal-500/20 blur-2xl" />
               <div className="relative flex h-full items-start justify-between pt-4">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[.14em] text-violet-200 backdrop-blur-sm">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[.14em] text-cyan-200 backdrop-blur-sm">
                   <UserRound className="h-3 w-3" />Your Account
                 </span>
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-500/15 px-2.5 py-1 text-[10px] font-semibold text-emerald-300">
@@ -851,7 +852,7 @@ export default function Settings() {
               {/* Avatar & Quick Actions Row */}
               <div className="mb-6 flex flex-col gap-4 pt-5 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex items-center gap-3.5">
-                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-600 text-lg font-bold text-white shadow-md shadow-indigo-500/20">
+                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-teal-500 to-cyan-600 text-lg font-bold text-white shadow-md shadow-teal-500/20">
                     {initial}
                   </div>
                   <div className="min-w-0">
@@ -1203,7 +1204,7 @@ export default function Settings() {
               badge={`${data.settings.marketplaces.length} platform${data.settings.marketplaces.length === 1 ? "" : "s"}`}
             />
 
-            <div className="mb-4 flex items-start gap-2.5 rounded-xl border border-indigo-500/20 bg-indigo-500/[0.05] p-3 text-xs leading-relaxed text-subtle">
+            <div className="mb-4 flex items-start gap-2.5 rounded-xl border border-teal-500/20 bg-teal-500/[0.05] p-3 text-xs leading-relaxed text-subtle">
               <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
               <span>
                 When you create an order and pick a marketplace (e.g. Fiverr 20%, Upwork 10%, Direct 0%), OrdinaDeck automatically calculates the platform fee and your net payout. Changing a preset here only affects future orders—existing orders keep their saved fee.
@@ -1275,11 +1276,11 @@ export default function Settings() {
             <SectionHeading eyebrow="Stay informed & control remotely" title="Telegram Bot & Notifications" description="Connect @OrdinaDeck_bot to log income, tasks, expenses, and orders from Telegram, ask for monthly reports, and receive automated reminders." icon={Bell} />
 
             {/* Featured Telegram Setup Card */}
-            <div className="mb-5 rounded-2xl border border-indigo-500/20 bg-gradient-to-br from-indigo-500/[0.06] via-violet-500/[0.04] to-transparent p-4 sm:p-5">
+            <div className="mb-5 rounded-2xl border border-teal-500/20 bg-gradient-to-br from-teal-500/[0.06] via-cyan-500/[0.04] to-transparent p-4 sm:p-5">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex items-center gap-3">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-sm">
-                    <Bot className="h-5 w-5" />
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#27A7E7] text-white shadow-sm">
+                    <FaTelegram className="h-6 w-6" />
                   </div>
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
@@ -1325,7 +1326,7 @@ export default function Settings() {
                     href="https://t.me/OrdinaDeck_bot"
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-3.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-indigo-700"
+                    className="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-xl bg-teal-600 px-3.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-teal-700"
                   >
                     <Send className="h-3.5 w-3.5" />
                     Open @OrdinaDeck_bot
@@ -1411,7 +1412,7 @@ export default function Settings() {
             <SettingRow title="WhatsApp number (Optional)" description="Include country code (e.g. +923001234567). Works with instant wa.me buttons and CallMeBot reminders.">
               <div className="flex gap-2">
                 <Input className="h-9 w-48 text-xs" placeholder="+923001234567" value={extras.whatsappPhone} onChange={(e) => setWhatsAppSettings({ whatsappPhone: e.target.value })} />
-                <Button size="sm" variant="outline" disabled={!extras.whatsappPhone.trim()} onClick={() => openWhatsApp(extras.whatsappPhone, `Hi! OrdinaDeck WhatsApp reminders are connected for ${data.settings.name || "my workspace"}.`)}><MessageCircle className="h-3.5 w-3.5 text-success" />Test</Button>
+                <Button size="sm" variant="outline" disabled={!extras.whatsappPhone.trim()} onClick={() => openWhatsApp(extras.whatsappPhone, `Hi! OrdinaDeck WhatsApp reminders are connected for ${data.settings.name || "my workspace"}.`)}><FaWhatsapp className="h-3.5 w-3.5 text-[#25D366]" />Test</Button>
               </div>
             </SettingRow>
             <SettingRow title="CallMeBot API key (Optional)" description='Free personal WhatsApp alerts when CallMeBot slots are open: message "I allow callmebot to send me messages" to +34 644 71 81 99.'>

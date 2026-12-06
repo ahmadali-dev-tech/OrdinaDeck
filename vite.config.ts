@@ -16,8 +16,8 @@ export default defineConfig({
       name: "OrdinaDeck",
       short_name: "OrdinaDeck",
       description: "Manage your freelance business workspace.",
-      theme_color: "#ffffff",
-      background_color: "#ffffff",
+      theme_color: "#062C3B",
+      background_color: "#062C3B",
       display: "standalone",
       start_url: "/",
       icons: [
