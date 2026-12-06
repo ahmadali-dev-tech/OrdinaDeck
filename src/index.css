@@ -268,62 +268,15 @@ h1, h2, h3, .font-display { font-family: 'Bricolage Grotesque Variable', 'DM San
 }
 
 
-/* Branded full-screen bootstrap loader */
+/* Branded full-screen loading screen */
 .od-loader-screen {
   position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center;
-  overflow: hidden; background:
-    radial-gradient(circle at 50% 42%, rgba(91, 255, 250,.16), transparent 19%),
-    linear-gradient(145deg, #0B0F19 0%, #111827 52%, #090D16 100%);
-  color: #F8FFFF; isolation: isolate;
+  overflow: hidden; background: #fff;
 }
-.od-loader-grid {
-  position: absolute; inset: 0; z-index: -3; opacity: .42;
-  background-image:
-    linear-gradient(rgba(156, 255, 252,.045) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(156, 255, 252,.045) 1px, transparent 1px);
-  background-size: 46px 46px;
-  mask-image: radial-gradient(circle at center, #000 0%, transparent 68%);
-}
-.od-loader-glow { position: absolute; z-index: -2; border-radius: 50%; filter: blur(18px); pointer-events: none; }
-.od-loader-glow-one { width: 420px; height: 420px; right: -170px; top: -180px; background: radial-gradient(circle, rgba(71, 223, 218,.22), transparent 68%); }
-.od-loader-glow-two { width: 360px; height: 360px; left: -190px; bottom: -170px; background: radial-gradient(circle, rgba(65, 118, 214, .13), transparent 68%); }
-.od-loader-content { position: relative; z-index: 2; display: flex; width: min(86vw, 390px); flex-direction: column; align-items: center; }
-.od-loader-brand-shell { position: relative; display: grid; width: 260px; height: 112px; place-items: center; }
-.od-loader-brand-halo { position: absolute; width: 150px; height: 150px; border: 1px solid rgba(156, 255, 252,.09); border-radius: 50%; box-shadow: 0 0 70px rgba(92, 242, 237,.12), inset 0 0 50px rgba(92, 242, 237,.05); animation: od-loader-halo 2.8s ease-in-out infinite; }
-.od-loader-wordmark { position: relative; z-index: 2; display: flex; align-items: center; gap: 13px; animation: od-loader-logo-in 1s cubic-bezier(.2,.8,.2,1) both, od-loader-logo-breathe 3s ease-in-out 1s infinite; }
-.od-loader-wordmark strong { color: #F6FFFF; font-size: 24px; font-weight: 780; line-height: 1; letter-spacing: -1.2px; text-shadow: 0 10px 28px rgba(73, 224, 219,.18); }
-.od-loader-wordmark strong span { color: #9EF9F6; }
-.od-loader-logo { width: 64px; height: 64px; object-fit: contain; border-radius: 16px; box-shadow: 0 14px 32px rgba(73, 224, 219,.22), inset 0 1px 0 rgba(255,255,255,.11); }
-.od-loader-status { display: flex; align-items: center; gap: 9px; margin-top: 24px; min-height: 31px; padding: 7px 12px 7px 9px; border: 1px solid rgba(255,255,255,.08); border-radius: 999px; background: rgba(255,255,255,.045); box-shadow: 0 10px 30px rgba(0,0,0,.12); color: #C7D8D8; font-size: 11px; font-weight: 600; letter-spacing: .01em; backdrop-filter: blur(12px); }
-.od-loader-pulse { display: grid; width: 16px; height: 16px; place-items: center; border-radius: 50%; background: rgba(132, 255, 251,.12); }
-.od-loader-pulse i { width: 5px; height: 5px; border-radius: 50%; background: #58FAF4; box-shadow: 0 0 12px rgba(156, 255, 252,.9); animation: od-loader-pulse 1.2s ease-in-out infinite; }
-.od-loader-track { position: relative; display: grid; grid-template-columns: repeat(18, 1fr); gap: 3px; width: 220px; height: 3px; margin-top: 18px; }
-.od-loader-track i { height: 3px; border-radius: 99px; background: rgba(255,255,255,.09); transition: background .35s, box-shadow .35s, transform .35s; }
-.od-loader-track i.active { background: #7EF3EF; box-shadow: 0 0 9px rgba(126, 243, 239,.55); transform: scaleY(1.35); }
-.od-loader-track span { position: absolute; left: 0; bottom: -9px; width: 42%; height: 1px; border-radius: 99px; background: linear-gradient(90deg, transparent, rgba(156, 255, 252,.9), transparent); animation: od-loader-progress 1.8s ease-in-out infinite; }
-.od-loader-caption { margin-top: 38px; color: #77768e; font-size: 9px; font-weight: 800; letter-spacing: .28em; }
-.od-loader-orbit { position: absolute; z-index: 1; width: 520px; height: 520px; border: 1px solid rgba(126, 255, 251,.075); border-radius: 50%; pointer-events: none; }
-.od-loader-orbit-one { animation: od-loader-spin 18s linear infinite; }
-.od-loader-orbit-one i { position: absolute; width: 5px; height: 5px; border: 1px solid rgba(197, 255, 253,.7); border-radius: 50%; background: #64D2CE; box-shadow: 0 0 14px rgba(156, 255, 252,.6); }
-.od-loader-orbit-one i:nth-child(1) { top: 9%; left: 28%; }
-.od-loader-orbit-one i:nth-child(2) { right: 7%; bottom: 31%; }
-.od-loader-orbit-one i:nth-child(3) { bottom: 4%; left: 38%; }
-.od-loader-orbit-two { width: 760px; height: 760px; border-color: rgba(126, 255, 251,.04); animation: od-loader-spin-reverse 28s linear infinite; }
-@keyframes od-loader-progress { 0% { transform: translateX(-100%) scaleX(.55); opacity: 0; } 20% { opacity: 1; } 70% { opacity: 1; } 100% { transform: translateX(310%) scaleX(.55); opacity: 0; } }
-@keyframes od-loader-spin { to { transform: rotate(360deg); } }
-@keyframes od-loader-spin-reverse { to { transform: rotate(-360deg); } }
-@keyframes od-loader-halo { 0%,100% { transform: scale(.94); opacity: .55; } 50% { transform: scale(1.04); opacity: 1; } }
-@keyframes od-loader-logo-breathe { 0%,100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-3px) scale(1.012); } }
-@keyframes od-loader-logo-in { from { opacity: 0; transform: translateY(8px) scale(.96); filter: blur(4px) drop-shadow(0 16px 34px rgba(73, 224, 219,.22)); } to { opacity: 1; } }
-@keyframes od-loader-pulse { 0%,100% { transform: scale(.75); opacity: .55; } 50% { transform: scale(1.15); opacity: 1; } }
-@media (max-width: 700px) {
-  .od-loader-brand-shell { width: 230px; }
-  .od-loader-wordmark strong { font-size: 22px; }
-  .od-loader-orbit-one { width: 390px; height: 390px; }
-  .od-loader-orbit-two { width: 560px; height: 560px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .od-loader-brand-halo, .od-loader-logo, .od-loader-pulse i, .od-loader-orbit, .od-loader-track span { animation: none; }
+.od-loader-logo {
+  width: min(88vw, 600px);
+  height: auto;
+  object-fit: contain;
 }
 .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }

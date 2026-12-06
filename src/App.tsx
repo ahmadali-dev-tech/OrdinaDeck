@@ -30,9 +30,9 @@ function Gate({ children }: { children: React.ReactNode }) {
   const auth = useAuth();
   const { status, initializing, error, reload } = useStore();
 
-  if (auth.enabled && auth.loading) return <BrandLoader message="Securely signing you in…" />;
+  if (auth.enabled && auth.loading) return <BrandLoader />;
   if (auth.enabled && (auth.recovery || !auth.session)) return <Auth />;
-  if (initializing || status === "loading") return <BrandLoader message="Loading your workspace…" />;
+  if (initializing || status === "loading") return <BrandLoader />;
   if (status === "error") return (
     <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-bg p-6 text-center text-sm">
       <p className="font-semibold text-fg">We couldn't load your workspace</p>
@@ -49,7 +49,7 @@ export default function App() {
       <StoreProvider>
         <ExtrasProvider>
           <BrowserRouter>
-            <Suspense fallback={<BrandLoader message="Opening document…" />}>
+            <Suspense fallback={<BrandLoader />}>
               <Routes>
                 <Route path="/share" element={<SharedView />} />
                 <Route path="*" element={
