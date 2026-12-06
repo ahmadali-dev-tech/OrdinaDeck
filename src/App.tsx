@@ -54,7 +54,7 @@ export default function App() {
                 <Route path="/share" element={<SharedView />} />
                 <Route path="*" element={
             <Gate>
-              <Suspense fallback={<BrandLoader message="Opening your workspace…" />}>
+              <Suspense fallback={<BrandLoader />}>
                 <Routes>
                   <Route element={<AppShell />}>
                     <Route index element={<Dashboard />} />
