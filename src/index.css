@@ -273,11 +273,17 @@ h1, h2, h3, .font-display { font-family: 'Bricolage Grotesque Variable', 'DM San
   position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center;
   overflow: hidden; background: #fff;
 }
+.dark .od-loader-screen {
+  background: hsl(var(--bg));
+}
 .od-loader-logo {
   width: min(88vw, 600px);
   height: auto;
   object-fit: contain;
 }
+.od-loader-dark { display: none; }
+.dark .od-loader-light { display: none; }
+.dark .od-loader-dark { display: block; }
 .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 

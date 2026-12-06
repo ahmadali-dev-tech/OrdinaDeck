@@ -171,8 +171,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         toast.error("Couldn't save the offline copy: " + (e as Error).message);
       });
     }
-    document.documentElement.classList.toggle("dark", data.settings.dark);
-  }, [data, userId, status]);
+    if (!cloudEnabled || !initializing) {
+      document.documentElement.classList.toggle("dark", data.settings.dark);
+      try { localStorage.setItem("ordinadeck:dark", data.settings.dark ? "1" : "0"); } catch {}
+    }
+  }, [data, userId, status, initializing]);
 
   const queueWrite = (op: Op, localItem: Row | Settings | null, baseUpdatedAt: string | null) => {
     const targetUserId = uid_.current;
