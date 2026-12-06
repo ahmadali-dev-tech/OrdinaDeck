@@ -19,7 +19,7 @@ export function BrandLoader({ message = "Preparing your workspace…" }: { messa
           <div className="od-loader-wordmark" aria-label="OrdinaDeck">
             <img
               className="od-loader-logo"
-              src="/brand/ordinadeck-mark.svg"
+              src="/brand/ordinadeck-logo.png"
               alt=""
               aria-hidden="true"
             />
