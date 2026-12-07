@@ -1411,14 +1411,11 @@ export default function Settings() {
 
             <NotificationsRow />
             <NotificationSoundRow />
-            <SettingRow title="WhatsApp number (Optional)" description="Include country code (e.g. +923001234567). Works with instant wa.me buttons and CallMeBot reminders.">
+            <SettingRow title="WhatsApp number (Optional)" description="Include country code (e.g. +923001234567). Works with instant wa.me buttons.">
               <div className="flex gap-2">
                 <Input className="h-9 w-48 text-xs" placeholder="+923001234567" value={extras.whatsappPhone} onChange={(e) => setWhatsAppSettings({ whatsappPhone: e.target.value })} />
                 <Button size="sm" variant="outline" disabled={!extras.whatsappPhone.trim()} onClick={() => openWhatsApp(extras.whatsappPhone, `Hi! OrdinaDeck WhatsApp reminders are connected for ${data.settings.name || "my workspace"}.`)}><FaWhatsapp className="h-3.5 w-3.5 text-[#25D366]" />Test</Button>
               </div>
-            </SettingRow>
-            <SettingRow title="CallMeBot API key (Optional)" description='Free personal WhatsApp alerts when CallMeBot slots are open: message "I allow callmebot to send me messages" to +34 644 71 81 99.'>
-              <Input className="h-9 w-48 text-xs" placeholder="CallMeBot API key" value={extras.callmebotApiKey} onChange={(e) => setWhatsAppSettings({ callmebotApiKey: e.target.value })} />
             </SettingRow>
             <div className="pt-4">
               <div className="mb-3">

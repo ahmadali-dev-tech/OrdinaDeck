@@ -1,5 +1,5 @@
 // Scheduled Supabase Edge Function: sends automated reminders & weekly digest
-// simultaneously via CallMeBot (personal WhatsApp), Telegram Bot, and/or Meta WhatsApp Cloud API.
+// via Telegram Bot and/or Meta WhatsApp Cloud API.
 // Deploy: supabase functions deploy whatsapp-reminders --no-verify-jwt
 // Secrets:
 //   supabase secrets set TELEGRAM_BOT_TOKEN=... SERVICE_ROLE_KEY=... CRON_SECRET=...
@@ -14,15 +14,6 @@ const TELEGRAM_BOT_TOKEN = Deno.env.get("TELEGRAM_BOT_TOKEN") ?? "";
 const WHATSAPP_TOKEN = Deno.env.get("WHATSAPP_TOKEN") ?? "";
 const PHONE_NUMBER_ID = Deno.env.get("WHATSAPP_PHONE_NUMBER_ID") ?? "";
 const CRON_SECRET = Deno.env.get("CRON_SECRET") ?? "";
-
-async function sendCallMeBot(phone: string, apiKey: string, text: string) {
-  const clean = phone.replace(/[^\d]/g, "");
-  if (!clean || !apiKey) return false;
-  const url = `https://api.callmebot.com/whatsapp.php?phone=${encodeURIComponent(clean)}&text=${encodeURIComponent(text)}&apikey=${encodeURIComponent(apiKey)}`;
-  const res = await fetch(url);
-  if (!res.ok) console.error("CallMeBot error:", res.status, await res.text());
-  return res.ok;
-}
 
 async function sendTelegram(chatId: string, text: string) {
   if (!chatId || !TELEGRAM_BOT_TOKEN) return false;
@@ -71,7 +62,7 @@ Deno.serve(async (req) => {
 
   const { data: users, error } = await sb
     .from("user_preferences")
-    .select("user_id, base_currency, whatsapp_phone, callmebot_apikey, telegram_chat_id, telegram_enabled, whatsapp_task_reminders, whatsapp_renewal_alerts, whatsapp_weekly_digest");
+    .select("user_id, base_currency, whatsapp_phone, telegram_chat_id, telegram_enabled, whatsapp_task_reminders, whatsapp_renewal_alerts, whatsapp_weekly_digest");
 
   if (error) return new Response(error.message, { status: 500 });
 
@@ -79,7 +70,7 @@ Deno.serve(async (req) => {
   let sentTelegram = 0;
 
   for (const pref of users ?? []) {
-    const hasWhatsApp = !!(pref.whatsapp_phone && (pref.callmebot_apikey || (WHATSAPP_TOKEN && PHONE_NUMBER_ID)));
+    const hasWhatsApp = !!(pref.whatsapp_phone && WHATSAPP_TOKEN && PHONE_NUMBER_ID);
     const hasTelegram = !!(pref.telegram_enabled && pref.telegram_chat_id && TELEGRAM_BOT_TOKEN);
     if (!hasWhatsApp && !hasTelegram) continue;
 
@@ -131,9 +122,7 @@ Deno.serve(async (req) => {
     if (!lines.length) continue;
     const message = `*OrdinaDeck Reminder*\n\n${lines.join("\n")}`;
 
-    if (pref.whatsapp_phone && pref.callmebot_apikey) {
-      if (await sendCallMeBot(pref.whatsapp_phone, pref.callmebot_apikey, message)) sentWhatsApp++;
-    } else if (pref.whatsapp_phone && WHATSAPP_TOKEN && PHONE_NUMBER_ID) {
+    if (pref.whatsapp_phone && WHATSAPP_TOKEN && PHONE_NUMBER_ID) {
       if (await sendMetaWhatsApp(pref.whatsapp_phone, message)) sentWhatsApp++;
     }
 
