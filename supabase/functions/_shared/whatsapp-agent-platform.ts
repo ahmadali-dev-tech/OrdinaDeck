@@ -1,9 +1,13 @@
 // Official Meta WhatsApp Agent Platform (/agent/v1) client.
-// Transport notes:
-// - Base URL: https://api.whatsapp.com/agent/v1
-// - Auth: Authorization: Bearer <API_KEY>
-// - Inbound: GET /updates (long polling; 1 poller per key, HTTP 409 on conflict)
-// - Outbound: POST /messages (to agent's creator only; max ~4000 chars per message, 12 sends/min)
+// Verified response format from GET /agent/v1/updates:
+// {
+//   "object": "whatsapp_agent_platform",
+//   "entry": [{ "id": "...", "changes": [{ "field": "messages", "value": {
+//     "contacts": [{ "wa_id": "user:..." }],
+//     "messages": [{ "from": "user:...", "id": "...", "type": "text", "text": { "body": "..." } }]
+//   }}]}],
+//   "next_offset": 11
+// }
 
 export function getAgentApiBase(): string {
   return (Deno.env.get("WHATSAPP_AGENT_API_BASE") || "https://api.whatsapp.com/agent/v1").replace(/\/+$/, "");
@@ -14,6 +18,59 @@ export interface VerifyResult {
   status: "connected" | "connection_error" | "reconnection_required" | "unsupported";
   message: string;
   creatorUserId?: string;
+  nextOffset?: string;
+}
+
+export function extractUpdatesMessages(payload: unknown): Array<{ from: string; text: string }> {
+  const out: Array<{ from: string; text: string }> = [];
+  if (!payload || typeof payload !== "object") return out;
+  const p = payload as Record<string, unknown>;
+
+  // Standard Meta whatsapp_agent_platform envelope: entry[].changes[].value.messages[]
+  if (Array.isArray(p.entry)) {
+    for (const entry of p.entry) {
+      const changes = (entry as Record<string, unknown>)?.changes;
+      if (!Array.isArray(changes)) continue;
+      for (const ch of changes) {
+        const val = (ch as Record<string, unknown>)?.value as Record<string, unknown> | undefined;
+        if (!val) continue;
+        const msgs = Array.isArray(val.messages) ? val.messages : [];
+        for (const m of msgs) {
+          const msg = m as Record<string, unknown>;
+          const from = typeof msg.from === "string" ? msg.from.trim() : "";
+          const textObj = msg.text as Record<string, unknown> | undefined;
+          const body = typeof textObj?.body === "string" ? textObj.body.trim() : "";
+          if (from) out.push({ from, text: body });
+        }
+        // Fallback: contacts[0].wa_id if messages[] was empty
+        if (out.length === 0 && Array.isArray(val.contacts)) {
+          for (const c of val.contacts) {
+            const waId = (c as Record<string, unknown>)?.wa_id;
+            if (typeof waId === "string" && waId.trim()) out.push({ from: waId.trim(), text: "" });
+          }
+        }
+      }
+    }
+  }
+
+  // Fallback for flat updates/messages arrays
+  const flat = Array.isArray(p.updates) ? p.updates : Array.isArray(p.messages) ? p.messages : [];
+  for (const item of flat) {
+    if (!item || typeof item !== "object") continue;
+    const rec = item as Record<string, unknown>;
+    const msg = (rec.message as Record<string, unknown> | undefined) ?? rec;
+    const from = msg.from ?? msg.sender_id ?? msg.user_id;
+    const textObj = msg.text as Record<string, unknown> | undefined;
+    const body = typeof textObj?.body === "string" ? textObj.body : typeof msg.body === "string" ? msg.body : "";
+    if (typeof from === "string" && from.trim()) out.push({ from: from.trim(), text: body.trim() });
+  }
+
+  return out;
+}
+
+export function extractCreatorFromUpdates(payload: unknown): string | null {
+  const items = extractUpdatesMessages(payload);
+  return items.find((i) => i.from)?.from ?? null;
 }
 
 export async function verifyAgentKey(apiKey: string): Promise<VerifyResult> {
@@ -33,19 +90,31 @@ export async function verifyAgentKey(apiKey: string): Promise<VerifyResult> {
       signal: AbortSignal.timeout(12000),
     });
 
+    if (res.status === 204) {
+      return {
+        ok: true,
+        status: "connected",
+        message: "Verified with WhatsApp Agent Platform.",
+      };
+    }
+
     if (res.ok) {
       const data = await res.json().catch(() => null);
       const firstSender = extractCreatorFromUpdates(data);
+      const nextOffset =
+        data && typeof data === "object" && (data as Record<string, unknown>).next_offset != null
+          ? String((data as Record<string, unknown>).next_offset)
+          : undefined;
       return {
         ok: true,
         status: "connected",
         message: "Verified with WhatsApp Agent Platform.",
         creatorUserId: firstSender || undefined,
+        nextOffset,
       };
     }
 
     if (res.status === 409) {
-      // HTTP 409 means another active poller (e.g. our worker) is already polling this valid key.
       return {
         ok: true,
         status: "connected",
@@ -92,20 +161,6 @@ export async function verifyAgentKey(apiKey: string): Promise<VerifyResult> {
         : `Network error reaching WhatsApp Agent Platform: ${(err as Error).message}`,
     };
   }
-}
-
-export function extractCreatorFromUpdates(payload: unknown): string | null {
-  if (!payload || typeof payload !== "object") return null;
-  const p = payload as Record<string, unknown>;
-  const list = Array.isArray(p.updates) ? p.updates : Array.isArray(p.messages) ? p.messages : Array.isArray(p.data) ? p.data : [];
-  for (const item of list) {
-    if (!item || typeof item !== "object") continue;
-    const rec = item as Record<string, unknown>;
-    const msg = (rec.message as Record<string, unknown> | undefined) ?? rec;
-    const from = msg.from ?? msg.sender_id ?? msg.user_id ?? (msg.sender as Record<string, unknown> | undefined)?.id;
-    if (typeof from === "string" && from.trim()) return from.trim();
-  }
-  return null;
 }
 
 export interface SendMessageResult {
@@ -157,6 +212,7 @@ export async function sendAgentMessage(
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
+          messaging_product: "whatsapp",
           to: recipientUserId,
           type: "text",
           text: { body: chunk },

@@ -5,7 +5,7 @@ import {
   jsonResponse,
   requireAuthUser,
 } from "../_shared/whatsapp-agent-crypto.ts";
-import { sendAgentMessage } from "../_shared/whatsapp-agent-platform.ts";
+import { sendAgentMessage, verifyAgentKey } from "../_shared/whatsapp-agent-platform.ts";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders() });
@@ -60,7 +60,24 @@ Deno.serve(async (req) => {
   }
 
   const apiKey = await decryptApiKey(conn.encrypted_api_key);
-  const sendRes = await sendAgentMessage(apiKey, conn.creator_user_id, textToSend);
+  let creatorUserId = conn.creator_user_id;
+
+  // Auto-capture creator_user_id from pending /updates if not yet saved
+  if (!creatorUserId) {
+    const check = await verifyAgentKey(apiKey);
+    if (check.creatorUserId) {
+      creatorUserId = check.creatorUserId;
+      await sb
+        .from("whatsapp_agent_connections")
+        .update({
+          creator_user_id: creatorUserId,
+          ...(check.nextOffset ? { poll_cursor: check.nextOffset } : {}),
+        })
+        .eq("id", conn.id);
+    }
+  }
+
+  const sendRes = await sendAgentMessage(apiKey, creatorUserId, textToSend);
 
   if (reminderId) {
     if (sendRes.ok) {

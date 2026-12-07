@@ -2,11 +2,14 @@
 /**
  * OrdinaDeck Personal WhatsApp AI Agent Long-Poll Relay Worker
  *
- * Meta's WhatsApp Agent Platform (/agent/v1) delivers inbound user messages via
- * outbound long-polling (GET /updates) rather than push webhooks, with at most
- * 1 active poller per API key and <= 15 polls/min.
+ * Meta's WhatsApp Agent Platform (/agent/v1/updates) returns:
+ * {
+ *   "object": "whatsapp_agent_platform",
+ *   "entry": [{ "changes": [{ "value": { "messages": [{ "from": "user:...", "text": { "body": "..." } }] } }] }],
+ *   "next_offset": 11
+ * }
  *
- * Run alongside your deployment (Railway, Fly.io, Render, or a VPS):
+ * Run alongside your deployment:
  *   node --env-file=.env.local server/whatsapp-agent-worker.mjs
  */
 
@@ -14,18 +17,24 @@ import crypto from "node:crypto";
 
 const SUPABASE_URL = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
 const SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
-const ENCRYPTION_KEY = process.env.WHATSAPP_AGENT_ENCRYPTION_KEY || SERVICE_ROLE_KEY;
+const ENCRYPTION_KEY =
+  process.env.WHATSAPP_AGENT_ENCRYPTION_KEY || SERVICE_ROLE_KEY;
 const WORKER_SECRET = process.env.WHATSAPP_WORKER_SECRET || "";
-const AGENT_API_BASE = (process.env.WHATSAPP_AGENT_API_BASE || "https://api.whatsapp.com/agent/v1").replace(/\/+$/, "");
+const AGENT_API_BASE = (
+  process.env.WHATSAPP_AGENT_API_BASE || "https://api.whatsapp.com/agent/v1"
+).replace(/\/+$/, "");
 
 if (!SUPABASE_URL || !SERVICE_ROLE_KEY || !ENCRYPTION_KEY) {
-  console.error("Missing SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, or WHATSAPP_AGENT_ENCRYPTION_KEY.");
+  console.error(
+    "Missing SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, or WHATSAPP_AGENT_ENCRYPTION_KEY.",
+  );
   process.exit(1);
 }
 
 function decryptApiKey(cipherText) {
   const [version, ivB64, dataB64] = String(cipherText).split(":");
-  if (version !== "v1" || !ivB64 || !dataB64) throw new Error("Invalid cipher format");
+  if (version !== "v1" || !ivB64 || !dataB64)
+    throw new Error("Invalid cipher format");
   const key = crypto.createHash("sha256").update(ENCRYPTION_KEY).digest();
   const iv = Buffer.from(ivB64, "base64");
   const raw = Buffer.from(dataB64, "base64");
@@ -33,7 +42,26 @@ function decryptApiKey(cipherText) {
   const encrypted = raw.subarray(0, raw.length - 16);
   const decipher = crypto.createDecipheriv("aes-256-gcm", key, iv);
   decipher.setAuthTag(authTag);
-  return Buffer.concat([decipher.update(encrypted), decipher.final()]).toString("utf8");
+  return Buffer.concat([decipher.update(encrypted), decipher.final()]).toString(
+    "utf8",
+  );
+}
+
+function extractMessages(data) {
+  const out = [];
+  if (Array.isArray(data?.entry)) {
+    for (const entry of data.entry) {
+      for (const ch of entry?.changes || []) {
+        const msgs = ch?.value?.messages || [];
+        for (const msg of msgs) {
+          const from = msg?.from || "";
+          const text = msg?.text?.body || "";
+          if (from && text) out.push({ from, text });
+        }
+      }
+    }
+  }
+  return out;
 }
 
 async function sbFetch(path, options = {}) {
@@ -57,23 +85,33 @@ async function pollConnection(conn) {
 
   while (activeLoops.get(conn.id)?.running) {
     try {
-      const qs = new URLSearchParams({ timeout: "25" });
+      const qs = new URLSearchParams();
       if (cursor) qs.set("offset", cursor);
+      const url = qs.toString()
+        ? `${AGENT_API_BASE}/updates?${qs.toString()}`
+        : `${AGENT_API_BASE}/updates`;
 
-      const res = await fetch(`${AGENT_API_BASE}/updates?${qs.toString()}`, {
-        headers: { Authorization: `Bearer ${apiKey}`, Accept: "application/json" },
+      const res = await fetch(url, {
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          Accept: "application/json",
+        },
         signal: AbortSignal.timeout(35000),
       });
 
       if (res.status === 409) {
+        const errBody = await res.text().catch(() => "");
         conflictStreak++;
-        console.warn(`[${conn.id}] HTTP 409 poll_conflict (${conflictStreak}/3), backing off 60s...`);
+        console.warn(
+          `[${conn.id}] HTTP 409 poll_conflict (${conflictStreak}/3): ${errBody}`,
+        );
         if (conflictStreak >= 3) {
           await sbFetch(`whatsapp_agent_connections?id=eq.${conn.id}`, {
             method: "PATCH",
             body: JSON.stringify({
               connection_status: "connection_error",
-              last_error: "Another poller is using this Agent API key (HTTP 409).",
+              last_error:
+                "Another poller is using this Agent API key (HTTP 409).",
             }),
           });
           break;
@@ -94,27 +132,26 @@ async function pollConnection(conn) {
       }
 
       conflictStreak = 0;
+      if (res.status === 204) {
+        await new Promise((r) => setTimeout(r, 4500));
+        continue;
+      }
       if (!res.ok) {
         await new Promise((r) => setTimeout(r, 5000));
         continue;
       }
 
       const data = await res.json().catch(() => ({}));
-      const updates = Array.isArray(data.updates) ? data.updates : Array.isArray(data.messages) ? data.messages : [];
-      if (data.next_offset || data.cursor) {
-        cursor = String(data.next_offset || data.cursor);
+      if (data.next_offset != null) {
+        cursor = String(data.next_offset);
         await sbFetch(`whatsapp_agent_connections?id=eq.${conn.id}`, {
           method: "PATCH",
           body: JSON.stringify({ poll_cursor: cursor }),
         });
       }
 
-      for (const item of updates) {
-        const msg = item?.message || item;
-        const senderId = msg?.from || msg?.sender_id || msg?.user_id || "";
-        const text = msg?.text?.body || msg?.body || "";
-        if (!text) continue;
-
+      const messages = extractMessages(data);
+      for (const { from, text } of messages) {
         await fetch(`${SUPABASE_URL}/functions/v1/whatsapp-agent-message`, {
           method: "POST",
           headers: {
@@ -123,7 +160,7 @@ async function pollConnection(conn) {
           },
           body: JSON.stringify({
             userId: conn.user_id,
-            senderId,
+            senderId: from,
             text,
             sendReply: true,
           }),
@@ -140,7 +177,9 @@ async function pollConnection(conn) {
 }
 
 async function syncConnections() {
-  const res = await sbFetch("whatsapp_agent_connections?connection_status=eq.connected&select=id,user_id,encrypted_api_key,poll_cursor");
+  const res = await sbFetch(
+    "whatsapp_agent_connections?connection_status=eq.connected&select=id,user_id,encrypted_api_key,poll_cursor",
+  );
   if (!res.ok) return;
   const rows = await res.json();
   const activeIds = new Set(rows.map((r) => r.id));
