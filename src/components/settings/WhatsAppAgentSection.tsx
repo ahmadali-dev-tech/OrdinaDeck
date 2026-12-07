@@ -307,7 +307,7 @@ export function WhatsAppAgentSection() {
 
           <div className="rounded-xl border border-border/80 bg-muted/20 p-4 space-y-3">
             <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-primary">
-              <KeyRound className="h-4 w-4" /> Step 2: {isConnected ? "Replace Agent Key" : "Connect Your Agent"}
+              <KeyRound className="h-4 w-4" /> Step 2: Connect Your Agent
             </div>
             <div className="space-y-2">
               <Input
@@ -315,29 +315,37 @@ export function WhatsAppAgentSection() {
                 onChange={(e) => setAgentNameInput(e.target.value)}
                 placeholder="Agent label (e.g. OrdinaDeck Assistant)"
                 className="h-9 bg-surface text-xs"
+                disabled={isConnected || connecting}
               />
               <div className="relative">
                 <Input
                   type={showKey ? "text" : "password"}
                   value={apiKeyInput}
                   onChange={(e) => setApiKeyInput(e.target.value)}
-                  placeholder="Paste WhatsApp Agent API key…"
+                  placeholder={isConnected ? "Disconnect current agent first to enter a new key" : "Paste WhatsApp Agent API key…"}
                   className="h-9 bg-surface pr-10 text-xs"
                   autoComplete="off"
+                  disabled={isConnected || connecting}
                 />
                 <button
                   type="button"
                   onClick={() => setShowKey((s) => !s)}
                   aria-label={showKey ? "Hide API key" : "Show API key"}
-                  className="absolute right-2.5 top-2.5 text-subtle hover:text-ink"
+                  disabled={isConnected}
+                  className="absolute right-2.5 top-2.5 text-subtle hover:text-ink disabled:opacity-40"
                 >
                   {showKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
               </div>
-              <Button size="sm" onClick={handleConnect} disabled={connecting || !apiKeyInput.trim()}>
+              <Button size="sm" onClick={handleConnect} disabled={isConnected || connecting || !apiKeyInput.trim()}>
                 {connecting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                {isConnected ? "Update & Verify Key" : "Connect Agent"}
+                {isConnected ? "Agent Connected" : "Connect Agent"}
               </Button>
+              {isConnected && (
+                <p className="text-[11px] text-subtle">
+                  Disconnect the current agent first before connecting a different Agent API key.
+                </p>
+              )}
             </div>
           </div>
         </div>
