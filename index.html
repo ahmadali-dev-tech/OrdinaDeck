@@ -7,7 +7,7 @@
     <script>
       try {
         var d = localStorage.getItem("ordinadeck:dark");
-        if (d === "1" || (d === null && JSON.parse(localStorage.getItem("ordinadeck:v1") || "{}").settings?.dark)) {
+        if (d === "1" || JSON.parse(localStorage.getItem("ordinadeck:v1") || "{}").settings?.dark) {
           document.documentElement.classList.add("dark");
         }
       } catch (e) {}

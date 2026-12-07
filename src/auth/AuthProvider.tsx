@@ -16,23 +16,24 @@ const fail = (e: { message: string } | null) => { if (e) throw new Error(e.messa
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null); const [loading, setLoading] = useState(cloudEnabled); const [recovery, setRecovery] = useState(false);
   useEffect(() => {
-    if (!supabase) { setLoading(false); return; }
+    const client = supabase;
+    if (!client) { setLoading(false); return; }
     let live = true;
     let authEventReceived = false;
-    const { data: sub } = supabase.auth.onAuthStateChange((event, nextSession) => {
+    const { data: sub } = client.auth.onAuthStateChange((event, nextSession) => {
       authEventReceived = true;
       setSession(nextSession);
       setLoading(false);
       if (event === "PASSWORD_RECOVERY") setRecovery(true);
       if (event === "SIGNED_OUT") setRecovery(false);
     });
-    void supabase.auth.getSession().then(async ({ data, error }) => {
+    void client.auth.getSession().then(async ({ data, error }) => {
       if (!live || authEventReceived) return;
       if (error) console.error("Session restore failed:", error.message);
       if (data.session?.user?.id) {
         const revoked = await isCurrentDeviceRevoked(data.session.user.id);
         if (revoked && live) {
-          await supabase.auth.signOut();
+          await client.auth.signOut();
           setSession(null);
           setLoading(false);
           return;
@@ -48,12 +49,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setLoading(false);
     });
     const currentDeviceId = getDeviceId();
-    const channel = supabase
+    const channel = client
       .channel("device-revocation")
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "user_sessions" }, (payload) => {
         const row = payload.new as { device_id?: string; revoked_at?: string | null } | undefined;
         if (row?.device_id === currentDeviceId && row?.revoked_at && live) {
-          void supabase.auth.signOut();
+          void client.auth.signOut();
         }
       })
       .subscribe();
@@ -61,7 +62,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       live = false;
       sub.subscription.unsubscribe();
-      void supabase.removeChannel(channel);
+      void client.removeChannel(channel);
     };
   }, []);
   const value = useMemo<Ctx>(() => ({
