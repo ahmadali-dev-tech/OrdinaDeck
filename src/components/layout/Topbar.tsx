@@ -97,9 +97,16 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
         <h1 className="font-display truncate text-base font-bold leading-tight">{page?.label ?? "Page"}</h1>
       </div>
       <div className="relative mx-auto w-full min-w-0 max-w-md">
-        <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-subtle" />
-        <Input className="rounded-full bg-muted/60 pl-9 pr-14" placeholder="Search orders, tasks, notes…" value={q} onChange={(e) => setQ(e.target.value)} onBlur={() => setTimeout(() => setQ(""), 150)} />
-        <button type="button" onClick={() => setPaletteOpen(true)} title="Open Command Palette (⌘K)" className="absolute right-2 top-1.5 rounded border bg-muted/60 px-1.5 py-0.5 text-[10px] font-medium text-subtle hover:text-fg">⌘K</button>
+        <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle" />
+        <Input className="h-9 rounded-full bg-muted/60 pl-10 pr-16" placeholder="Search orders, tasks, notes…" value={q} onChange={(e) => setQ(e.target.value)} onBlur={() => setTimeout(() => setQ(""), 150)} />
+        <button
+          type="button"
+          onClick={() => setPaletteOpen(true)}
+          title="Open Command Palette"
+          className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full border border-border/70 bg-surface/80 px-2 py-0.5 text-[10px] font-semibold text-subtle transition-colors hover:text-fg"
+        >
+          {typeof navigator !== "undefined" && /Mac|iPhone|iPad/i.test(navigator.platform) ? "⌘K" : "Ctrl K"}
+        </button>
         {q.trim().length >= 2 && (
           <div className="glass animate__animated animate__fadeInUp absolute z-40 mt-2 w-full rounded-2xl p-1.5 shadow-lift" style={{ ["--animate-duration" as string]: ".2s" }}>
             {results.length === 0 && <p className="px-2 py-3 text-center text-xs text-subtle">No matches</p>}
