@@ -23,6 +23,7 @@ import { clearCachedDataIfSynced } from "@/store/offlineDb";
 import { EXPORTS, exportBackup, exportCollection } from "@/lib/exportData";
 import { importBackupIntoStore, parseBackupJson } from "@/lib/importData";
 import { fetchLiveRates } from "@/lib/currency";
+import { WhatsAppAgentSection } from "@/components/settings/WhatsAppAgentSection";
 
 function SectionHeading({ eyebrow, title, description, icon: Icon, badge }: {
   eyebrow: string; title: string; description: string; icon: React.ElementType; badge?: string;
@@ -694,6 +695,7 @@ export default function Settings() {
     { id: "preferences", label: "Preferences", icon: SlidersHorizontal },
     { id: "marketplaces", label: "Marketplace Fees", icon: Store },
     { id: "notifications", label: "Telegram & Alerts", icon: Bell },
+    { id: "integrations", label: "Integrations", icon: Bot },
     { id: "data", label: "Data & Privacy", icon: Database },
   ], []);
 
@@ -1450,6 +1452,9 @@ export default function Settings() {
           </Card>
 
           {/* 5. Data, Export & Privacy */}
+          {/* 4b. Integrations: Personal WhatsApp AI Agent */}
+          <WhatsAppAgentSection />
+
           <Card id="settings-data" className="scroll-mt-5 rounded-2xl p-5 sm:p-6">
             <SectionHeading
               eyebrow="Your information"
