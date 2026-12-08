@@ -10,10 +10,10 @@ select cron.schedule(
   '* * * * *',
   $$
   select net.http_post(
-    url := 'https://fgyjnffhfiqjmbrgalwt.supabase.co/functions/v1/poll-whatsapp-agents',
+    url := 'https://twigylbxeywwszjsvykn.supabase.co/functions/v1/poll-whatsapp-agents',
     headers := jsonb_build_object(
       'Content-Type', 'application/json',
-      'Authorization', 'Bearer 164b83f008269d3e141a1acdc1a2b2eedde8013e3701df8228a63382230937b5'
+      'Authorization', 'Bearer a16878b0742087539fbf5c1971ffa3f4d3c468f5ab09d3da9eb3f8dc6b32db7f'
     ),
     body := '{}'::jsonb
   );
@@ -26,10 +26,10 @@ select cron.schedule(
   '* * * * *',
   $$
   select net.http_post(
-    url := 'https://fgyjnffhfiqjmbrgalwt.supabase.co/functions/v1/process-scheduled-reminders',
+    url := 'https://twigylbxeywwszjsvykn.supabase.co/functions/v1/process-scheduled-reminders',
     headers := jsonb_build_object(
       'Content-Type', 'application/json',
-      'Authorization', 'Bearer 164b83f008269d3e141a1acdc1a2b2eedde8013e3701df8228a63382230937b5'
+      'Authorization', 'Bearer a16878b0742087539fbf5c1971ffa3f4d3c468f5ab09d3da9eb3f8dc6b32db7f'
     ),
     body := '{}'::jsonb
   );
