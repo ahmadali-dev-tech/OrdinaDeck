@@ -10,18 +10,27 @@
 // }
 
 export function getAgentApiBase(): string {
-  return (Deno.env.get("WHATSAPP_AGENT_API_BASE") || "https://api.whatsapp.com/agent/v1").replace(/\/+$/, "");
+  return (
+    Deno.env.get("WHATSAPP_AGENT_API_BASE") ||
+    "https://api.whatsapp.com/agent/v1"
+  ).replace(/\/+$/, "");
 }
 
 export interface VerifyResult {
   ok: boolean;
-  status: "connected" | "connection_error" | "reconnection_required" | "unsupported";
+  status:
+    | "connected"
+    | "connection_error"
+    | "reconnection_required"
+    | "unsupported";
   message: string;
   creatorUserId?: string;
   nextOffset?: string;
 }
 
-export function extractUpdatesMessages(payload: unknown): Array<{ from: string; text: string }> {
+export function extractUpdatesMessages(
+  payload: unknown,
+): Array<{ from: string; text: string }> {
   const out: Array<{ from: string; text: string }> = [];
   if (!payload || typeof payload !== "object") return out;
   const p = payload as Record<string, unknown>;
@@ -32,21 +41,25 @@ export function extractUpdatesMessages(payload: unknown): Array<{ from: string; 
       const changes = (entry as Record<string, unknown>)?.changes;
       if (!Array.isArray(changes)) continue;
       for (const ch of changes) {
-        const val = (ch as Record<string, unknown>)?.value as Record<string, unknown> | undefined;
+        const val = (ch as Record<string, unknown>)?.value as
+          | Record<string, unknown>
+          | undefined;
         if (!val) continue;
         const msgs = Array.isArray(val.messages) ? val.messages : [];
         for (const m of msgs) {
           const msg = m as Record<string, unknown>;
           const from = typeof msg.from === "string" ? msg.from.trim() : "";
           const textObj = msg.text as Record<string, unknown> | undefined;
-          const body = typeof textObj?.body === "string" ? textObj.body.trim() : "";
+          const body =
+            typeof textObj?.body === "string" ? textObj.body.trim() : "";
           if (from) out.push({ from, text: body });
         }
         // Fallback: contacts[0].wa_id if messages[] was empty
         if (out.length === 0 && Array.isArray(val.contacts)) {
           for (const c of val.contacts) {
             const waId = (c as Record<string, unknown>)?.wa_id;
-            if (typeof waId === "string" && waId.trim()) out.push({ from: waId.trim(), text: "" });
+            if (typeof waId === "string" && waId.trim())
+              out.push({ from: waId.trim(), text: "" });
           }
         }
       }
@@ -54,15 +67,25 @@ export function extractUpdatesMessages(payload: unknown): Array<{ from: string; 
   }
 
   // Fallback for flat updates/messages arrays
-  const flat = Array.isArray(p.updates) ? p.updates : Array.isArray(p.messages) ? p.messages : [];
+  const flat = Array.isArray(p.updates)
+    ? p.updates
+    : Array.isArray(p.messages)
+      ? p.messages
+      : [];
   for (const item of flat) {
     if (!item || typeof item !== "object") continue;
     const rec = item as Record<string, unknown>;
     const msg = (rec.message as Record<string, unknown> | undefined) ?? rec;
     const from = msg.from ?? msg.sender_id ?? msg.user_id;
     const textObj = msg.text as Record<string, unknown> | undefined;
-    const body = typeof textObj?.body === "string" ? textObj.body : typeof msg.body === "string" ? msg.body : "";
-    if (typeof from === "string" && from.trim()) out.push({ from: from.trim(), text: body.trim() });
+    const body =
+      typeof textObj?.body === "string"
+        ? textObj.body
+        : typeof msg.body === "string"
+          ? msg.body
+          : "";
+    if (typeof from === "string" && from.trim())
+      out.push({ from: from.trim(), text: body.trim() });
   }
 
   return out;
@@ -76,7 +99,11 @@ export function extractCreatorFromUpdates(payload: unknown): string | null {
 export async function verifyAgentKey(apiKey: string): Promise<VerifyResult> {
   const clean = apiKey.trim();
   if (!clean || clean.length < 16) {
-    return { ok: false, status: "connection_error", message: "API key format is invalid or too short." };
+    return {
+      ok: false,
+      status: "connection_error",
+      message: "API key format is invalid or too short.",
+    };
   }
 
   const base = getAgentApiBase();
@@ -91,10 +118,23 @@ export async function verifyAgentKey(apiKey: string): Promise<VerifyResult> {
     });
 
     if (res.status === 204) {
+      const fallback = await fetch(`${base}/updates?timeout=0&offset=0`, {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${clean}`,
+          Accept: "application/json",
+        },
+        signal: AbortSignal.timeout(8000),
+      }).catch(() => null);
+      const fbData = fallback?.ok
+        ? await fallback.json().catch(() => null)
+        : null;
+      const fbSender = extractCreatorFromUpdates(fbData);
       return {
         ok: true,
         status: "connected",
         message: "Verified with WhatsApp Agent Platform.",
+        creatorUserId: fbSender || undefined,
       };
     }
 
@@ -102,7 +142,9 @@ export async function verifyAgentKey(apiKey: string): Promise<VerifyResult> {
       const data = await res.json().catch(() => null);
       const firstSender = extractCreatorFromUpdates(data);
       const nextOffset =
-        data && typeof data === "object" && (data as Record<string, unknown>).next_offset != null
+        data &&
+        typeof data === "object" &&
+        (data as Record<string, unknown>).next_offset != null
           ? String((data as Record<string, unknown>).next_offset)
           : undefined;
       return {
@@ -126,7 +168,8 @@ export async function verifyAgentKey(apiKey: string): Promise<VerifyResult> {
       return {
         ok: false,
         status: "reconnection_required",
-        message: "WhatsApp rejected this Agent API key. Generate a new key in WhatsApp → Settings → Agents.",
+        message:
+          "WhatsApp rejected this Agent API key. Generate a new key in WhatsApp → Settings → Agents.",
       };
     }
 
@@ -134,7 +177,8 @@ export async function verifyAgentKey(apiKey: string): Promise<VerifyResult> {
       return {
         ok: false,
         status: "unsupported",
-        message: "WhatsApp Agent Platform endpoint is unavailable for this account or region.",
+        message:
+          "WhatsApp Agent Platform endpoint is unavailable for this account or region.",
       };
     }
 
@@ -142,7 +186,8 @@ export async function verifyAgentKey(apiKey: string): Promise<VerifyResult> {
       return {
         ok: false,
         status: "connection_error",
-        message: "WhatsApp rate limit reached (15 polls/min). Please retry in a moment.",
+        message:
+          "WhatsApp rate limit reached (15 polls/min). Please retry in a moment.",
       };
     }
 
@@ -156,9 +201,10 @@ export async function verifyAgentKey(apiKey: string): Promise<VerifyResult> {
     return {
       ok: false,
       status: "connection_error",
-      message: (err as Error).name === "TimeoutError"
-        ? "Timed out reaching WhatsApp Agent Platform."
-        : `Network error reaching WhatsApp Agent Platform: ${(err as Error).message}`,
+      message:
+        (err as Error).name === "TimeoutError"
+          ? "Timed out reaching WhatsApp Agent Platform."
+          : `Network error reaching WhatsApp Agent Platform: ${(err as Error).message}`,
     };
   }
 }
@@ -197,7 +243,8 @@ export async function sendAgentMessage(
     return {
       ok: false,
       statusCode: 400,
-      error: "Creator WhatsApp ID not captured yet. Send one message to your Agent in WhatsApp first so OrdinaDeck can link your chat.",
+      error:
+        "Creator WhatsApp ID not captured yet. Send one message to your Agent in WhatsApp first so OrdinaDeck can link your chat.",
     };
   }
 
