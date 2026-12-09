@@ -18,7 +18,7 @@ export function jsonResponse(status: number, body: unknown) {
 
 export function getAdminSupabase(): SupabaseClient {
   const url = Deno.env.get("SUPABASE_URL") ?? "";
-  const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? Deno.env.get("SERVICE_ROLE_KEY") ?? "";
+  const key = Deno.env.get("SERVICE_ROLE_KEY") ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
   if (!url || !key) {
     throw new Error("Server Supabase configuration is missing.");
   }

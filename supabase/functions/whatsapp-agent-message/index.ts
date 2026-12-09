@@ -8,14 +8,16 @@ import {
 import { sendAgentMessage } from "../_shared/whatsapp-agent-platform.ts";
 import { executeAgentTool, logAudit } from "../_shared/whatsapp-agent-tools.ts";
 
-const CONFIRM_WORDS = /^(yes|y|haan|han|ji|ok|okay|confirm|kar do|kardo|bana do|banado|proceed|sure)$/i;
+const CONFIRM_WORDS =
+  /^(yes|y|haan|han|ji|ok|okay|confirm|kar do|kardo|bana do|banado|proceed|sure)$/i;
 const CANCEL_WORDS = /^(no|n|nahi|na|cancel|mat karo|rehne do|stop)$/i;
 const CONFIRM_REQUIRED_TOOLS = new Set(["create_order", "delete_reminder"]);
 
 const TOOL_DECLARATIONS = [
   {
     name: "get_orders",
-    description: "List user's orders, optionally filtered by status (pending, active, completed, cancelled) or client name.",
+    description:
+      "List user's orders, optionally filtered by status (pending, active, completed, cancelled) or client name.",
     parameters: {
       type: "OBJECT",
       properties: {
@@ -32,7 +34,8 @@ const TOOL_DECLARATIONS = [
   },
   {
     name: "create_order",
-    description: "Create a new client order. Requires title and positive amount.",
+    description:
+      "Create a new client order. Requires title and positive amount.",
     parameters: {
       type: "OBJECT",
       required: ["title", "amount"],
@@ -48,7 +51,8 @@ const TOOL_DECLARATIONS = [
   },
   {
     name: "update_order_status",
-    description: "Update delivery_status (pending, active, completed, cancelled) or payment_status (unpaid, partial, paid) of an order.",
+    description:
+      "Update delivery_status (pending, active, completed, cancelled) or payment_status (unpaid, partial, paid) of an order.",
     parameters: {
       type: "OBJECT",
       required: ["query"],
@@ -61,8 +65,12 @@ const TOOL_DECLARATIONS = [
   },
   {
     name: "get_pending_tasks",
-    description: "Get open/pending tasks, optionally filtered by priority (low, medium, high).",
-    parameters: { type: "OBJECT", properties: { priority: { type: "STRING" } } },
+    description:
+      "Get open/pending tasks, optionally filtered by priority (low, medium, high).",
+    parameters: {
+      type: "OBJECT",
+      properties: { priority: { type: "STRING" } },
+    },
   },
   {
     name: "get_today_tasks",
@@ -93,17 +101,26 @@ const TOOL_DECLARATIONS = [
     parameters: {
       type: "OBJECT",
       required: ["query"],
-      properties: { query: { type: "STRING" }, priority: { type: "STRING" }, due_date: { type: "STRING" } },
+      properties: {
+        query: { type: "STRING" },
+        priority: { type: "STRING" },
+        due_date: { type: "STRING" },
+      },
     },
   },
   {
     name: "complete_task",
     description: "Mark an open task as completed.",
-    parameters: { type: "OBJECT", required: ["query"], properties: { query: { type: "STRING" } } },
+    parameters: {
+      type: "OBJECT",
+      required: ["query"],
+      properties: { query: { type: "STRING" } },
+    },
   },
   {
     name: "get_latest_income",
-    description: "Get the user's most recent income transaction including amount, currency, source, and date.",
+    description:
+      "Get the user's most recent income transaction including amount, currency, source, and date.",
     parameters: { type: "OBJECT", properties: {} },
   },
   {
@@ -113,8 +130,12 @@ const TOOL_DECLARATIONS = [
   },
   {
     name: "get_monthly_revenue",
-    description: "Calculate total monthly revenue (month_offset: 0 for this month, -1 for last month).",
-    parameters: { type: "OBJECT", properties: { month_offset: { type: "NUMBER" } } },
+    description:
+      "Calculate total monthly revenue (month_offset: 0 for this month, -1 for last month).",
+    parameters: {
+      type: "OBJECT",
+      properties: { month_offset: { type: "NUMBER" } },
+    },
   },
   {
     name: "get_recent_expenses",
@@ -124,7 +145,10 @@ const TOOL_DECLARATIONS = [
   {
     name: "get_monthly_expenses",
     description: "Calculate monthly expenses and breakdown by category.",
-    parameters: { type: "OBJECT", properties: { month_offset: { type: "NUMBER" } } },
+    parameters: {
+      type: "OBJECT",
+      properties: { month_offset: { type: "NUMBER" } },
+    },
   },
   {
     name: "create_expense",
@@ -147,8 +171,13 @@ const TOOL_DECLARATIONS = [
   },
   {
     name: "get_client_revenue",
-    description: "Get revenue, outstanding balance, and recent orders for a specific client.",
-    parameters: { type: "OBJECT", required: ["client"], properties: { client: { type: "STRING" } } },
+    description:
+      "Get revenue, outstanding balance, and recent orders for a specific client.",
+    parameters: {
+      type: "OBJECT",
+      required: ["client"],
+      properties: { client: { type: "STRING" } },
+    },
   },
   {
     name: "get_active_subscriptions",
@@ -169,7 +198,10 @@ const TOOL_DECLARATIONS = [
       properties: {
         title: { type: "STRING" },
         scheduled_at: { type: "STRING", description: "ISO 8601 timestamp" },
-        recurrence_rule: { type: "STRING", description: "daily, weekly, monthly, or empty" },
+        recurrence_rule: {
+          type: "STRING",
+          description: "daily, weekly, monthly, or empty",
+        },
       },
     },
   },
@@ -181,11 +213,16 @@ const TOOL_DECLARATIONS = [
   {
     name: "delete_reminder",
     description: "Cancel a scheduled reminder by reminder_id.",
-    parameters: { type: "OBJECT", required: ["reminder_id"], properties: { reminder_id: { type: "STRING" } } },
+    parameters: {
+      type: "OBJECT",
+      required: ["reminder_id"],
+      properties: { reminder_id: { type: "STRING" } },
+    },
   },
   {
     name: "get_business_summary",
-    description: "Get full monthly business analytics summary (revenue, last month revenue, expenses, profit, tasks, orders, outstanding).",
+    description:
+      "Get full monthly business analytics summary (revenue, last month revenue, expenses, profit, tasks, orders, outstanding).",
     parameters: { type: "OBJECT", properties: {} },
   },
 ];
@@ -195,9 +232,17 @@ async function runGeminiAgent(
   userId: string,
   sb: ReturnType<typeof getAdminSupabase>,
 ): Promise<string> {
-  const apiKey = Deno.env.get("GEMINI_API_KEY") ?? "";
-  const model = Deno.env.get("GEMINI_MODEL") ?? "gemini-2.5-flash-lite";
+  const apiKey = (Deno.env.get("GEMINI_API_KEY") ?? "").trim();
+  const envModel = (Deno.env.get("GEMINI_MODEL") ?? "").trim();
   if (!apiKey) return "AI service is not configured on the server.";
+
+  const models = [
+    envModel,
+    "gemini-2.5-flash",
+    "gemini-2.0-flash",
+    "gemini-2.5-flash-lite",
+    "gemini-1.5-flash",
+  ].filter((m, i, arr) => Boolean(m) && arr.indexOf(m) === i);
 
   const today = new Date().toISOString().slice(0, 10);
   const systemPrompt = [
@@ -210,40 +255,70 @@ async function runGeminiAgent(
     `3. If required fields for creating an order (client, service/title, amount) are missing, ask for them before calling create_order.`,
   ].join("\n");
 
-  const contents: unknown[] = [{ role: "user", parts: [{ text: userMessage }] }];
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+  const contents: unknown[] = [
+    { role: "user", parts: [{ text: userMessage }] },
+  ];
 
   for (let turn = 0; turn < 4; turn++) {
-    const res = await fetch(endpoint, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: systemPrompt }] },
-        contents,
-        tools: [{ functionDeclarations: TOOL_DECLARATIONS }],
-      }),
-      signal: AbortSignal.timeout(25000),
-    });
+    let json: Record<string, unknown> | null = null;
+    let lastError = "Unknown error";
 
-    if (!res.ok) return "Sorry, I couldn't reach the AI service right now.";
+    for (const model of models) {
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          contents,
+          tools: [{ functionDeclarations: TOOL_DECLARATIONS }],
+        }),
+        signal: AbortSignal.timeout(25000),
+      });
+
+      if (res.ok) {
+        json = await res.json();
+        break;
+      }
+      const errText = await res.text().catch(() => "");
+      lastError = `${model} (${res.status}): ${errText.slice(0, 180)}`;
+      console.warn("WhatsApp Gemini error:", lastError);
+    }
+
+    if (!json) return `AI service error: ${lastError}`;
+    const candidate = (
+      json as {
+        candidates?: Array<{ content?: { parts?: Record<string, unknown>[] } }>;
+      }
+    )?.candidates?.[0];
     const json = await res.json();
     const candidate = json?.candidates?.[0];
     const parts = candidate?.content?.parts ?? [];
-    const fnCallPart = parts.find((p: Record<string, unknown>) => p.functionCall);
+    const fnCallPart = parts.find(
+      (p: Record<string, unknown>) => p.functionCall,
+    );
 
     if (!fnCallPart) {
-      const text = parts.map((p: Record<string, unknown>) => p.text).filter(Boolean).join("\n").trim();
+      const text = parts
+        .map((p: Record<string, unknown>) => p.text)
+        .filter(Boolean)
+        .join("\n")
+        .trim();
       return text || "Done.";
     }
 
-    const { name, args } = fnCallPart.functionCall as { name: string; args?: Record<string, unknown> };
+    const { name, args } = fnCallPart.functionCall as {
+      name: string;
+      args?: Record<string, unknown>;
+    };
     contents.push(candidate.content);
 
     let toolResult: Record<string, unknown>;
     if (CONFIRM_REQUIRED_TOOLS.has(name)) {
-      const summary = name === "create_order"
-        ? `Create order "${args?.title || "Order"}"${args?.client ? ` for ${args.client}` : ""} worth ${args?.amount ?? "?"} ${args?.currency || ""}`.trim()
-        : `Cancel reminder ${args?.reminder_id || ""}`;
+      const summary =
+        name === "create_order"
+          ? `Create order "${args?.title || "Order"}"${args?.client ? ` for ${args.client}` : ""} worth ${args?.amount ?? "?"} ${args?.currency || ""}`.trim()
+          : `Cancel reminder ${args?.reminder_id || ""}`;
 
       await sb.from("whatsapp_agent_pending_confirmations").insert({
         user_id: userId,
@@ -251,13 +326,23 @@ async function runGeminiAgent(
         payload: args ?? {},
         prompt_summary: summary,
       });
-      await logAudit(sb, userId, name, name === "create_order" ? "order" : "reminder", "", summary, "pending", "pending");
+      await logAudit(
+        sb,
+        userId,
+        name,
+        name === "create_order" ? "order" : "reminder",
+        "",
+        summary,
+        "pending",
+        "pending",
+      );
 
       toolResult = {
         ok: true,
         confirmation_required: true,
         prompt_summary: summary,
-        instruction: "Ask the user to confirm by replying Yes/Haan or No/Cancel.",
+        instruction:
+          "Ask the user to confirm by replying Yes/Haan or No/Cancel.",
       };
     } else {
       toolResult = await executeAgentTool(sb, userId, name, args ?? {});
@@ -273,8 +358,10 @@ async function runGeminiAgent(
 }
 
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders() });
-  if (req.method !== "POST") return jsonResponse(405, { error: "Method Not Allowed" });
+  if (req.method === "OPTIONS")
+    return new Response("ok", { headers: corsHeaders() });
+  if (req.method !== "POST")
+    return jsonResponse(405, { error: "Method Not Allowed" });
 
   const workerSecret = Deno.env.get("WHATSAPP_WORKER_SECRET") ?? "";
   const reqWorkerSecret = req.headers.get("x-worker-secret") ?? "";
@@ -294,8 +381,10 @@ Deno.serve(async (req) => {
   }
 
   const text = typeof body?.text === "string" ? body.text.trim() : "";
-  const senderId = typeof body?.senderId === "string" ? body.senderId.trim() : "";
-  if (!userId || !text) return jsonResponse(400, { error: "userId and text are required." });
+  const senderId =
+    typeof body?.senderId === "string" ? body.senderId.trim() : "";
+  if (!userId || !text)
+    return jsonResponse(400, { error: "userId and text are required." });
 
   const sb = getAdminSupabase();
 
@@ -320,16 +409,36 @@ Deno.serve(async (req) => {
     .maybeSingle();
 
   if (pending && CONFIRM_WORDS.test(text)) {
-    await sb.from("whatsapp_agent_pending_confirmations").delete().eq("id", pending.id);
-    const result = await executeAgentTool(sb, userId, pending.action_name, (pending.payload as Record<string, unknown>) ?? {});
+    await sb
+      .from("whatsapp_agent_pending_confirmations")
+      .delete()
+      .eq("id", pending.id);
+    const result = await executeAgentTool(
+      sb,
+      userId,
+      pending.action_name,
+      (pending.payload as Record<string, unknown>) ?? {},
+    );
     if (result.ok) {
       replyText = `Confirmed and completed: ${pending.prompt_summary}`;
     } else {
       replyText = `Could not complete action: ${String(result.error || "Unknown error")}`;
     }
   } else if (pending && CANCEL_WORDS.test(text)) {
-    await sb.from("whatsapp_agent_pending_confirmations").delete().eq("id", pending.id);
-    await logAudit(sb, userId, pending.action_name, "confirmation", pending.id, `Cancelled: ${pending.prompt_summary}`, "cancelled", "success");
+    await sb
+      .from("whatsapp_agent_pending_confirmations")
+      .delete()
+      .eq("id", pending.id);
+    await logAudit(
+      sb,
+      userId,
+      pending.action_name,
+      "confirmation",
+      pending.id,
+      `Cancelled: ${pending.prompt_summary}`,
+      "cancelled",
+      "success",
+    );
     replyText = "Cancelled. Nothing was changed.";
   } else {
     replyText = await runGeminiAgent(text, userId, sb);
@@ -358,7 +467,10 @@ Deno.serve(async (req) => {
       if (sendRes.requiresReconnect) {
         await sb
           .from("whatsapp_agent_connections")
-          .update({ connection_status: "reconnection_required", last_error: sendRes.error ?? "" })
+          .update({
+            connection_status: "reconnection_required",
+            last_error: sendRes.error ?? "",
+          })
           .eq("id", conn.id);
       }
     }
