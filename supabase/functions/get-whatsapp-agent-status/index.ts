@@ -7,7 +7,7 @@ import {
 
 Deno.serve(async (req) => {
   const origin = req.headers.get("origin") ?? "*";
-  if (req.method === "OPTIONS") return new Response("ok", { status: 204, headers: corsHeaders(origin) });
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders(origin) });
   try {
   if (req.method !== "GET" && req.method !== "POST") return jsonResponse(405, { error: "Method Not Allowed" });
 
