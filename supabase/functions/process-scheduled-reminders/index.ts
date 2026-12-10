@@ -42,7 +42,7 @@ function nextRecurrenceIso(currentIso: string, rule: string): string | null {
 }
 
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders() });
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders(req.headers.get("origin") ?? "*") });
 
   const cronSecret = Deno.env.get("CRON_SECRET") ?? "";
   if (cronSecret && req.headers.get("authorization") !== `Bearer ${cronSecret}`) {

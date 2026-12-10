@@ -6,7 +6,7 @@ import {
 } from "../_shared/whatsapp-agent-crypto.ts";
 
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders() });
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders(req.headers.get("origin") ?? "*") });
   if (req.method !== "POST") return jsonResponse(405, { error: "Method Not Allowed" });
 
   const user = await requireAuthUser(req);
