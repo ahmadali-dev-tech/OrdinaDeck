@@ -238,10 +238,8 @@ async function runGeminiAgent(
 
   const models = [
     envModel,
-    "gemini-2.5-flash",
-    "gemini-2.0-flash",
-    "gemini-2.5-flash-lite",
-    "gemini-1.5-flash",
+    "gemini-3.5-flash-lite",
+    "gemini-3.8-flash",
   ].filter((m, i, arr) => Boolean(m) && arr.indexOf(m) === i);
 
   const today = new Date().toISOString().slice(0, 10);
@@ -291,8 +289,7 @@ async function runGeminiAgent(
         candidates?: Array<{ content?: { parts?: Record<string, unknown>[] } }>;
       }
     )?.candidates?.[0];
-    const json = await res.json();
-    const candidate = json?.candidates?.[0];
+    
     const parts = candidate?.content?.parts ?? [];
     const fnCallPart = parts.find(
       (p: Record<string, unknown>) => p.functionCall,
