@@ -66,7 +66,17 @@ Rules:
 - Example: "Kal Fiverr ka 200 dollar wala order complete karna hai" is a future intention: a task "Complete Fiverr $200 order" due tomorrow (not an order_update).
 - Reply text should be short and in the user's language. If the message is unrelated to managing the business, say what you can do instead.`;
 
-const cors = () => ({ "Access-Control-Allow-Origin": env("ALLOWED_ORIGIN") || "*", "Access-Control-Allow-Headers": "authorization, content-type, apikey, x-client-info", "Access-Control-Allow-Methods": "POST, OPTIONS", "Vary": "Origin" });
+const cors = (origin = "*") => {
+  const configured = (env("ALLOWED_ORIGIN") || "").trim();
+  let allowOrigin = origin;
+  if (configured) {
+    const list = configured.split(",").map((s) => s.trim()).filter(Boolean);
+    if (list.includes("*")) allowOrigin = "*";
+    else if (origin !== "*" && list.includes(origin)) allowOrigin = origin;
+    else allowOrigin = list[0] || "*";
+  }
+  return { "Access-Control-Allow-Origin": allowOrigin, "Access-Control-Allow-Headers": "authorization, content-type, apikey, x-client-info, x-supabase-client-platform", "Access-Control-Allow-Methods": "POST, OPTIONS", "Vary": "Origin" };
+};
 const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", ...cors() } });
 
 const str = (v, n) => (typeof v === "string" ? v.trim().slice(0, n) : "");

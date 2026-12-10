@@ -9,7 +9,7 @@ const TELEGRAM_BOT_TOKEN = Deno.env.get("TELEGRAM_BOT_TOKEN") ?? "";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, content-type, apikey, x-client-info",
+  "Access-Control-Allow-Headers": "authorization, content-type, apikey, x-client-info, x-supabase-client-platform",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
@@ -102,6 +102,7 @@ function maskIp(ip: string): string {
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
+  try {
   if (req.method !== "POST") return json(405, { error: "Method not allowed" });
 
   const authHeader = req.headers.get("authorization") ?? "";
@@ -211,4 +212,7 @@ Deno.serve(async (req) => {
 
   if (listErr) return json(500, { error: listErr.message });
   return json(200, { sessions: sessions ?? [] });
+  } catch (err) {
+    return json(500, { error: err instanceof Error ? err.message : "Internal server error" });
+  }
 });

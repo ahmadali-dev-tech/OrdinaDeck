@@ -1,9 +1,21 @@
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 export function corsHeaders(origin = "*") {
+  const configured = Deno.env.get("ALLOWED_ORIGIN")?.trim();
+  let allowOrigin = origin;
+  if (configured) {
+    const allowedList = configured.split(",").map((s) => s.trim()).filter(Boolean);
+    if (allowedList.includes("*")) {
+      allowOrigin = "*";
+    } else if (origin !== "*" && allowedList.includes(origin)) {
+      allowOrigin = origin;
+    } else {
+      allowOrigin = allowedList[0] || "*";
+    }
+  }
   return {
-    "Access-Control-Allow-Origin": Deno.env.get("ALLOWED_ORIGIN") || origin,
-    "Access-Control-Allow-Headers": "authorization, content-type, apikey, x-client-info, x-worker-secret",
+    "Access-Control-Allow-Origin": allowOrigin,
+    "Access-Control-Allow-Headers": "authorization, content-type, apikey, x-client-info, x-supabase-client-platform, x-worker-secret",
     "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
     "Vary": "Origin",
   };

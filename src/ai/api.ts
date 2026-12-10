@@ -18,12 +18,13 @@ export async function askAI(messages: { role: "user" | "assistant"; content: str
   if (!navigator.onLine) throw new Error("You're offline. AI commands need an internet connection.");
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   const session = supabase ? (await supabase.auth.getSession()).data.session : null;
-  if (session) { headers.Authorization = `Bearer ${session.access_token}`; if (SUPABASE_ANON) headers.apikey = SUPABASE_ANON; }
+  if (SUPABASE_ANON) headers.apikey = SUPABASE_ANON;
+  if (session) headers.Authorization = `Bearer ${session.access_token}`;
   let res: Response;
   try {
     res = await fetch(ENDPOINT, { method: "POST", headers, body: JSON.stringify({ messages, context }), signal: AbortSignal.timeout(40000) });
   } catch (e) {
-    throw new Error((e as Error).name === "TimeoutError" ? "The AI service took too long to respond." : "Can't reach the AI service. In development, make sure `npm run dev:ai` is running.");
+    throw new Error((e as Error).name === "TimeoutError" ? "The AI service took too long to respond." : import.meta.env.PROD ? "Can't reach the AI service. Make sure the `ai-command` Edge Function is deployed and ALLOWED_ORIGIN includes this site." : "Can't reach the AI service. In development, make sure `npm run dev:ai` is running.");
   }
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(body.error || `AI request failed (${res.status}).`);
