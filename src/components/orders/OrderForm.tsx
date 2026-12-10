@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -6,6 +7,7 @@ import { Badge, Button, Input } from "@/components/ui/primitives";
 import { CURRENCIES, calcFee } from "@/lib/fees";
 import { money } from "@/lib/utils";
 import { useStore } from "@/store/store";
+import { useExtras } from "@/lib/workspaceExtras";
 import type { Order } from "@/store/types";
 
 export const orderSchema = z.object({
@@ -31,6 +33,25 @@ const Err = ({ m }: { m?: string }) => (m ? <p className="text-xs text-danger" r
 
 export function OrderForm({ initial, onSubmit, onCancel }: { initial?: Order; onSubmit: (v: OrderValues) => void; onCancel: () => void }) {
   const { data } = useStore();
+  const { extras } = useExtras();
+  const clientSuggestions = useMemo(() => {
+    const map = new Map<string, string>();
+    data.orders.forEach((o) => {
+      const n = o.client?.trim();
+      if (n && !map.has(n.toLowerCase())) map.set(n.toLowerCase(), n);
+    });
+    data.income.forEach((i) => {
+      const n = i.source?.trim();
+      if (n && !map.has(n.toLowerCase())) map.set(n.toLowerCase(), n);
+    });
+    Object.entries(extras.clientProfiles).forEach(([k, p]) => {
+      const key = k.trim().toLowerCase();
+      if (key && !map.has(key)) {
+        map.set(key, p.name?.trim() || key.replace(/\b\w/g, (ch) => ch.toUpperCase()));
+      }
+    });
+    return [...map.values()].sort((a, b) => a.localeCompare(b));
+  }, [data.orders, data.income, extras.clientProfiles]);
   const mps = data.settings.marketplaces;
   const preset = (n: string) => mps.find((m) => m.name === n)?.feePct ?? 0;
   const { register, handleSubmit, watch, setValue, formState: { errors, isSubmitting } } = useForm<OrderValues>({
@@ -51,7 +72,7 @@ export function OrderForm({ initial, onSubmit, onCancel }: { initial?: Order; on
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
       <div className={field}><label className={lbl}>Order title *</label><Input {...register("title")} placeholder="e.g. Logo design" autoFocus /><Err m={errors.title?.message} /></div>
       <div className="grid gap-3 sm:grid-cols-2">
-        <div className={field}><label className={lbl}>Client name</label><Input {...register("client")} /></div>
+        <div className={field}><label className={lbl}>Client name</label><Input list="ordinadeck-client-list" placeholder="Select or type client name" {...register("client")} /><datalist id="ordinadeck-client-list">{clientSuggestions.map((name) => <option key={name} value={name} />)}</datalist></div>
         <div className={field}><label className={lbl}>Marketplace *</label>
           <select className={sel} {...register("marketplace", { onChange: (e) => setValue("feePct", preset(e.target.value), { shouldValidate: true }) })}>
             {names.map((m) => <option key={m.name}>{m.name}</option>)}</select><Err m={errors.marketplace?.message} /></div>

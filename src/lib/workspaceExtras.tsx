@@ -6,6 +6,7 @@ import { cloudEnabled, supabase } from "./supabase";
 import { useAuth } from "@/auth/AuthProvider";
 
 export interface ClientProfile {
+  name?: string;
   email?: string;
   company?: string;
   phone?: string;
@@ -153,6 +154,7 @@ interface ExtrasCtx {
   setGoals: (revenueGoal: number, hoursGoal: number) => void;
   setWhatsAppSettings: (patch: { whatsappPhone?: string; telegramChatId?: string; telegramEnabled?: boolean; whatsappTaskReminders?: boolean; whatsappRenewalAlerts?: boolean; whatsappWeeklyDigest?: boolean }) => void;
   updateClientProfile: (clientKey: string, profile: ClientProfile) => void;
+  removeClientProfile: (clientKey: string) => void;
   startTimer: (entityType: "order" | "task", entityId: string, label: string) => void;
   stopTimer: () => TimeLog | null;
   addTimeLog: (entityType: "order" | "task", entityId: string, label: string, seconds: number) => void;
@@ -239,7 +241,15 @@ export function ExtrasProvider({ children }: { children: ReactNode }) {
         if (!clientsRes.error && clientsRes.data) {
           const profiles: Record<string, ClientProfile> = {};
           for (const row of clientsRes.data) {
-            profiles[String(row.client_key)] = { email: (row.email as string) || "", company: (row.company as string) || "", phone: (row.phone as string) || "", notes: (row.notes as string) || "" };
+            const key = String(row.client_key);
+            const existingName = extrasRef.current.clientProfiles[key]?.name;
+            profiles[key] = {
+              ...(existingName ? { name: existingName } : {}),
+              email: (row.email as string) || "",
+              company: (row.company as string) || "",
+              phone: (row.phone as string) || "",
+              notes: (row.notes as string) || "",
+            };
           }
           next.clientProfiles = profiles;
         }
@@ -359,6 +369,19 @@ export function ExtrasProvider({ children }: { children: ReactNode }) {
             { user_id: uid_, client_key: clientKey, email: merged.email ?? "", company: merged.company ?? "", phone: merged.phone ?? "", notes: merged.notes ?? "" },
             { onConflict: "user_id,client_key" }
           ).then(({ error }) => { if (error) console.warn("Sync client profile failed:", error.message); });
+        }
+      },
+      removeClientProfile: (clientKey) => {
+        setExtras((s) => {
+          const next = { ...s.clientProfiles };
+          delete next[clientKey];
+          return { ...s, clientProfiles: next };
+        });
+        const uid_ = uidRef.current;
+        if (cloudEnabled && supabase && uid_) {
+          void supabase.from("client_profiles").delete().eq("user_id", uid_).eq("client_key", clientKey).then(({ error }) => {
+            if (error) console.warn("Delete client profile failed:", error.message);
+          });
         }
       },
       startTimer: (entityType, entityId, label) => {
