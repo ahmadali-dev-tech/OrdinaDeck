@@ -1,5 +1,5 @@
 import { FaWhatsapp, FaTelegram } from "react-icons/fa6";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   UserRound, SlidersHorizontal, Moon, Sun, Store, Bell,
@@ -7,7 +7,7 @@ import {
   ChevronRight, Sparkles, CircleHelp, Monitor, Database, Palette, RotateCcw,
   MessageCircle, Send, ExternalLink, Bot, CheckCircle2, Terminal,
   Coins, Target, Percent, Mic, FileSpreadsheet, HardDriveDownload, Info,
-  Eye, EyeOff, Copy, KeyRound, ShieldAlert, Smartphone, X, Pencil, Laptop, MapPin, Clock, RefreshCw, Volume2, Upload
+  Eye, EyeOff, Copy, KeyRound, ShieldAlert, Smartphone, X, Pencil, Laptop, MapPin, Clock, RefreshCw, Volume2, Upload, Camera
 } from "lucide-react";
 import { Card, Input, Button } from "@/components/ui/primitives";
 import { useStore } from "@/store/store";
@@ -680,7 +680,9 @@ function ExportSection() {
 export default function Settings() {
   const auth = useAuth();
   const { data, setSettings, pendingCount } = useStore();
-  const { extras, setTaxRate, setUseConversion, setExchangeRate, resetRates, setGoals, setWhatsAppSettings } = useExtras();
+  const { extras, setTaxRate, setUseConversion, setExchangeRate, resetRates, setGoals, setWhatsAppSettings, setAvatarUrl } = useExtras();
+  const avatarInputRef = useRef<HTMLInputElement>(null);
+  const [savingAvatar, setSavingAvatar] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [active, setActive] = useState("profile");
   const accountName = (auth.session?.user?.user_metadata?.display_name as string | undefined) || "";
@@ -714,6 +716,77 @@ export default function Settings() {
       toast.error(signedOut ? "Signed out, but couldn't clear the offline copy: " + (error as Error).message : "Couldn't sign out: " + (error as Error).message);
     } finally {
       setSigningOut(false);
+    }
+  };
+
+  const resizeAvatarFile = (file: File): Promise<string> =>
+    new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const size = 256;
+          const canvas = document.createElement("canvas");
+          canvas.width = size;
+          canvas.height = size;
+          const ctx = canvas.getContext("2d");
+          if (!ctx) {
+            reject(new Error("Canvas not supported"));
+            return;
+          }
+          const minSide = Math.min(img.width, img.height);
+          const sx = (img.width - minSide) / 2;
+          const sy = (img.height - minSide) / 2;
+          ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+          resolve(canvas.toDataURL("image/jpeg", 0.85));
+        } finally {
+          URL.revokeObjectURL(url);
+        }
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        reject(new Error("Could not read image"));
+      };
+      img.src = url;
+    });
+
+  const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      toast.error("Please select an image file");
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      toast.error("Image must be under 10 MB");
+      return;
+    }
+    setSavingAvatar(true);
+    try {
+      const dataUrl = await resizeAvatarFile(file);
+      setAvatarUrl(dataUrl);
+      if (auth.enabled && supabase) {
+        await supabase.auth.updateUser({ data: { avatar_url: dataUrl } }).catch(() => null);
+      }
+      toast.success("Profile picture updated");
+    } catch {
+      toast.error("Couldn't process that image");
+    } finally {
+      setSavingAvatar(false);
+    }
+  };
+
+  const removeAvatar = async () => {
+    setSavingAvatar(true);
+    try {
+      setAvatarUrl("");
+      if (auth.enabled && supabase) {
+        await supabase.auth.updateUser({ data: { avatar_url: "" } }).catch(() => null);
+      }
+      toast.success("Profile picture removed");
+    } finally {
+      setSavingAvatar(false);
     }
   };
 
@@ -752,6 +825,7 @@ export default function Settings() {
 
   const telegramConnected = Boolean(extras.telegramChatId.trim() && extras.telegramEnabled);
   const initial = (data.settings.name || auth.email || "O")[0].toUpperCase();
+  const avatarUrl = extras.avatarUrl || (auth.session?.user?.user_metadata?.avatar_url as string | undefined) || "";
 
   return (
     <div className="mx-auto max-w-[1180px] space-y-7 pb-10">
@@ -804,9 +878,13 @@ export default function Settings() {
 
           <Card className="rounded-2xl p-4">
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-500 to-teal-600 text-sm font-bold text-white">
-                {initial}
-              </div>
+              {avatarUrl ? (
+                <img src={avatarUrl} alt="Profile" className="h-10 w-10 shrink-0 rounded-xl object-cover ring-1 ring-border" />
+              ) : (
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-500 to-teal-600 text-sm font-bold text-white">
+                  {initial}
+                </div>
+              )}
               <div className="min-w-0">
                 <p className="truncate text-xs font-bold">{data.settings.name || "Your workspace"}</p>
                 <p className="mt-0.5 truncate text-[10px] text-subtle">{auth.email || "Personal workspace"}</p>
@@ -854,8 +932,31 @@ export default function Settings() {
               {/* Avatar & Quick Actions Row */}
               <div className="mb-6 flex flex-col gap-4 pt-5 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex items-center gap-3.5">
-                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-teal-500 to-cyan-600 text-lg font-bold text-white shadow-md shadow-teal-500/20">
-                    {initial}
+                  <input
+                    ref={avatarInputRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => void handleAvatarChange(e)}
+                  />
+                  <div className="group relative shrink-0">
+                    <button
+                      type="button"
+                      disabled={savingAvatar}
+                      onClick={() => avatarInputRef.current?.click()}
+                      title="Change profile picture"
+                      aria-label="Change profile picture"
+                      className="relative flex h-16 w-16 items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-teal-500 to-cyan-600 text-lg font-bold text-white shadow-md shadow-teal-500/20 ring-2 ring-transparent transition hover:ring-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                    >
+                      {avatarUrl ? (
+                        <img src={avatarUrl} alt="Profile" className="h-full w-full object-cover" />
+                      ) : (
+                        initial
+                      )}
+                      <span className="absolute inset-0 flex items-center justify-center bg-black/45 opacity-0 transition-opacity group-hover:opacity-100">
+                        <Camera className="h-5 w-5 text-white" />
+                      </span>
+                    </button>
                   </div>
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
@@ -869,12 +970,24 @@ export default function Settings() {
                     <p className="mt-0.5 text-xs text-subtle">{auth.email || "Local browser storage · No sign-in required"}</p>
                   </div>
                 </div>
-                {auth.enabled && (
-                  <Button size="sm" variant="outline" disabled={signingOut} onClick={() => void signOut()}>
-                    <LogOut className="h-3.5 w-3.5" />
-                    {signingOut ? "Signing out…" : "Sign out"}
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button size="sm" variant="outline" disabled={savingAvatar} onClick={() => avatarInputRef.current?.click()}>
+                    <Camera className="h-3.5 w-3.5" />
+                    {savingAvatar ? "Saving…" : avatarUrl ? "Change photo" : "Upload photo"}
                   </Button>
-                )}
+                  {avatarUrl && (
+                    <Button size="sm" variant="ghost" disabled={savingAvatar} onClick={() => void removeAvatar()} className="text-danger hover:bg-danger/10 hover:text-danger">
+                      <Trash2 className="h-3.5 w-3.5" />
+                      Remove
+                    </Button>
+                  )}
+                  {auth.enabled && (
+                    <Button size="sm" variant="outline" disabled={signingOut} onClick={() => void signOut()}>
+                      <LogOut className="h-3.5 w-3.5" />
+                      {signingOut ? "Signing out…" : "Sign out"}
+                    </Button>
+                  )}
+                </div>
               </div>
 
               {/* 2-Card Grid: Account Details + Password Security */}
