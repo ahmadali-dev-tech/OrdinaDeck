@@ -757,11 +757,15 @@ export default function Settings() {
             finalUrl = `${pub.publicUrl}?t=${Date.now()}`;
           }
         }
+<<<<<<< HEAD
         if (!finalUrl.startsWith("data:")) {
           await supabase.auth.updateUser({ data: { avatar_url: finalUrl } }).catch(() => null);
         } else {
           await supabase.auth.updateUser({ data: { avatar_url: null } }).catch(() => null);
         }
+=======
+        await supabase.auth.updateUser({ data: { avatar_url: finalUrl } }).catch(() => null);
+>>>>>>> e8c95e63ea5ef24d35853b98798a7a5d6ec345e9
       }
       setAvatarUrl(finalUrl);
       closeCropper();
