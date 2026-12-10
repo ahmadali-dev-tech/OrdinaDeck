@@ -8,6 +8,7 @@ import { CommandPalette } from "./CommandPalette";
 import { useStore } from "@/store/store";
 import { compute } from "@/store/metrics";
 import { formatDuration, useExtras } from "@/lib/workspaceExtras";
+import { useAuth } from "@/auth/AuthProvider";
 import { differenceInCalendarDays, format, parseISO } from "date-fns";
 import { toast } from "sonner";
 
@@ -20,7 +21,9 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
   const { pathname } = useLocation();
   const nav = useNavigate();
   const { data, setSettings, status, online, pendingCount, error } = useStore();
+  const auth = useAuth();
   const { extras, stopTimer } = useExtras();
+  const avatarUrl = extras.avatarUrl || (auth.session?.user?.user_metadata?.avatar_url as string | undefined) || "";
   const [q, setQ] = useState("");
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [tick, setTick] = useState(0);
@@ -154,10 +157,10 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
             {alerts.length === 0 && <p className="px-2 py-4 text-center text-xs text-subtle">You're all caught up</p>}
             {alerts.map((a) => <Menu.Item key={a.id} className={item} onSelect={() => nav(a.to)}>{a.text}</Menu.Item>)}
           </Menu.Content></Menu.Portal></Menu.Root>
-        <Menu.Root><Menu.Trigger asChild><Button variant="ghost" size="icon" aria-label="Profile menu"><div className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-accent to-[hsl(24_95%_55%)] text-xs font-bold text-[hsl(200_62%_9%)]">{(data.settings.name[0] || "U").toUpperCase()}</div></Button></Menu.Trigger>
+        <Menu.Root><Menu.Trigger asChild><Button variant="ghost" size="icon" aria-label="Profile menu">{avatarUrl ? <img src={avatarUrl} alt="Profile" className="h-8 w-8 rounded-full object-cover ring-1 ring-border" /> : <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-accent to-[hsl(24_95%_55%)] text-xs font-bold text-[hsl(200_62%_9%)]">{(data.settings.name[0] || "U").toUpperCase()}</div>}</Button></Menu.Trigger>
           <Menu.Portal><Menu.Content align="end" sideOffset={8} className={profilePanel}>
             <div className="flex items-center gap-3 px-2 py-2">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-accent to-[hsl(24_95%_55%)] text-sm font-bold text-[hsl(200_62%_9%)]">{(data.settings.name[0] || "U").toUpperCase()}</div>
+              {avatarUrl ? <img src={avatarUrl} alt="Profile" className="h-10 w-10 shrink-0 rounded-full object-cover ring-1 ring-border" /> : <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-accent to-[hsl(24_95%_55%)] text-sm font-bold text-[hsl(200_62%_9%)]">{(data.settings.name[0] || "U").toUpperCase()}</div>}
               <div className="min-w-0">
                 <p className="truncate text-sm font-semibold">{data.settings.name || "Your workspace"}</p>
                 <p className="text-xs text-subtle">Account preferences</p>
