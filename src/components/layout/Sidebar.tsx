@@ -61,7 +61,7 @@ export function Sidebar({ collapsed, onToggle, mobileOpen, onClose }: Props) {
         <div className="relative h-full">
           {body(collapsed)}
           <button onClick={onToggle} aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            className="absolute -right-3 top-5 z-10 flex h-6 w-6 items-center justify-center rounded-full border bg-surface text-subtle shadow-md hover:text-primary">
+            className="absolute -right-3 top-5 z-40 flex h-6 w-6 items-center justify-center rounded-full border bg-surface text-subtle shadow-md hover:text-primary">
             {collapsed ? <ChevronsRight className="h-3.5 w-3.5" /> : <ChevronsLeft className="h-3.5 w-3.5" />}
           </button>
         </div>

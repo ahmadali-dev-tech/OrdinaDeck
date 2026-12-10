@@ -283,7 +283,7 @@ async function runGeminiAgent(
       console.warn("WhatsApp Gemini error:", lastError);
     }
 
-    if (!json) return `AI service error: ${lastError}`;
+    if (!json) return "Sorry, I couldn't reach the AI service right now.";
     const candidate = (
       json as {
         candidates?: Array<{ content?: { parts?: Record<string, unknown>[] } }>;
