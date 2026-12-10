@@ -23,7 +23,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const scrubLargeAvatarMeta = (s: Session | null) => {
       const av = s?.user?.user_metadata?.avatar_url;
       if (typeof av === "string" && av.startsWith("data:")) {
-        void client.auth.updateUser({ data: { avatar_url: null } }).catch(() => null);
+        void client.auth.updateUser({ data: { avatar_url: null } }).then(() => client.auth.refreshSession()).catch(() => null);
       }
     };
     const { data: sub } = client.auth.onAuthStateChange((event, nextSession) => {

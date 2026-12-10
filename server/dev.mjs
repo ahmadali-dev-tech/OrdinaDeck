@@ -2,7 +2,7 @@
 import http from "node:http";
 import { handler } from "../supabase/functions/ai-command/handler.js";
 const PORT = Number(process.env.AI_PORT || 8787);
-http.createServer(async (req, res) => {
+http.createServer({ maxHeaderSize: 64 * 1024 }, async (req, res) => {
   if (!req.url?.startsWith("/api/ai-command")) { res.writeHead(404).end(); return; }
   const chunks = []; let size = 0;
   for await (const c of req) { size += c.length; if (size > 100000) { res.writeHead(413).end(); return; } chunks.push(c); }

@@ -17,7 +17,13 @@ export const buildContext = (currency: string, marketplaces: string[], source: "
 export async function askAI(messages: { role: "user" | "assistant"; content: string }[], context: AIContext): Promise<AIResponse> {
   if (!navigator.onLine) throw new Error("You're offline. AI commands need an internet connection.");
   const headers: Record<string, string> = { "Content-Type": "application/json" };
-  const session = supabase ? (await supabase.auth.getSession()).data.session : null;
+  let session = supabase ? (await supabase.auth.getSession()).data.session : null;
+  // A bloated JWT (e.g. a base64 avatar saved in user_metadata) makes the headers too large -> HTTP 431.
+  // Refresh once so the token is re-issued from the cleaned-up metadata.
+  if (supabase && session && session.access_token.length > 6000) {
+    const refreshed = await supabase.auth.refreshSession().catch(() => null);
+    if (refreshed?.data.session) session = refreshed.data.session;
+  }
   if (SUPABASE_ANON) headers.apikey = SUPABASE_ANON;
   if (session) headers.Authorization = `Bearer ${session.access_token}`;
   let res: Response;
@@ -27,6 +33,7 @@ export async function askAI(messages: { role: "user" | "assistant"; content: str
     throw new Error((e as Error).name === "TimeoutError" ? "The AI service took too long to respond." : import.meta.env.PROD ? "Can't reach the AI service. Make sure the `ai-command` Edge Function is deployed and ALLOWED_ORIGIN includes this site." : "Can't reach the AI service. In development, make sure `npm run dev:ai` is running.");
   }
   const body = await res.json().catch(() => ({}));
+  if (res.status === 431) throw new Error("Your login token is too large. Sign out and sign in again (and clear localhost cookies in dev), then retry.");
   if (!res.ok) throw new Error(body.error || `AI request failed (${res.status}).`);
   return body as AIResponse;
 }
