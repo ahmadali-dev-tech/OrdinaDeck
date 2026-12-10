@@ -66,7 +66,17 @@ Rules:
 - Example: "Kal Fiverr ka 200 dollar wala order complete karna hai" is a future intention: a task "Complete Fiverr $200 order" due tomorrow (not an order_update).
 - Reply text should be short and in the user's language. If the message is unrelated to managing the business, say what you can do instead.`;
 
-const cors = () => ({ "Access-Control-Allow-Origin": env("ALLOWED_ORIGIN") || "*", "Access-Control-Allow-Headers": "authorization, content-type, apikey, x-client-info", "Access-Control-Allow-Methods": "POST, OPTIONS", "Vary": "Origin" });
+const cors = (origin = "*") => {
+  const configured = (env("ALLOWED_ORIGIN") || "").trim();
+  let allowOrigin = origin;
+  if (configured) {
+    const list = configured.split(",").map((s) => s.trim()).filter(Boolean);
+    if (list.includes("*")) allowOrigin = "*";
+    else if (origin !== "*" && list.includes(origin)) allowOrigin = origin;
+    else allowOrigin = list[0] || "*";
+  }
+  return { "Access-Control-Allow-Origin": allowOrigin, "Access-Control-Allow-Headers": "authorization, content-type, apikey, x-client-info, x-supabase-client-platform", "Access-Control-Allow-Methods": "POST, OPTIONS", "Vary": "Origin" };
+};
 const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", ...cors() } });
 
 const str = (v, n) => (typeof v === "string" ? v.trim().slice(0, n) : "");
@@ -135,7 +145,9 @@ function limited(user) {
 }
 
 export async function handler(req) {
-  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors() });
+  const origin = req.headers.get("origin") || "*";
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(origin) });
+  try {
   if (req.method !== "POST") return json(405, { error: "Method not allowed" });
   const key = env("GEMINI_API_KEY");
   if (!key) return json(503, { error: "AI is not configured on the server (missing GEMINI_API_KEY)." });
@@ -192,5 +204,9 @@ export async function handler(req) {
   } catch (e) {
     console.error("Gemini response parsing failure:", e instanceof Error ? e.message : String(e));
     return json(502, { error: "The AI service returned an invalid response. Please retry." });
+  }
+  } catch (err) {
+    console.error("Unhandled ai-command error:", err);
+    return json(500, { error: "Internal AI service error." });
   }
 }

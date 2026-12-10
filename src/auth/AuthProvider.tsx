@@ -20,9 +20,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!client) { setLoading(false); return; }
     let live = true;
     let authEventReceived = false;
+    const scrubLargeAvatarMeta = (s: Session | null) => {
+      const av = s?.user?.user_metadata?.avatar_url;
+      if (typeof av === "string" && av.startsWith("data:")) {
+        void client.auth.updateUser({ data: { avatar_url: null } }).catch(() => null);
+      }
+    };
     const { data: sub } = client.auth.onAuthStateChange((event, nextSession) => {
       authEventReceived = true;
       setSession(nextSession);
+      scrubLargeAvatarMeta(nextSession);
       setLoading(false);
       if (event === "PASSWORD_RECOVERY") setRecovery(true);
       if (event === "SIGNED_OUT") setRecovery(false);
@@ -41,6 +48,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         void registerCurrentDevice(false);
       }
       setSession(data.session);
+      scrubLargeAvatarMeta(data.session);
       setLoading(false);
     }).catch((error: unknown) => {
       if (!live || authEventReceived) return;
