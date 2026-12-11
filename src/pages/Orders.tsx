@@ -39,13 +39,15 @@ export default function Orders() {
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "orderDate", dir: -1 });
   const [page, setPage] = useState(0);
   const [form, setForm] = useState<Order | "new" | null>(null);
+  const [prefillClient, setPrefillClient] = useState("");
   const [viewId, setViewId] = useState<string | null>(null);
   const [delId, setDelId] = useState<string | null>(null);
   const [invoiceOrder, setInvoiceOrder] = useState<Order | null>(null);
   const [manualMin, setManualMin] = useState("");
+  const [switchTimerOrder, setSwitchTimerOrder] = useState<Order | null>(null);
   const base = data.settings.currency;
 
-  useEffect(() => { if (params.get("new")) { setForm("new"); setParams({}, { replace: true }); } }, [params, setParams]);
+  useEffect(() => { if (params.get("new")) { setPrefillClient(params.get("client") ?? ""); setForm("new"); setParams({}, { replace: true }); } }, [params, setParams]);
   useEffect(() => setPage(0), [tab, q, mp, pay]);
 
   const counts = useMemo(() => Object.fromEntries(TABS.map((t) => [t.id, t.id === "all" ? data.orders.length : data.orders.filter((o) => o.delivery === t.id).length])), [data.orders]);
@@ -173,8 +175,8 @@ export default function Orders() {
         )}
       </Card>
 
-      <Modal open={!!form} onOpenChange={(o) => !o && setForm(null)} title={form === "new" ? "New order" : "Edit order"} description="Fees are calculated live from the marketplace preset.">
-        {form && <OrderForm initial={form === "new" ? undefined : form} onSubmit={save} onCancel={() => setForm(null)} />}
+      <Modal open={!!form} onOpenChange={(o) => { if (!o) { setForm(null); setPrefillClient(""); } }} title={form === "new" ? "New order" : "Edit order"} description="Fees are calculated live from the marketplace preset.">
+        {form && <OrderForm initial={form === "new" ? undefined : form} defaultClient={form === "new" ? prefillClient : undefined} onSubmit={save} onCancel={() => { setForm(null); setPrefillClient(""); }} />}
       </Modal>
 
       <Modal side open={!!view} onOpenChange={(o) => !o && setViewId(null)} title={view?.title ?? ""} description={view ? `${view.client || "No client"} · ${view.marketplace}` : ""}>
@@ -198,7 +200,7 @@ export default function Orders() {
                     <Square className="h-3.5 w-3.5 fill-current" />Stop timer
                   </Button>
                 ) : (
-                  <Button size="sm" onClick={() => { startTimer("order", view.id, view.title); toast.success("Timer started"); }}>
+                  <Button size="sm" onClick={() => { if (extras.activeTimer) { setSwitchTimerOrder(view); return; } startTimer("order", view.id, view.title); toast.success("Timer started"); }}>
                     <Play className="h-3.5 w-3.5" />Start timer
                   </Button>
                 )}
@@ -293,6 +295,34 @@ export default function Orders() {
       <Modal open={!!delId} onOpenChange={(o) => !o && setDelId(null)} title="Delete this order?">
         <p className="text-sm text-subtle">This permanently removes the order{data.orders.find((o) => o.id === delId)?.incomeId ? " and the income record created when it was marked paid" : ""}. This can't be undone.</p>
         <div className="mt-5 flex justify-end gap-2"><Button onClick={() => setDelId(null)}>Cancel</Button><Button variant="primary" className="bg-danger" onClick={del}>Delete order</Button></div>
+      </Modal>
+
+      <Modal open={!!switchTimerOrder} onOpenChange={(o) => !o && setSwitchTimerOrder(null)} title="Switch active timer?">
+        <p className="text-sm text-subtle">
+          Timer for <span className="font-medium text-fg">"{extras.activeTimer?.label}"</span> is currently running
+          {extras.activeTimer ? ` (${formatDuration(Math.max(1, Math.round((Date.now() - extras.activeTimer.startedAt) / 1000)))})` : ""}.
+          Stopping it will save its time to your logs before starting <span className="font-medium text-fg">"{switchTimerOrder?.title}"</span>.
+        </p>
+        <div className="mt-5 flex justify-end gap-2">
+          <Button onClick={() => setSwitchTimerOrder(null)}>Cancel</Button>
+          <Button
+            variant="primary"
+            onClick={() => {
+              if (!switchTimerOrder) return;
+              const prev = extras.activeTimer;
+              const prevElapsed = prev ? Math.max(1, Math.round((Date.now() - prev.startedAt) / 1000)) : 0;
+              startTimer("order", switchTimerOrder.id, switchTimerOrder.title);
+              toast.success(
+                prev
+                  ? `Logged ${formatDuration(prevElapsed)} on "${prev.label}" & started "${switchTimerOrder.title}"`
+                  : "Timer started",
+              );
+              setSwitchTimerOrder(null);
+            }}
+          >
+            Stop &amp; Start
+          </Button>
+        </div>
       </Modal>
     </div>
   );

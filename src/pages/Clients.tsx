@@ -1,5 +1,6 @@
 import { FaWhatsapp } from "react-icons/fa6";
 import { useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { format, parseISO } from "date-fns";
 import { toast } from "sonner";
 import { Briefcase, Building2, Mail, Phone, Plus, Search, Trash2, User, Users } from "lucide-react";
@@ -27,6 +28,7 @@ interface ClientSummary {
 const formatKeyAsName = (key: string) => key.replace(/\b\w/g, (ch) => ch.toUpperCase());
 
 export default function Clients() {
+  const navigate = useNavigate();
   const { data } = useStore();
   const { extras, updateClientProfile, removeClientProfile } = useExtras();
   const [q, setQ] = useState("");
@@ -335,7 +337,21 @@ export default function Clients() {
             </form>
 
             <div>
-              <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-subtle"><Briefcase className="h-3.5 w-3.5" />Orders ({selected.orders.length})</p>
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <p className="flex items-center gap-1.5 text-xs font-semibold text-subtle"><Briefcase className="h-3.5 w-3.5" />Orders ({selected.orders.length})</p>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    setSelectedKey(null);
+                    navigate(`/orders?new=1&client=${encodeURIComponent(selected.name)}`);
+                  }}
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Create order
+                </Button>
+              </div>
               {selected.orders.length === 0 ? <p className="text-xs text-subtle">No orders linked yet.</p> : (
                 <ul className="divide-y rounded-lg border">
                   {selected.orders.map((o) => (
