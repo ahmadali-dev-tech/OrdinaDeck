@@ -6,13 +6,18 @@ import { NAV } from "./nav";
 import { BrandMark } from "@/components/brand/BrandMark";
 import { cn } from "@/lib/utils";
 import { useStore } from "@/store/store";
+import { useAuth } from "@/auth/AuthProvider";
+import { useExtras } from "@/lib/workspaceExtras";
 
 interface Props { collapsed: boolean; onToggle: () => void; mobileOpen: boolean; onClose: () => void }
 
 export function Sidebar({ collapsed, onToggle, mobileOpen, onClose }: Props) {
   const { data } = useStore();
+  const auth = useAuth();
+  const { extras } = useExtras();
   const { pathname } = useLocation();
   const name = data.settings.name || "Your workspace";
+  const avatarUrl = extras.avatarUrl || (auth.session?.user?.user_metadata?.avatar_url as string | undefined) || "";
   // Active state is computed here rather than via NavLink's render-prop className:
   // Radix's Tooltip.Trigger (asChild) stringifies function classNames, which would
   // drop the "flex" utility and collapse each row to two stacked lines.
@@ -49,8 +54,15 @@ export function Sidebar({ collapsed, onToggle, mobileOpen, onClose }: Props) {
           </div>
         ))}
       </nav>
-      <div className={cn("m-3 flex items-center gap-2.5 rounded-2xl border border-white/10 bg-white/[.06] p-2.5 backdrop-blur", narrow && "justify-center")}>
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[hsl(var(--accent))] to-[hsl(24_95%_55%)] text-sm font-bold text-[hsl(200_62%_9%)]">{name[0]?.toUpperCase()}</div>
+      <div className={cn(
+        "m-3 flex items-center gap-2.5 rounded-2xl bg-white/[.06] backdrop-blur",
+        narrow ? "h-9 w-9 justify-center overflow-hidden rounded-xl border-0 p-0" : "border border-white/10 p-2.5",
+      )}>
+        {avatarUrl ? (
+          <img src={avatarUrl} alt="Profile" className="h-9 w-9 shrink-0 rounded-xl object-cover" />
+        ) : (
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[hsl(var(--accent))] to-[hsl(24_95%_55%)] text-sm font-bold text-[hsl(200_62%_9%)]">{name[0]?.toUpperCase()}</div>
+        )}
         {!narrow && <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-white">{name}</p><p className="flex items-center gap-1.5 text-xs text-[hsl(190_20%_66%)]"><i className="h-1.5 w-1.5 rounded-full bg-[hsl(156_70%_55%)] animate-pulse" />Workspace</p></div>}
       </div>
     </div>
