@@ -92,6 +92,11 @@ export interface WorkspaceExtras {
   whatsappTaskReminders: boolean;
   whatsappRenewalAlerts: boolean;
   whatsappWeeklyDigest: boolean;
+  emailNotificationsEnabled: boolean;
+  notificationEmail: string;
+  emailTaskReminders: boolean;
+  emailRenewalAlerts: boolean;
+  emailWeeklyDigest: boolean;
   avatarUrl: string;
   clientProfiles: Record<string, ClientProfile>;
   timeLogs: TimeLog[];
@@ -117,6 +122,11 @@ const DEFAULT_EXTRAS: WorkspaceExtras = {
   whatsappTaskReminders: true,
   whatsappRenewalAlerts: true,
   whatsappWeeklyDigest: true,
+  emailNotificationsEnabled: false,
+  notificationEmail: "",
+  emailTaskReminders: true,
+  emailRenewalAlerts: true,
+  emailWeeklyDigest: true,
   avatarUrl: "",
   clientProfiles: {},
   timeLogs: [],
@@ -155,6 +165,7 @@ interface ExtrasCtx {
   resetRates: (baseCurrency: string) => void;
   setGoals: (revenueGoal: number, hoursGoal: number) => void;
   setWhatsAppSettings: (patch: { whatsappPhone?: string; telegramChatId?: string; telegramEnabled?: boolean; whatsappTaskReminders?: boolean; whatsappRenewalAlerts?: boolean; whatsappWeeklyDigest?: boolean }) => void;
+  setEmailSettings: (patch: { emailNotificationsEnabled?: boolean; notificationEmail?: string; emailTaskReminders?: boolean; emailRenewalAlerts?: boolean; emailWeeklyDigest?: boolean }) => void;
   setAvatarUrl: (url: string) => void;
   updateClientProfile: (clientKey: string, profile: ClientProfile) => void;
   removeClientProfile: (clientKey: string) => void;
@@ -308,6 +319,19 @@ export function ExtrasProvider({ children }: { children: ReactNode }) {
           // avatar_url column optional until migration is applied
         }
 
+        try {
+          const emRes = await sb.from("user_preferences").select("email_notifications_enabled, notification_email, email_task_reminders, email_renewal_alerts, email_weekly_digest").eq("user_id", userId).maybeSingle();
+          if (!emRes.error && emRes.data) {
+            if (emRes.data.email_notifications_enabled !== undefined && emRes.data.email_notifications_enabled !== null) next.emailNotificationsEnabled = !!emRes.data.email_notifications_enabled;
+            if (emRes.data.notification_email !== undefined && emRes.data.notification_email !== null) next.notificationEmail = String(emRes.data.notification_email);
+            if (emRes.data.email_task_reminders !== undefined && emRes.data.email_task_reminders !== null) next.emailTaskReminders = !!emRes.data.email_task_reminders;
+            if (emRes.data.email_renewal_alerts !== undefined && emRes.data.email_renewal_alerts !== null) next.emailRenewalAlerts = !!emRes.data.email_renewal_alerts;
+            if (emRes.data.email_weekly_digest !== undefined && emRes.data.email_weekly_digest !== null) next.emailWeeklyDigest = !!emRes.data.email_weekly_digest;
+          }
+        } catch {
+          // email preference columns optional until migration is applied
+        }
+
         setExtras(next);
       } catch (e) {
         console.warn("Workspace extras cloud hydration skipped:", e);
@@ -374,6 +398,16 @@ export function ExtrasProvider({ children }: { children: ReactNode }) {
         if (patch.whatsappTaskReminders !== undefined) row.whatsapp_task_reminders = patch.whatsappTaskReminders;
         if (patch.whatsappRenewalAlerts !== undefined) row.whatsapp_renewal_alerts = patch.whatsappRenewalAlerts;
         if (patch.whatsappWeeklyDigest !== undefined) row.whatsapp_weekly_digest = patch.whatsappWeeklyDigest;
+        if (Object.keys(row).length) syncPrefs(row);
+      },
+      setEmailSettings: (patch) => {
+        setExtras((s) => ({ ...s, ...patch }));
+        const row: Record<string, unknown> = {};
+        if (patch.emailNotificationsEnabled !== undefined) row.email_notifications_enabled = patch.emailNotificationsEnabled;
+        if (patch.notificationEmail !== undefined) row.notification_email = patch.notificationEmail.trim();
+        if (patch.emailTaskReminders !== undefined) row.email_task_reminders = patch.emailTaskReminders;
+        if (patch.emailRenewalAlerts !== undefined) row.email_renewal_alerts = patch.emailRenewalAlerts;
+        if (patch.emailWeeklyDigest !== undefined) row.email_weekly_digest = patch.emailWeeklyDigest;
         if (Object.keys(row).length) syncPrefs(row);
       },
       updateClientProfile: (clientKey, profile) => {

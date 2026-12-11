@@ -1,3 +1,4 @@
+import { sendResendEmail } from "./resend.ts";
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 export interface UserCurrencyContext {
@@ -422,14 +423,84 @@ export async function executeAgentTool(
 
     // ───────── CLIENTS ─────────
     case "get_clients": {
-      const { data, error } = await sb
-        .from("clients")
-        .select("id, name, created_at")
+      const [clientsRes, profilesRes] = await Promise.all([
+        sb.from("clients").select("id, name, created_at").eq("user_id", userId).order("created_at", { ascending: false }).limit(50),
+        sb.from("client_profiles").select("client_key, company, email, phone, notes, created_at").eq("user_id", userId).order("created_at", { ascending: false }).limit(50),
+      ]);
+      if (clientsRes.error && profilesRes.error) return { ok: false, error: clientsRes.error.message };
+      const byKey = new Map<string, Record<string, unknown>>();
+      for (const c of clientsRes.data ?? []) {
+        const key = String(c.name || "").trim().toLowerCase();
+        if (!key) continue;
+        byKey.set(key, { id: c.id, name: c.name, created_at: c.created_at });
+      }
+      for (const p of profilesRes.data ?? []) {
+        const key = String(p.client_key || "").trim().toLowerCase();
+        if (!key) continue;
+        const prev = byKey.get(key) ?? { name: key.replace(/\b\w/g, (ch) => ch.toUpperCase()), created_at: p.created_at };
+        byKey.set(key, { ...prev, company: p.company || "", email: p.email || "", phone: p.phone || "", notes: p.notes || "" });
+      }
+      const merged = [...byKey.values()].slice(0, 30);
+      return { ok: true, count: merged.length, clients: merged };
+    }
+
+    case "add_client":
+    case "create_client": {
+      const name = String(args.name || args.client || "").trim().slice(0, 200);
+      if (!name) return { ok: false, error: "Client name is required." };
+      const clientKey = name.toLowerCase();
+      const company = String(args.company || "").trim().slice(0, 200);
+      const email = String(args.email || "").trim().slice(0, 200);
+      const phone = String(args.phone || "").trim().slice(0, 30);
+      const notes = String(args.notes || "").trim().slice(0, 2000);
+
+      const { data: existingProfile } = await sb
+        .from("client_profiles")
+        .select("client_key, company, email, phone, notes")
         .eq("user_id", userId)
-        .order("created_at", { ascending: false })
-        .limit(20);
-      if (error) return { ok: false, error: error.message };
-      return { ok: true, count: data?.length ?? 0, clients: data ?? [] };
+        .eq("client_key", clientKey)
+        .maybeSingle();
+
+      const profileRow = {
+        user_id: userId,
+        client_key: clientKey,
+        company: company || existingProfile?.company || "",
+        email: email || existingProfile?.email || "",
+        phone: phone || existingProfile?.phone || "",
+        notes: notes || existingProfile?.notes || "",
+      };
+
+      const { error: profErr } = await sb
+        .from("client_profiles")
+        .upsert(profileRow, { onConflict: "user_id,client_key" });
+      if (profErr) return { ok: false, error: profErr.message };
+
+      const { data: existingClient } = await sb
+        .from("clients")
+        .select("id")
+        .eq("user_id", userId)
+        .ilike("name", name)
+        .maybeSingle();
+
+      if (!existingClient) {
+        await sb.from("clients").insert({ user_id: userId, name });
+      }
+
+      await logAudit(
+        sb,
+        userId,
+        "create_client",
+        "client",
+        clientKey,
+        `${existingProfile ? "Updated" : "Added"} client "${name}"${company ? ` (${company})` : ""}`,
+        "confirmed",
+        "success",
+      );
+      return {
+        ok: true,
+        updated: Boolean(existingProfile),
+        client: { name, client_key: clientKey, company: profileRow.company, email: profileRow.email, phone: profileRow.phone, notes: profileRow.notes },
+      };
     }
 
     case "get_client_details":
@@ -460,6 +531,35 @@ export async function executeAgentTool(
         base_currency: ctx.baseCurrency,
         recent_orders: (orders ?? []).slice(0, 5),
       };
+    }
+
+
+    case "send_email": {
+      let to = String(args.to || args.email || "").trim();
+      const clientQuery = String(args.client || args.name || "").trim();
+      const subject = String(args.subject || "").trim().slice(0, 200);
+      const body = String(args.body || args.message || "").trim().slice(0, 10000);
+
+      if (!to && clientQuery) {
+        const { data: cp } = await sb
+          .from("client_profiles")
+          .select("email, client_key")
+          .eq("user_id", userId)
+          .ilike("client_key", `%${clientQuery.toLowerCase()}%`)
+          .limit(1)
+          .maybeSingle();
+        if (cp?.email) to = String(cp.email).trim();
+      }
+      if (!to || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) {
+        return { ok: false, error: clientQuery ? `No email address found for client "${clientQuery}". Please provide the email address.` : "Valid recipient email address is required." };
+      }
+      if (!subject || !body) {
+        return { ok: false, error: "Email subject and message body are required." };
+      }
+      const res = await sendResendEmail({ to, subject, text: body });
+      if (!res.ok) return { ok: false, error: res.error || "Failed to send email." };
+      await logAudit(sb, userId, "send_email", "email", to, `Sent email "${subject}" to ${to}`, "confirmed", "success");
+      return { ok: true, to, subject, id: res.id };
     }
 
     // ───────── SUBSCRIPTIONS ─────────

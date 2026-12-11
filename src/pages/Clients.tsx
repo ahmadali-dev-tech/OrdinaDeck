@@ -1,10 +1,12 @@
 import { FaWhatsapp } from "react-icons/fa6";
 import { useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { format, parseISO } from "date-fns";
 import { toast } from "sonner";
 import { Briefcase, Building2, Mail, Phone, Plus, Search, Trash2, User, Users } from "lucide-react";
 import { Badge, Button, Card, EmptyState, Input } from "@/components/ui/primitives";
 import { Modal } from "@/components/ui/dialog";
+import { SendEmailModal } from "@/components/ui/SendEmailModal";
 import { Field } from "@/components/ui/form";
 import { useStore } from "@/store/store";
 import { useExtras } from "@/lib/workspaceExtras";
@@ -27,6 +29,7 @@ interface ClientSummary {
 const formatKeyAsName = (key: string) => key.replace(/\b\w/g, (ch) => ch.toUpperCase());
 
 export default function Clients() {
+  const navigate = useNavigate();
   const { data } = useStore();
   const { extras, updateClientProfile, removeClientProfile } = useExtras();
   const [q, setQ] = useState("");
@@ -37,6 +40,7 @@ export default function Clients() {
   const [notes, setNotes] = useState("");
 
   const [addOpen, setAddOpen] = useState(false);
+  const [emailModalOpen, setEmailModalOpen] = useState(false);
   const [newName, setNewName] = useState("");
   const [newCompany, setNewCompany] = useState("");
   const [newEmail, setNewEmail] = useState("");
@@ -325,6 +329,7 @@ export default function Clients() {
               <div className="flex flex-wrap items-center gap-2">
                 <Button type="submit" size="sm" variant="primary">Save client details</Button>
                 <Button type="button" size="sm" onClick={() => openWhatsApp(phone, `Hi ${selected.name}, reaching out from ${data.settings.name || "OrdinaDeck"}.`)}><FaWhatsapp className="h-3.5 w-3.5 text-[#25D366]" />WhatsApp</Button>
+                <Button type="button" size="sm" onClick={() => setEmailModalOpen(true)}><Mail className="h-3.5 w-3.5 text-primary" />Email</Button>
                 {selected.orders.length === 0 && !selected.hasIncome && extras.clientProfiles[selected.key] && (
                   <Button type="button" size="sm" variant="outline" className="text-danger hover:border-danger/40 hover:bg-danger/10 hover:text-danger" onClick={deleteManualClient}>
                     <Trash2 className="h-3.5 w-3.5" />
@@ -335,7 +340,21 @@ export default function Clients() {
             </form>
 
             <div>
-              <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-subtle"><Briefcase className="h-3.5 w-3.5" />Orders ({selected.orders.length})</p>
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <p className="flex items-center gap-1.5 text-xs font-semibold text-subtle"><Briefcase className="h-3.5 w-3.5" />Orders ({selected.orders.length})</p>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    setSelectedKey(null);
+                    navigate(`/orders?new=1&client=${encodeURIComponent(selected.name)}`);
+                  }}
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Create order
+                </Button>
+              </div>
               {selected.orders.length === 0 ? <p className="text-xs text-subtle">No orders linked yet.</p> : (
                 <ul className="divide-y rounded-lg border">
                   {selected.orders.map((o) => (
@@ -356,6 +375,14 @@ export default function Clients() {
           </div>
         )}
       </Modal>
+      <SendEmailModal
+        open={emailModalOpen}
+        onOpenChange={setEmailModalOpen}
+        defaultTo={email}
+        defaultSubject={selected ? `Hello from ${data.settings.name || "OrdinaDeck"}` : ""}
+        defaultBody={selected ? `Hi ${selected.name},\n\nReaching out from ${data.settings.name || "OrdinaDeck"}.\n\nBest regards,\n${data.settings.name || "OrdinaDeck"}` : ""}
+        recipientLabel={selected?.name}
+      />
     </div>
   );
 }

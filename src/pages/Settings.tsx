@@ -8,10 +8,12 @@ import {
   MessageCircle, Send, ExternalLink, Bot, CheckCircle2, Terminal,
   Coins, Target, Percent, Mic, FileSpreadsheet, HardDriveDownload, Info,
   Eye, EyeOff, Copy, KeyRound, ShieldAlert, Smartphone, X, Pencil, Laptop, MapPin, Clock, RefreshCw, Volume2, Upload, Camera
+  Mail,
 } from "lucide-react";
 import { Card, Input, Button } from "@/components/ui/primitives";
 import { useStore } from "@/store/store";
 import { useExtras } from "@/lib/workspaceExtras";
+import { sendEmail } from "@/lib/email";
 import { openWhatsApp } from "@/lib/whatsapp";
 import { CURRENCIES } from "@/lib/fees";
 import { VOICE_LANGS } from "@/lib/useVoice";
@@ -681,7 +683,8 @@ function ExportSection() {
 export default function Settings() {
   const auth = useAuth();
   const { data, setSettings, pendingCount } = useStore();
-  const { extras, setTaxRate, setUseConversion, setExchangeRate, resetRates, setGoals, setWhatsAppSettings, setAvatarUrl } = useExtras();
+  const { extras, setTaxRate, setUseConversion, setExchangeRate, resetRates, setGoals, setWhatsAppSettings, setEmailSettings, setAvatarUrl } = useExtras();
+  const [testingEmail, setTestingEmail] = useState(false);
   const avatarInputRef = useRef<HTMLInputElement>(null);
   const [savingAvatar, setSavingAvatar] = useState(false);
   const [cropSrc, setCropSrc] = useState<string | null>(null);
@@ -1553,6 +1556,107 @@ export default function Settings() {
                     <p className="mt-0.5 text-[11px] text-subtle">Monday revenue recap</p>
                   </div>
                   <Toggle checked={extras.whatsappWeeklyDigest} label="Weekly digest" onChange={(next) => setWhatsAppSettings({ whatsappWeeklyDigest: next })} />
+                </div>
+              </div>
+            </div>
+          </Card>
+
+          {/* 4a-2. Email Notifications (Resend) */}
+          <Card className="scroll-mt-5 rounded-2xl p-5 sm:p-6">
+            <SectionHeading
+              eyebrow="Email & Account Mail"
+              title="Email Notifications &amp; Account Mail"
+              description="Manage what you receive in your inbox. Signup verification and password reset emails are always enabled."
+              icon={Mail}
+              action={
+                <Badge tone="success">Auth Mail Required · Active</Badge>
+              }
+            />
+
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/5 px-3.5 py-2.5 text-xs">
+              <div>
+                <p className="font-semibold text-fg">Signup verification &amp; Password reset emails</p>
+                <p className="mt-0.5 text-[11px] text-subtle">Required security emails sent automatically via your configured SMTP when users sign up or reset passwords.</p>
+              </div>
+              <Badge tone="success">Always Required</Badge>
+            </div>
+
+            <div className="flex flex-col gap-3 rounded-xl border border-border/70 bg-surface p-3.5 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <p className="text-xs font-semibold">Notification email address</p>
+                <p className="mt-0.5 text-[11px] text-subtle">Where task reminders, renewal alerts, and weekly digests are delivered.</p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <Input
+                  type="email"
+                  className="h-9 w-56 text-xs"
+                  placeholder={auth.email || "you@example.com"}
+                  value={extras.notificationEmail}
+                  onChange={(e) => setEmailSettings({ notificationEmail: e.target.value })}
+                />
+                <Toggle
+                  checked={extras.emailNotificationsEnabled}
+                  label="Enable email notifications"
+                  onChange={(next) => {
+                    setEmailSettings({ emailNotificationsEnabled: next });
+                    toast.success(next ? "Email notifications enabled" : "Email notifications paused");
+                  }}
+                />
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={testingEmail || !(extras.notificationEmail.trim() || auth.email)}
+                  onClick={async () => {
+                    const target = extras.notificationEmail.trim() || auth.email || "";
+                    if (!target) return;
+                    setTestingEmail(true);
+                    try {
+                      await sendEmail({
+                        to: target,
+                        subject: "OrdinaDeck Email Test",
+                        body: `Hi ${data.settings.name || "there"},\n\nYour Resend email integration is connected and working!`,
+                        replyTo: auth.email || undefined,
+                      });
+                      toast.success(`Test email sent to ${target}`);
+                    } catch (err) {
+                      toast.error((err as Error).message || "Failed to send test email");
+                    } finally {
+                      setTestingEmail(false);
+                    }
+                  }}
+                >
+                  <Mail className="h-3.5 w-3.5 text-primary" />
+                  {testingEmail ? "Sending…" : "Test"}
+                </Button>
+              </div>
+            </div>
+
+            <div className="pt-4">
+              <div className="mb-3">
+                <p className="text-[13px] font-semibold">Choose what you receive on email</p>
+                <p className="mt-1 text-xs text-subtle">Select which automated workspace updates are emailed to your inbox.</p>
+              </div>
+              <div className="grid gap-2.5 sm:grid-cols-3">
+                <div className="flex items-center justify-between gap-3 rounded-xl border border-border/70 bg-muted/20 p-3">
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold">Tasks</p>
+                    <p className="mt-0.5 text-[11px] text-subtle">Due today or overdue</p>
+                  </div>
+                  <Toggle checked={extras.emailTaskReminders} label="Email task reminders" onChange={(next) => setEmailSettings({ emailTaskReminders: next })} />
+                </div>
+                <div className="flex items-center justify-between gap-3 rounded-xl border border-border/70 bg-muted/20 p-3">
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold">Renewals</p>
+                    <p className="mt-0.5 text-[11px] text-subtle">3 days before billing</p>
+                  </div>
+                  <Toggle checked={extras.emailRenewalAlerts} label="Email renewal alerts" onChange={(next) => setEmailSettings({ emailRenewalAlerts: next })} />
+                </div>
+                <div className="flex items-center justify-between gap-3 rounded-xl border border-border/70 bg-muted/20 p-3">
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold">Weekly digest</p>
+                    <p className="mt-0.5 text-[11px] text-subtle">Monday revenue recap</p>
+                  </div>
+                  <Toggle checked={extras.emailWeeklyDigest} label="Email weekly digest" onChange={(next) => setEmailSettings({ emailWeeklyDigest: next })} />
                 </div>
               </div>
             </div>
