@@ -247,7 +247,13 @@ export default function Assistant() {
       )}
 
       {/* Main Content / Chat Stream */}
-      <div className="relative z-10 flex-1 space-y-5 overflow-y-auto p-5 sm:p-7" aria-live="polite">
+      <div
+        className={cn(
+          "relative z-10 flex-1 space-y-5 p-5 sm:p-7",
+          msgs.length > 0 ? "overflow-y-auto" : "overflow-y-hidden",
+        )}
+        aria-live="polite"
+      >
         {msgs.length === 0 && (
           <div className="flex h-full flex-col justify-between gap-4">
             {/* Greeting */}
