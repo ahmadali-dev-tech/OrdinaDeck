@@ -31,7 +31,7 @@ const lbl = "text-xs font-medium text-subtle";
 const sel = "h-9 w-full rounded-md border bg-surface px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40";
 const Err = ({ m }: { m?: string }) => (m ? <p className="text-xs text-danger" role="alert">{m}</p> : null);
 
-export function OrderForm({ initial, onSubmit, onCancel }: { initial?: Order; onSubmit: (v: OrderValues) => void; onCancel: () => void }) {
+export function OrderForm({ initial, defaultClient, onSubmit, onCancel }: { initial?: Order; defaultClient?: string; onSubmit: (v: OrderValues) => void; onCancel: () => void }) {
   const { data } = useStore();
   const { extras } = useExtras();
   const clientSuggestions = useMemo(() => {
@@ -57,7 +57,7 @@ export function OrderForm({ initial, onSubmit, onCancel }: { initial?: Order; on
   const { register, handleSubmit, watch, setValue, formState: { errors, isSubmitting } } = useForm<OrderValues>({
     resolver: zodResolver(orderSchema),
     defaultValues: initial ? { ...initial, dueDate: initial.dueDate ?? "" } : {
-      title: "", client: "", marketplace: mps[0]?.name ?? "Other", description: "", gross: undefined as unknown as number,
+      title: "", client: defaultClient ?? "", marketplace: mps[0]?.name ?? "Other", description: "", gross: undefined as unknown as number,
       currency: data.settings.currency, feePct: mps[0]?.feePct ?? 0, orderDate: format(new Date(), "yyyy-MM-dd"), dueDate: "",
       delivery: "active", payment: "unpaid", notes: "",
     },
