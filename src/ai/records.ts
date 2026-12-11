@@ -8,7 +8,8 @@ export interface Spec { key: string; label: string; kind: "text" | "number" | "d
 const CYCLES = ["weekly", "monthly", "quarterly", "yearly"];
 export const META: Record<RecType, { label: string; to: string }> = {
   order: { label: "New order", to: "/orders" }, income: { label: "Income", to: "/income" }, expense: { label: "Expense", to: "/expenses" },
-  subscription: { label: "Subscription", to: "/subscriptions" }, task: { label: "Task", to: "/tasks" }, note: { label: "Note", to: "/notes" }, order_update: { label: "Order update", to: "/orders" },
+  subscription: { label: "Subscription", to: "/subscriptions" }, task: { label: "Task", to: "/tasks" }, note: { label: "Note", to: "/notes" },
+  client: { label: "Client", to: "/clients" }, email: { label: "Email", to: "/clients" }, order_update: { label: "Order update", to: "/orders" },
 };
 export const SPECS: Record<RecType, Spec[]> = {
   order: [{ key: "title", label: "Title", kind: "text", required: true }, { key: "client", label: "Client", kind: "text" }, { key: "marketplace", label: "Marketplace", kind: "select", required: true }, { key: "amount", label: "Gross amount", kind: "number", required: true },
@@ -18,6 +19,8 @@ export const SPECS: Record<RecType, Spec[]> = {
   subscription: [{ key: "name", label: "Service", kind: "text", required: true }, { key: "amount", label: "Amount", kind: "number", required: true }, { key: "currency", label: "Currency", kind: "select" }, { key: "cycle", label: "Billing cycle", kind: "select", options: CYCLES }, { key: "nextBilling", label: "Next billing", kind: "date", required: true }, { key: "category", label: "Category", kind: "text" }, { key: "recordExpense", label: "Also record this payment as an expense", kind: "checkbox" }],
   task: [{ key: "title", label: "Task", kind: "text", required: true }, { key: "kind", label: "Type", kind: "select", options: ["work", "personal"] }, { key: "priority", label: "Priority", kind: "select", options: ["low", "medium", "high"] }, { key: "due", label: "Due date", kind: "date" }, { key: "reminder", label: "Reminder", kind: "datetime" }, { key: "category", label: "Category", kind: "text" }],
   note: [{ key: "title", label: "Title", kind: "text" }, { key: "body", label: "Note", kind: "textarea", required: true }, { key: "category", label: "Category", kind: "text" }],
+  client: [{ key: "name", label: "Client name", kind: "text", required: true }, { key: "company", label: "Company", kind: "text" }, { key: "email", label: "Email", kind: "text" }, { key: "phone", label: "Phone / WhatsApp", kind: "text" }, { key: "notes", label: "Notes", kind: "textarea" }],
+  email: [{ key: "to", label: "To email", kind: "text", required: true }, { key: "subject", label: "Subject", kind: "text", required: true }, { key: "body", label: "Message", kind: "textarea", required: true }],
   order_update: [{ key: "targetId", label: "Order", kind: "select", required: true }, { key: "delivery", label: "Delivery", kind: "select", options: ["", "pending", "active", "completed", "cancelled"] }, { key: "payment", label: "Payment", kind: "select", options: ["", "unpaid", "partial", "paid"] }, { key: "dueDate", label: "Due date", kind: "date" }],
 };
 export const selectOptions = (p: Proposed, s: Spec, data: Data): { value: string; label: string }[] => {
@@ -48,6 +51,12 @@ export function normalize(raw: AIResponse["records"][number], data: Data): Propo
     case "task": def("kind", "work", false); def("priority", "medium", false); def("category", "General", false);
       if (!f.due && typeof f.reminder === "string") f.due = f.reminder.slice(0, 10); break;
     case "note": def("category", "General", false); break;
+    case "client":
+      if (!f.name && f.client) f.name = f.client;
+      break;
+    case "email":
+      if (!f.to && f.email) f.to = f.email;
+      break;
     case "subscription": {
       const ex = data.subscriptions.find((s) => s.name.toLowerCase() === String(f.name ?? "").toLowerCase());
       f.recordExpense = !!raw.fields.renewed;
@@ -88,9 +97,10 @@ export function validate(p: Proposed, data: Data): Record<string, string> {
 }
 
 type Store = { add: (c: any, i: any) => string; update: (c: any, id: string, p: any) => void; remove: (c: any, id: string) => void }; // eslint-disable-line
+type ClientUpdater = (clientKey: string, profile: { name?: string; email?: string; company?: string; phone?: string; notes?: string }) => void;
 
 /** Saves a confirmed proposal with the same side effects as the manual pages. Returns a short confirmation. */
-export function commit(p: Proposed, data: Data, s: Store): string {
+export function commit(p: Proposed, data: Data, s: Store, updateClientProfile?: ClientUpdater): string {
   const f = p.fields, today = format(new Date(), "yyyy-MM-dd"), now = new Date().toISOString();
   const str = (k: string) => (f[k] === undefined ? "" : String(f[k]).trim());
   const num = (k: string) => Number(f[k]);
@@ -107,6 +117,20 @@ export function commit(p: Proposed, data: Data, s: Store): string {
     case "expense": s.add("expenses", { amount: num("amount"), currency: str("currency"), category: str("category"), method: str("method") || "Card", date: str("date"), notes: str("notes"), recurring: false }); return "Expense added";
     case "task": s.add("tasks", { title: str("title"), kind: str("kind") || "work", priority: str("priority") || "medium", category: str("category") || "General", eventType: str("eventType") || str("category") || "General", due: str("due") || undefined, reminder: str("reminder") || undefined, done: false, createdAt: now }); return "Task added";
     case "note": s.add("notes", { title: str("title"), body: str("body").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/\n/g, "<br>"), pinned: false, category: str("category") || "General", createdAt: now, updatedAt: now }); return "Note added";
+    case "email":
+      throw new Error("Email sending is handled asynchronously.");
+    case "client": {
+      const name = str("name") || str("client");
+      const key = name.toLowerCase();
+      if (!updateClientProfile) throw new Error("Client profile updater unavailable");
+      updateClientProfile(key, {
+        name,
+        company: str("company"),
+        email: str("email"),
+        phone: str("phone"),
+        notes: str("notes"),
+      });
+      return `Client "${name}" added`; }
     case "subscription": {
       const sub = { name: str("name"), provider: "", amount: num("amount"), currency: str("currency"), cycle: str("cycle") as Cycle, nextBilling: str("nextBilling"), status: "active" as const, category: str("category") || "Software" };
       if (p.existingId && data.subscriptions.some((x) => x.id === p.existingId)) { const { provider: _p, ...patch } = sub; void _p; s.update("subscriptions", p.existingId, patch); } else s.add("subscriptions", sub);

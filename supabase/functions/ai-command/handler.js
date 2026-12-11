@@ -2,10 +2,10 @@
 // The Gemini API key is read from the server environment and never reaches the browser.
 const env = (k) => (globalThis.Deno ? globalThis.Deno.env.get(k) : undefined) ?? (typeof process !== "undefined" ? process.env[k] : undefined);
 
-const TYPES = ["order", "income", "expense", "subscription", "task", "note", "order_update"];
+const TYPES = ["order", "income", "expense", "subscription", "task", "note", "client", "email", "order_update"];
 const METRICS = ["earnings", "expenses", "profit", "outstanding", "subscriptions_monthly", "active_orders", "completed_orders", "overdue_orders", "open_tasks", "overdue_tasks"];
 const PERIODS = ["today", "week", "month", "quarter", "year", "all"];
-const STR = ["title", "client", "marketplace", "description", "category", "source", "method", "name", "body", "notes", "matchText"];
+const STR = ["title", "client", "marketplace", "description", "category", "source", "method", "name", "company", "email", "phone", "to", "subject", "body", "notes", "matchText"];
 const DATE = ["date", "dueDate", "nextBilling", "due"];
 const NUM = ["amount", "matchAmount", "feePct"];
 const ENUMS = { cycle: ["weekly", "monthly", "quarterly", "yearly"], priority: ["low", "medium", "high"], kind: ["personal", "work"], delivery: ["pending", "active", "completed", "cancelled"], payment: ["unpaid", "partial", "paid"] };
@@ -13,7 +13,7 @@ const ENUMS = { cycle: ["weekly", "monthly", "quarterly", "yearly"], priority: [
 const fieldProps = {
   title: { type: "string", description: "Order/task/note title" }, client: { type: "string" }, marketplace: { type: "string", description: "Fiverr, Upwork, Freelancer.com, PeoplePerHour, Direct…" },
   description: { type: "string" }, category: { type: "string" }, source: { type: "string", description: "Income source / payer" }, method: { type: "string", description: "Expense payment method" },
-  name: { type: "string", description: "Subscription service name" }, body: { type: "string", description: "Note text" }, notes: { type: "string" },
+  name: { type: "string", description: "Subscription service name or client name" }, company: { type: "string", description: "Client company name" }, email: { type: "string", description: "Client email address" }, phone: { type: "string", description: "Client phone or WhatsApp number" }, to: { type: "string", description: "Recipient email address" }, subject: { type: "string", description: "Email subject line" }, body: { type: "string", description: "Note text" }, notes: { type: "string" },
   amount: { type: "number", description: "Gross amount for orders; paid/received amount otherwise. Never compute fees." }, currency: { type: "string", description: "ISO 4217 code, only if stated or clearly implied by a symbol/word" },
   date: { type: "string", description: "YYYY-MM-DD (income/expense date)" }, dueDate: { type: "string", description: "YYYY-MM-DD (order due date)" }, nextBilling: { type: "string", description: "YYYY-MM-DD" }, due: { type: "string", description: "YYYY-MM-DD (task due date)" },
   reminder: { type: "string", description: "YYYY-MM-DDTHH:mm local time, only if a time of day is stated" }, feePct: { type: "number", description: "Only if the user states a custom fee percentage" },
@@ -53,8 +53,8 @@ const system = (c) => `You are the command parser inside OrdinaDeck, a business 
 Context: today is ${c.today} (${c.weekday}), user timezone ${c.timezone}. Base currency ${c.currency}. Known marketplaces: ${c.marketplaces.join(", ") || "none"}.${c.source === "voice" ? VOICE : ""}
 
 Rules:
-- One message may hold several independent actions. Create a separate record for each (income, expense, subscription, task, order, note, order_update).
-- Types: order = new client job/order (amount is the GROSS price). income = money received. expense = money spent. subscription = recurring service (set renewed=true if just renewed/paid). task = something to do or a reminder ("remind me to…" => task with due date). note = text to remember. order_update = change an EXISTING order (e.g. it was completed or paid, new due date), using matchText/matchAmount to identify it.
+- One message may hold several independent actions. Create a separate record for each (income, expense, subscription, task, order, note, client, email, order_update).
+- Types: order = new client job/order (amount is the GROSS price). income = money received. expense = money spent. subscription = recurring service (set renewed=true if just renewed/paid). task = something to do or a reminder ("remind me to…" => task with due date). note = text to remember. client = add or update a client contact (name, company, email, phone, notes). email = send an email via Resend (to or client, subject, body). order_update = change an EXISTING order (e.g. it was completed or paid, new due date), using matchText/matchAmount to identify it.
 - A future intention ("kal ... complete karna hai", "I need to deliver…") is a task. A past/completed fact ("order complete ho gaya") is an order_update.
 - Resolve relative dates (today, tomorrow/kal, Friday, next week) against today's date; output YYYY-MM-DD. Add a reminder time only when a clock time is stated.
 - Currency: $ or "dollar" => USD, € => EUR, £ => GBP, Rs/rupees/PKR => PKR, ₹ => INR, AED/dirham => AED. Only set currency when stated or clearly implied; otherwise omit it.

@@ -30,6 +30,7 @@ export default function Tasks() {
   const [q, setQ] = useState(""); const [kind, setKind] = useState(""); const [prio, setPrio] = useState(""); const [cat, setCat] = useState("");
   const [form, setForm] = useState<Task | "new" | null>(null);
   const [del, setDel] = useState<Task | null>(null);
+  const [switchTarget, setSwitchTarget] = useState<Task | null>(null);
   const [quick, setQuick] = useState(""); const [quickKind, setQuickKind] = useState<"work" | "personal">("work");
   const [perm, setPerm] = useState(() => ("Notification" in window ? Notification.permission : "unsupported"));
   useEffect(() => { if (params.get("new")) { setForm("new"); setParams({}, { replace: true }); } }, [params, setParams]);
@@ -47,6 +48,31 @@ export default function Tasks() {
 
   const taskSeconds = (id: string) => extras.timeLogs.filter((l) => l.entityType === "task" && l.entityId === id).reduce((s, l) => s + l.seconds, 0);
   const isTimerOn = (id: string) => extras.activeTimer?.entityType === "task" && extras.activeTimer.entityId === id;
+  const handleTimerClick = (t: Task) => {
+    if (isTimerOn(t.id)) {
+      const l = stopTimer();
+      if (l) toast.success(`Logged ${formatDuration(l.seconds)}`);
+      return;
+    }
+    if (extras.activeTimer) {
+      setSwitchTarget(t);
+      return;
+    }
+    startTimer("task", t.id, t.title);
+    toast.success("Timer started");
+  };
+  const confirmSwitchTimer = () => {
+    if (!switchTarget) return;
+    const prev = extras.activeTimer;
+    const prevElapsed = prev ? Math.max(1, Math.round((Date.now() - prev.startedAt) / 1000)) : 0;
+    startTimer("task", switchTarget.id, switchTarget.title);
+    toast.success(
+      prev
+        ? `Logged ${formatDuration(prevElapsed)} on "${prev.label}" & started "${switchTarget.title}"`
+        : "Timer started",
+    );
+    setSwitchTarget(null);
+  };
 
   const toggle = (t: Task) => update("tasks", t.id, { done: !t.done, doing: false });
   const move = (t: Task, c: Col) => update("tasks", t.id, { done: c === "done", doing: c === "doing" });
@@ -107,7 +133,7 @@ export default function Tasks() {
               <div className="min-w-0 flex-1"><p className={cn("truncate font-medium", t.done && "text-subtle line-through")}>{t.title}</p>{meta(t)}</div>
               {!t.done && (
                 <Button variant="ghost" size="icon" className={cn("h-8 w-8", isTimerOn(t.id) && "text-primary bg-primary-soft")} aria-label={isTimerOn(t.id) ? "Stop timer" : "Start timer"} title={isTimerOn(t.id) ? "Stop timer" : "Start timer"}
-                  onClick={() => { if (isTimerOn(t.id)) { const l = stopTimer(); if (l) toast.success(`Logged ${formatDuration(l.seconds)}`); } else { startTimer("task", t.id, t.title); toast.success("Timer started"); } }}>
+                  onClick={() => handleTimerClick(t)}>
                   {isTimerOn(t.id) ? <Square className="h-3.5 w-3.5 fill-current" /> : <Play className="h-3.5 w-3.5" />}
                 </Button>
               )}
@@ -131,7 +157,7 @@ export default function Tasks() {
                       <div className="flex">
                         {!t.done && (
                           <Button variant="ghost" size="icon" className={cn("h-7 w-7", isTimerOn(t.id) && "text-primary bg-primary-soft")} aria-label={isTimerOn(t.id) ? "Stop timer" : "Start timer"}
-                            onClick={() => { if (isTimerOn(t.id)) { const l = stopTimer(); if (l) toast.success(`Logged ${formatDuration(l.seconds)}`); } else { startTimer("task", t.id, t.title); toast.success("Timer started"); } }}>
+                            onClick={() => handleTimerClick(t)}>
                             {isTimerOn(t.id) ? <Square className="h-3 w-3 fill-current" /> : <Play className="h-3 w-3" />}
                           </Button>
                         )}
@@ -150,6 +176,17 @@ export default function Tasks() {
         <p className="text-sm text-subtle">"{del?.title}" will be permanently removed.</p>
         <div className="mt-5 flex justify-end gap-2"><Button onClick={() => setDel(null)}>Cancel</Button>
           <Button variant="primary" className="bg-danger" onClick={() => { if (del) remove("tasks", del.id); setDel(null); toast.success("Task deleted"); }}>Delete</Button></div></Modal>
+      <Modal open={!!switchTarget} onOpenChange={(o) => !o && setSwitchTarget(null)} title="Switch active timer?">
+        <p className="text-sm text-subtle">
+          Timer for <span className="font-medium text-fg">"{extras.activeTimer?.label}"</span> is currently running
+          {extras.activeTimer ? ` (${formatDuration(Math.max(1, Math.round((Date.now() - extras.activeTimer.startedAt) / 1000)))})` : ""}.
+          Stopping it will save its time to your logs before starting <span className="font-medium text-fg">"{switchTarget?.title}"</span>.
+        </p>
+        <div className="mt-5 flex justify-end gap-2">
+          <Button onClick={() => setSwitchTarget(null)}>Cancel</Button>
+          <Button variant="primary" onClick={confirmSwitchTimer}>Stop &amp; Start</Button>
+        </div>
+      </Modal>
     </div>
   );
 }

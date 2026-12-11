@@ -1,4 +1,4 @@
-export type RecType = "order" | "income" | "expense" | "subscription" | "task" | "note" | "order_update";
+export type RecType = "order" | "income" | "expense" | "subscription" | "task" | "note" | "client" | "email" | "order_update";
 export type Fields = Record<string, string | number | boolean | undefined>;
 export interface Proposed {
   id: string; type: RecType; summary: string; fields: Fields; assumed: string[]; missing: string[]; ambiguity?: string;

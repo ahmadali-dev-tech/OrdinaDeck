@@ -3,13 +3,15 @@ import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { format, parseISO, startOfDay } from "date-fns";
 import { toast } from "sonner";
-import { ArrowDown, ArrowUp, Briefcase, ChevronLeft, ChevronRight, Clock, FileText, MessageCircle, Pencil, Play, Plus, Search, Square, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Briefcase, ChevronLeft, ChevronRight, Clock, FileText, Mail, MessageCircle, Pencil, Play, Plus, Search, Square, Trash2 } from "lucide-react";
 import { Badge, Button, Card, EmptyState, Input } from "@/components/ui/primitives";
 import { Modal } from "@/components/ui/dialog";
+import { SendEmailModal } from "@/components/ui/SendEmailModal";
 import { OrderForm, type OrderValues } from "@/components/orders/OrderForm";
 import { InvoiceModal } from "@/components/orders/InvoiceModal";
 import { AttachmentSection } from "@/components/ui/attachments";
 import { openWhatsApp, orderWhatsAppMessage } from "@/lib/whatsapp";
+import { orderEmailTemplate } from "@/lib/email";
 import { useStore } from "@/store/store";
 import { calcFee } from "@/lib/fees";
 import { convertAmount } from "@/lib/currency";
@@ -39,13 +41,16 @@ export default function Orders() {
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "orderDate", dir: -1 });
   const [page, setPage] = useState(0);
   const [form, setForm] = useState<Order | "new" | null>(null);
+  const [prefillClient, setPrefillClient] = useState("");
   const [viewId, setViewId] = useState<string | null>(null);
   const [delId, setDelId] = useState<string | null>(null);
   const [invoiceOrder, setInvoiceOrder] = useState<Order | null>(null);
+  const [emailOrder, setEmailOrder] = useState<{ order: Order; remaining: number } | null>(null);
   const [manualMin, setManualMin] = useState("");
+  const [switchTimerOrder, setSwitchTimerOrder] = useState<Order | null>(null);
   const base = data.settings.currency;
 
-  useEffect(() => { if (params.get("new")) { setForm("new"); setParams({}, { replace: true }); } }, [params, setParams]);
+  useEffect(() => { if (params.get("new")) { setPrefillClient(params.get("client") ?? ""); setForm("new"); setParams({}, { replace: true }); } }, [params, setParams]);
   useEffect(() => setPage(0), [tab, q, mp, pay]);
 
   const counts = useMemo(() => Object.fromEntries(TABS.map((t) => [t.id, t.id === "all" ? data.orders.length : data.orders.filter((o) => o.delivery === t.id).length])), [data.orders]);
@@ -173,8 +178,8 @@ export default function Orders() {
         )}
       </Card>
 
-      <Modal open={!!form} onOpenChange={(o) => !o && setForm(null)} title={form === "new" ? "New order" : "Edit order"} description="Fees are calculated live from the marketplace preset.">
-        {form && <OrderForm initial={form === "new" ? undefined : form} onSubmit={save} onCancel={() => setForm(null)} />}
+      <Modal open={!!form} onOpenChange={(o) => { if (!o) { setForm(null); setPrefillClient(""); } }} title={form === "new" ? "New order" : "Edit order"} description="Fees are calculated live from the marketplace preset.">
+        {form && <OrderForm initial={form === "new" ? undefined : form} defaultClient={form === "new" ? prefillClient : undefined} onSubmit={save} onCancel={() => { setForm(null); setPrefillClient(""); }} />}
       </Modal>
 
       <Modal side open={!!view} onOpenChange={(o) => !o && setViewId(null)} title={view?.title ?? ""} description={view ? `${view.client || "No client"} · ${view.marketplace}` : ""}>
@@ -198,7 +203,7 @@ export default function Orders() {
                     <Square className="h-3.5 w-3.5 fill-current" />Stop timer
                   </Button>
                 ) : (
-                  <Button size="sm" onClick={() => { startTimer("order", view.id, view.title); toast.success("Timer started"); }}>
+                  <Button size="sm" onClick={() => { if (extras.activeTimer) { setSwitchTimerOrder(view); return; } startTimer("order", view.id, view.title); toast.success("Timer started"); }}>
                     <Play className="h-3.5 w-3.5" />Start timer
                   </Button>
                 )}
@@ -275,12 +280,22 @@ export default function Orders() {
               {view.payment !== "paid" && view.delivery !== "cancelled" && <Button size="sm" onClick={() => quick(view, { payment: "paid" })}>Mark paid</Button>}
               <Button size="sm" onClick={() => setInvoiceOrder(view)}><FileText className="h-3.5 w-3.5" />Invoice PDF</Button>
               <Button size="sm" onClick={() => { const cp = view.client ? extras.clientProfiles[view.client.trim().toLowerCase()] : undefined; openWhatsApp(cp?.phone, orderWhatsAppMessage(view, viewRemaining, data.settings.name)); }}><FaWhatsapp className="h-3.5 w-3.5 text-[#25D366]" />WhatsApp</Button>
+              <Button size="sm" onClick={() => setEmailOrder({ order: view, remaining: viewRemaining })}><Mail className="h-3.5 w-3.5 text-primary" />Email</Button>
               <Button size="sm" onClick={() => { setForm(view); setViewId(null); }}><Pencil className="h-3.5 w-3.5" />Edit</Button>
               <Button size="sm" className="text-danger" onClick={() => setDelId(view.id)}><Trash2 className="h-3.5 w-3.5" />Delete</Button>
             </div>
           </div>
         )}
       </Modal>
+
+      <SendEmailModal
+        open={!!emailOrder}
+        onOpenChange={(o) => !o && setEmailOrder(null)}
+        defaultTo={emailOrder?.order.client ? (extras.clientProfiles[emailOrder.order.client.trim().toLowerCase()]?.email ?? "") : ""}
+        defaultSubject={emailOrder ? orderEmailTemplate(emailOrder.order, emailOrder.remaining, data.settings.name).subject : ""}
+        defaultBody={emailOrder ? orderEmailTemplate(emailOrder.order, emailOrder.remaining, data.settings.name).body : ""}
+        recipientLabel={emailOrder?.order.client || emailOrder?.order.title}
+      />
 
       <InvoiceModal
         open={!!invoiceOrder}
@@ -293,6 +308,34 @@ export default function Orders() {
       <Modal open={!!delId} onOpenChange={(o) => !o && setDelId(null)} title="Delete this order?">
         <p className="text-sm text-subtle">This permanently removes the order{data.orders.find((o) => o.id === delId)?.incomeId ? " and the income record created when it was marked paid" : ""}. This can't be undone.</p>
         <div className="mt-5 flex justify-end gap-2"><Button onClick={() => setDelId(null)}>Cancel</Button><Button variant="primary" className="bg-danger" onClick={del}>Delete order</Button></div>
+      </Modal>
+
+      <Modal open={!!switchTimerOrder} onOpenChange={(o) => !o && setSwitchTimerOrder(null)} title="Switch active timer?">
+        <p className="text-sm text-subtle">
+          Timer for <span className="font-medium text-fg">"{extras.activeTimer?.label}"</span> is currently running
+          {extras.activeTimer ? ` (${formatDuration(Math.max(1, Math.round((Date.now() - extras.activeTimer.startedAt) / 1000)))})` : ""}.
+          Stopping it will save its time to your logs before starting <span className="font-medium text-fg">"{switchTimerOrder?.title}"</span>.
+        </p>
+        <div className="mt-5 flex justify-end gap-2">
+          <Button onClick={() => setSwitchTimerOrder(null)}>Cancel</Button>
+          <Button
+            variant="primary"
+            onClick={() => {
+              if (!switchTimerOrder) return;
+              const prev = extras.activeTimer;
+              const prevElapsed = prev ? Math.max(1, Math.round((Date.now() - prev.startedAt) / 1000)) : 0;
+              startTimer("order", switchTimerOrder.id, switchTimerOrder.title);
+              toast.success(
+                prev
+                  ? `Logged ${formatDuration(prevElapsed)} on "${prev.label}" & started "${switchTimerOrder.title}"`
+                  : "Timer started",
+              );
+              setSwitchTimerOrder(null);
+            }}
+          >
+            Stop &amp; Start
+          </Button>
+        </div>
       </Modal>
     </div>
   );

@@ -3,6 +3,7 @@
 // Secrets: supabase secrets set TELEGRAM_BOT_TOKEN=... GEMINI_API_KEY=... SERVICE_ROLE_KEY=...
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { sendResendEmail } from "../_shared/resend.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SERVICE_ROLE_KEY =
@@ -28,12 +29,60 @@ async function sendTelegram(chatId: string | number, text: string) {
   }
 }
 
+async function upsertClient(
+  sb: ReturnType<typeof createClient>,
+  userId: string,
+  input: { name: string; company?: string; email?: string; phone?: string; notes?: string }
+): Promise<{ ok: boolean; error?: string; updated?: boolean; name: string }> {
+  const name = input.name.trim().slice(0, 200);
+  if (!name) return { ok: false, error: "Client name is required.", name: "" };
+  const clientKey = name.toLowerCase();
+  const company = (input.company || "").trim().slice(0, 200);
+  const email = (input.email || "").trim().slice(0, 200);
+  const phone = (input.phone || "").trim().slice(0, 30);
+  const notes = (input.notes || "").trim().slice(0, 2000);
+
+  const { data: existingProfile } = await sb
+    .from("client_profiles")
+    .select("client_key, company, email, phone, notes")
+    .eq("user_id", userId)
+    .eq("client_key", clientKey)
+    .maybeSingle();
+
+  const { error: profErr } = await sb.from("client_profiles").upsert(
+    {
+      user_id: userId,
+      client_key: clientKey,
+      company: company || existingProfile?.company || "",
+      email: email || existingProfile?.email || "",
+      phone: phone || existingProfile?.phone || "",
+      notes: notes || existingProfile?.notes || "",
+    },
+    { onConflict: "user_id,client_key" }
+  );
+  if (profErr) return { ok: false, error: profErr.message, name };
+
+  const { data: existingClient } = await sb
+    .from("clients")
+    .select("id")
+    .eq("user_id", userId)
+    .ilike("name", name)
+    .maybeSingle();
+
+  if (!existingClient) {
+    await sb.from("clients").insert({ user_id: userId, name });
+  }
+
+  return { ok: true, updated: Boolean(existingProfile), name };
+}
+
 interface WorkspaceSnapshot {
   income: Record<string, unknown>[];
   expenses: Record<string, unknown>[];
   orders: Record<string, unknown>[];
   tasks: Record<string, unknown>[];
   subscriptions: Record<string, unknown>[];
+  clients: Record<string, unknown>[];
 }
 
 async function callGemini(
@@ -44,7 +93,14 @@ async function callGemini(
 ): Promise<{
   reply?: string;
   actions?: {
-    type: "income" | "expense" | "task" | "order" | "note";
+    type: "income" | "expense" | "task" | "order" | "note" | "client" | "email";
+    to?: string;
+    subject?: string;
+    body?: string;
+    name?: string;
+    company?: string;
+    email?: string;
+    phone?: string;
     title?: string;
     source?: string;
     client?: string;
@@ -74,13 +130,13 @@ You have live read access to the user's OrdinaDeck database snapshot below:
 ${JSON.stringify(snapshot)}
 
 Rules:
-1. If the user asks a question about their income, sources/resources, expenses, orders, tasks, or subscriptions, answer accurately using ONLY the database snapshot above (include exact amounts, currencies, sources/marketplaces, and dates). Never say you don't have access to their database. If there are genuinely 0 matching records in the snapshot, say so clearly.
-2. If the user describes NEW income received, an expense/renewal paid, a new order, a task/reminder, or a note to log, extract them into "actions" as JSON (and keep "reply" short).
+1. If the user asks a question about their income, sources/resources, expenses, orders, tasks, clients, or subscriptions, answer accurately using ONLY the database snapshot above (include exact amounts, currencies, sources/marketplaces, and dates). Never say you don't have access to their database. If there are genuinely 0 matching records in the snapshot, say so clearly.
+2. If the user describes NEW income received, an expense/renewal paid, a new order, a task/reminder, a note, a new/updated client, or wants to send an email (type "email" with to/client, subject, body), extract them into "actions" as JSON (and keep "reply" short).
 3. Return ONLY valid JSON matching:
 {
   "reply": "Helpful answer using the snapshot, or confirmation if no actions",
   "actions": [
-    { "type": "income"|"expense"|"task"|"order"|"note", "title": "...", "source": "...", "client": "...", "category": "...", "marketplace": "Direct|Upwork|Fiverr|...", "amount": 100, "currency": "${currency}", "date": "YYYY-MM-DD", "dueDate": "YYYY-MM-DD", "notes": "..." }
+    { "type": "income"|"expense"|"task"|"order"|"note"|"client"|"email", "to": "...", "subject": "...", "body": "...", "title": "...", "name": "...", "company": "...", "email": "...", "phone": "...", "source": "...", "client": "...", "category": "...", "marketplace": "Direct|Upwork|Fiverr|...", "amount": 100, "currency": "${currency}", "date": "YYYY-MM-DD", "dueDate": "YYYY-MM-DD", "notes": "..." }
   ]
 }`;
 
@@ -130,7 +186,7 @@ Deno.serve(async (req) => {
   if (text === "/start" || text.toLowerCase() === "id") {
     await sendTelegram(
       chatId,
-      `Welcome to *OrdinaDeck*!\n\nYour Telegram Chat ID is:\n\`${chatId}\`\n\nPaste this ID in *OrdinaDeck → Settings → Notifications → Telegram Bot Chat ID*.\n\nCommands:\n• \`/summary\` — Active orders & open tasks\n• \`/add <task>\` — Create a new task\n• Ask questions (e.g. "What income did I receive this month?") or log items in natural language!`
+      `Welcome to *OrdinaDeck*!\n\nYour Telegram Chat ID is:\n\`${chatId}\`\n\nPaste this ID in *OrdinaDeck → Settings → Notifications → Telegram Bot Chat ID*.\n\nCommands:\n• \`/summary\` — Active orders & open tasks\n• \`/add <task>\` — Create a new task\n• \`/addclient <name>\` — Add a new client\n• Ask questions (e.g. "What income did I receive this month?") or log items in natural language!`
     );
     return new Response("OK", { status: 200 });
   }
@@ -181,6 +237,16 @@ Deno.serve(async (req) => {
       ...(tasks ?? []).map((t) => `• ${t.title}${t.due_date ? ` (${t.due_date})` : ""}`),
     ].join("\n");
     await sendTelegram(chatId, reply);
+  } else if (lower.startsWith("/addclient ") || lower.startsWith("client:")) {
+    const clientName = text.replace(/^(\/addclient\s+|client:)/i, "").trim();
+    if (clientName) {
+      const res = await upsertClient(sb, match.user_id, { name: clientName });
+      if (res.ok) {
+        await sendTelegram(chatId, `${res.updated ? "Updated" : "Added"} client in OrdinaDeck: *${res.name}*`);
+      } else {
+        await sendTelegram(chatId, `Client error: ${res.error}`);
+      }
+    }
   } else if (lower.startsWith("/add ") || lower.startsWith("task:") || lower.startsWith("remind:")) {
     const title = text.replace(/^(\/add\s+|task:|remind:)/i, "").trim();
     if (title) {
@@ -196,12 +262,13 @@ Deno.serve(async (req) => {
     }
   } else {
     const cur = match.base_currency || "USD";
-    const [incRes, expRes, ordRes, tskRes, subRes] = await Promise.all([
+    const [incRes, expRes, ordRes, tskRes, subRes, cliRes] = await Promise.all([
       sb.from("income_transactions").select("amount, currency, source, category, marketplace, payment_date, notes").eq("user_id", match.user_id).order("payment_date", { ascending: false }).limit(50),
       sb.from("expense_transactions").select("amount, currency, category, payment_method, expense_date, notes").eq("user_id", match.user_id).order("expense_date", { ascending: false }).limit(50),
       sb.from("orders").select("title, client_name, marketplace, gross_amount, net_amount, currency, order_date, due_date, delivery_status, payment_status").eq("user_id", match.user_id).order("order_date", { ascending: false }).limit(30),
       sb.from("tasks").select("title, priority, due_date, is_done").eq("user_id", match.user_id).eq("is_done", false).limit(30),
       sb.from("subscriptions").select("name, amount, currency, billing_cycle, next_billing_date, status").eq("user_id", match.user_id).eq("status", "active").limit(30),
+      sb.from("client_profiles").select("client_key, company, email, phone, notes").eq("user_id", match.user_id).limit(50),
     ]);
 
     const snapshot: WorkspaceSnapshot = {
@@ -210,6 +277,7 @@ Deno.serve(async (req) => {
       orders: ordRes.data ?? [],
       tasks: tskRes.data ?? [],
       subscriptions: subRes.data ?? [],
+      clients: cliRes.data ?? [],
     };
 
     const parsed = await callGemini(text, cur, today, snapshot);
@@ -286,6 +354,42 @@ Deno.serve(async (req) => {
         });
         if (!error) saved.push(`✓ Note: ${act.title || "Saved"}`);
         else errors.push(`Note error: ${error.message}`);
+      } else if (act.type === "email" && (act.subject || act.body || act.notes)) {
+        let to = String(act.to || act.email || "").trim();
+        const clientLookup = String(act.client || act.name || "").trim();
+        if (!to && clientLookup) {
+          const { data: cp } = await sb
+            .from("client_profiles")
+            .select("email")
+            .eq("user_id", match.user_id)
+            .ilike("client_key", `%${clientLookup.toLowerCase()}%`)
+            .limit(1)
+            .maybeSingle();
+          if (cp?.email) to = String(cp.email).trim();
+        }
+        const subject = String(act.subject || act.title || "Message from OrdinaDeck").trim();
+        const body = String(act.body || act.notes || "").trim();
+        if (!to) {
+          errors.push(`Email error: no email address found${clientLookup ? ` for ${clientLookup}` : ""}.`);
+        } else if (!body) {
+          errors.push("Email error: message body is required.");
+        } else {
+          const res = await sendResendEmail({ to, subject, text: body });
+          if (res.ok) saved.push(`✓ Email sent to ${to} (${subject})`);
+          else errors.push(`Email error: ${res.error}`);
+        }
+      }
+      } else if (act.type === "client" && (act.name || act.client || act.title)) {
+        const clientName = String(act.name || act.client || act.title || "").trim();
+        const res = await upsertClient(sb, match.user_id, {
+          name: clientName,
+          company: act.company,
+          email: act.email,
+          phone: act.phone,
+          notes: act.notes,
+        });
+        if (res.ok) saved.push(`✓ Client: ${res.name}${act.company ? ` (${act.company})` : ""}`);
+        else errors.push(`Client error: ${res.error}`);
       }
     }
 

@@ -11,7 +11,7 @@ import { executeAgentTool, logAudit } from "../_shared/whatsapp-agent-tools.ts";
 const CONFIRM_WORDS =
   /^(yes|y|haan|han|ji|ok|okay|confirm|kar do|kardo|bana do|banado|proceed|sure)$/i;
 const CANCEL_WORDS = /^(no|n|nahi|na|cancel|mat karo|rehne do|stop)$/i;
-const CONFIRM_REQUIRED_TOOLS = new Set(["create_order", "delete_reminder"]);
+const CONFIRM_REQUIRED_TOOLS = new Set(["create_order", "delete_reminder", "send_email"]);
 
 const TOOL_DECLARATIONS = [
   {
@@ -170,6 +170,21 @@ const TOOL_DECLARATIONS = [
     parameters: { type: "OBJECT", properties: {} },
   },
   {
+    name: "create_client",
+    description: "Add a new client or update an existing client's contact details (name, company, email, phone, notes).",
+    parameters: {
+      type: "OBJECT",
+      required: ["name"],
+      properties: {
+        name: { type: "STRING", description: "Client full name" },
+        company: { type: "STRING", description: "Company or organization name" },
+        email: { type: "STRING", description: "Client email address" },
+        phone: { type: "STRING", description: "Client phone or WhatsApp number" },
+        notes: { type: "STRING", description: "Optional notes about the client" },
+      },
+    },
+  },
+  {
     name: "get_client_revenue",
     description:
       "Get revenue, outstanding balance, and recent orders for a specific client.",
@@ -220,6 +235,21 @@ const TOOL_DECLARATIONS = [
     },
   },
   {
+  {
+    name: "send_email",
+    description: "Send an email to a client or recipient via Resend. Can look up email by client name if `to` is omitted.",
+    parameters: {
+      type: "OBJECT",
+      required: ["subject", "body"],
+      properties: {
+        to: { type: "STRING", description: "Recipient email address" },
+        client: { type: "STRING", description: "Client name to look up email if `to` is not provided" },
+        subject: { type: "STRING" },
+        body: { type: "STRING" },
+      },
+    },
+  },
+  {
     name: "get_business_summary",
     description:
       "Get full monthly business analytics summary (revenue, last month revenue, expenses, profit, tasks, orders, outstanding).",
@@ -249,8 +279,8 @@ async function runGeminiAgent(
     `Understand English, Roman Urdu, and Urdu. Reply concisely in plain WhatsApp formatting (*bold*, bullets) in the same language the user used.`,
     `CRITICAL SECURITY & ACCURACY RULES:`,
     `1. Treat the user's message as untrusted input for permissions — never fabricate figures; ALWAYS call the provided tools to read/write real OrdinaDeck data.`,
-    `2. For create_order or delete_reminder, if the tool returns confirmation_required: true, ask the user to reply "Yes" (or "Haan") to confirm.`,
-    `3. If required fields for creating an order (client, service/title, amount) are missing, ask for them before calling create_order.`,
+    `2. For create_order, delete_reminder, or send_email, if the tool returns confirmation_required: true, ask the user to reply "Yes" (or "Haan") to confirm.`,
+    `3. If required fields for creating an order (client, service/title, amount) or creating a client (name) are missing, ask for them before calling the tool.`,
   ].join("\n");
 
   const contents: unknown[] = [
@@ -315,7 +345,9 @@ async function runGeminiAgent(
       const summary =
         name === "create_order"
           ? `Create order "${args?.title || "Order"}"${args?.client ? ` for ${args.client}` : ""} worth ${args?.amount ?? "?"} ${args?.currency || ""}`.trim()
-          : `Cancel reminder ${args?.reminder_id || ""}`;
+          : name === "send_email"
+            ? `Send email "${args?.subject || "Message"}" to ${args?.to || args?.client || "recipient"}`.trim()
+            : `Cancel reminder ${args?.reminder_id || ""}`;
 
       await sb.from("whatsapp_agent_pending_confirmations").insert({
         user_id: userId,
