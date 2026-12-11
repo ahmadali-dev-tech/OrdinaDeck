@@ -1564,7 +1564,11 @@ export default function Settings() {
           {/* 4a-2. Email Notifications (Resend) */}
           <Card className="scroll-mt-5 rounded-2xl p-5 sm:p-6">
             <SectionHeading
+<<<<<<< HEAD
               eyebrow="Email & Account Mail"
+=======
+              eyebrow="Email via Resend"
+>>>>>>> 642829c9d35e8e4c23483afab62b62a518bf24c7
               title="Email Notifications &amp; Account Mail"
               description="Manage what you receive in your inbox. Signup verification and password reset emails are always enabled."
               icon={Mail}

@@ -8,7 +8,7 @@ export function VoiceButton({ v, lang, onLang, showLang, disabled }: { v: Voice;
   return (
     <div className="flex items-center gap-1">
       {showLang && onLang && <select aria-label="Voice language" value={lang} onChange={(e) => onLang(e.target.value)} className="h-9 max-w-[7.5rem] rounded-md border bg-surface px-1.5 text-xs">{VOICE_LANGS.map((l) => <option key={l.code} value={l.code}>{l.label}</option>)}</select>}
-      <Button type="button" size="icon" variant="outline" disabled={disabled || !v.supported} onClick={() => v.start()} aria-label="Start voice input"
+      <Button type="button" size="icon" variant="outline" className="border-white/15 bg-white/[.06] text-slate-300 hover:border-cyan-400/40 hover:bg-white/[.12] hover:text-white" disabled={disabled || !v.supported} onClick={() => v.start()} aria-label="Start voice input"
         title={v.supported ? "Speak your command" : "Voice input isn't supported in this browser. Use Chrome, Edge or Safari, or type your command."}><Mic className="h-4 w-4" /></Button>
     </div>
   );
