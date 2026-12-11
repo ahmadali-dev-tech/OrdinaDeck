@@ -53,68 +53,28 @@ function parseFromAddress(raw: string, fallbackName = "OrdinaDeck"): { name: str
   return { name: fallbackName, email: clean };
 }
 
-export function wrapEmailHtml(title: string, bodyText: string, replyTo?: string): string {
-  const font = "'DM Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
-  const display = "'Bricolage Grotesque','DM Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+export function wrapEmailHtml(title: string, bodyText: string, _replyTo?: string): string {
+  const font = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
   const paragraphs = bodyText
     .split(/\n{2,}/)
-    .map((block) => `<p class="text-main" style="margin:0 0 16px;line-height:1.75;color:#0b1e28;">${escapeHtml(block).replace(/\n/g, "<br/>")}</p>`)
+    .map((block) => `<p style="margin:0 0 16px;font-size:15px;line-height:1.7;color:#1f2937;">${escapeHtml(block).replace(/\n/g, "<br/>")}</p>`)
     .join("");
-  const safeReply = replyTo && /^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']+$/.test(replyTo.trim()) ? replyTo.trim() : "";
-  const button = safeReply
-    ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-top:8px;"><tr><td class="btn-cell" bgcolor="#057f94" style="background-color:#057f94;border-radius:12px;"><a class="btn-link" href="mailto:${escapeHtml(safeReply)}?subject=${encodeURIComponent("Re: " + title)}" style="display:inline-block;padding:14px 28px;font-family:${font};font-size:14px;font-weight:700;color:#ffffff;border-radius:12px;text-decoration:none;">Reply to this email &rarr;</a></td></tr></table>`
-    : "";
 
   return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light dark">
-<meta name="supported-color-schemes" content="light dark">
 <title>${escapeHtml(title)}</title>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<style>
-  @media only screen and (max-width:620px){.container{width:100%!important}.px{padding-left:22px!important;padding-right:22px!important}.h1{font-size:22px!important}}
-  @media (prefers-color-scheme:dark){
-    .bg-page{background-color:#061218!important}
-    .bg-card{background-color:#0e1d25!important;border-color:#243942!important}
-    .bg-foot{background-color:#182b34!important;border-color:#243942!important}
-    .text-main{color:#eef5f6!important}.text-muted{color:#95abb2!important}
-    .btn-cell{background-color:#21cabe!important}.btn-link{color:#07161d!important}
-  }
-</style>
 </head>
-<body class="bg-page" style="margin:0;padding:0;background-color:#eef4f7;">
-<div style="display:none;max-height:0;overflow:hidden;opacity:0;">${escapeHtml(title)}</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="bg-page" bgcolor="#eef4f7" style="background-color:#eef4f7;">
-<tr><td align="center" style="padding:34px 12px;">
-<table role="presentation" class="container" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;">
-  <tr><td height="5" style="height:5px;line-height:5px;font-size:0;border-radius:18px 18px 0 0;overflow:hidden;">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
-      <td width="78%" height="5" bgcolor="#057f94" style="height:5px;line-height:5px;font-size:0;background-color:#057f94;">&nbsp;</td>
-      <td width="22%" height="5" bgcolor="#fda117" style="height:5px;line-height:5px;font-size:0;background-color:#fda117;">&nbsp;</td>
-    </tr></table>
-  </td></tr>
-  <tr><td class="px" bgcolor="#091c25" style="background-color:#091c25;padding:28px 38px 30px;">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-      <tr>
-        <td><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
-          <td width="36" height="36" align="center" valign="middle" bgcolor="#21cabe" style="width:36px;height:36px;background-color:#21cabe;border-radius:10px;font-family:${display};font-size:19px;font-weight:700;color:#07161d;">O</td>
-          <td style="padding-left:12px;font-family:${display};font-size:18px;font-weight:700;letter-spacing:-0.02em;color:#eef5f6;">OrdinaDeck</td>
-        </tr></table></td>
-        <td align="right" valign="middle"><span style="display:inline-block;padding:5px 11px;border-radius:999px;background-color:#12393a;font-family:${font};font-size:10px;font-weight:700;letter-spacing:0.16em;text-transform:uppercase;color:#21cabe;">Workspace</span></td>
-      </tr>
-      <tr><td colspan="2" class="h1" style="padding-top:26px;font-family:${display};font-size:26px;line-height:1.25;font-weight:700;letter-spacing:-0.02em;color:#eef5f6;">${escapeHtml(title)}</td></tr>
-    </table>
-  </td></tr>
-  <tr><td class="bg-card px" bgcolor="#ffffff" style="background-color:#ffffff;padding:34px 38px 32px;border-left:1px solid #d3dfe4;border-right:1px solid #d3dfe4;font-family:${font};font-size:15px;">
-    ${paragraphs}
-    ${button}
-  </td></tr>
-  <tr><td class="bg-foot px" bgcolor="#e4edf1" style="background-color:#e4edf1;padding:22px 38px;border:1px solid #d3dfe4;border-radius:0 0 18px 18px;">
-    <p class="text-muted" style="margin:0;text-align:center;font-family:${font};font-size:12px;line-height:1.7;color:#516770;">Sent with <strong style="color:#057f94;">OrdinaDeck</strong> &middot; Freelancer Workspace</p>
-  </td></tr>
+<body style="margin:0;padding:0;background-color:#ffffff;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+<tr><td align="center" style="padding:24px 16px;">
+<table role="presentation" width="560" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:560px;font-family:${font};">
+  <tr><td style="padding:0 0 18px;border-bottom:2px solid #057f94;font-size:16px;font-weight:700;color:#057f94;">OrdinaDeck</td></tr>
+  <tr><td style="padding:24px 0 8px;font-size:20px;font-weight:700;line-height:1.3;color:#0b1e28;">${escapeHtml(title)}</td></tr>
+  <tr><td style="padding:8px 0 8px;">${paragraphs}</td></tr>
+  <tr><td style="padding:20px 0 0;border-top:1px solid #e5e7eb;font-size:12px;line-height:1.6;color:#6b7280;">Sent via OrdinaDeck</td></tr>
 </table>
 </td></tr>
 </table>
