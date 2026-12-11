@@ -342,7 +342,8 @@ export default function Clients() {
                 <Button
                   type="button"
                   size="sm"
-                  variant="outline"
+                  variant="primary"
+                  className="shrink-0"
                   onClick={() => {
                     setSelectedKey(null);
                     navigate(`/orders?new=1&client=${encodeURIComponent(selected.name)}`);
