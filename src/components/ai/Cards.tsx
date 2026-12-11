@@ -10,7 +10,12 @@ import type { Data } from "@/store/types";
 const inp = "h-8 w-full rounded-md border bg-surface px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40";
 
 export function QueryCard({ q }: { q: QueryResult }) {
-  return <Card className="px-4 py-3"><p className="text-xs text-subtle">{q.label}</p><p className="text-xl font-semibold">{q.kind === "money" ? money(q.value, q.currency) : q.value}</p></Card>;
+  return (
+    <Card className="border-white/10 bg-white/[.06] px-4 py-3 text-white">
+      <p className="text-xs text-slate-300">{q.label}</p>
+      <p className="text-xl font-semibold">{q.kind === "money" ? money(q.value, q.currency) : q.value}</p>
+    </Card>
+  );
 }
 
 export function ProposalCard({ p, data, onChange, onConfirm, onCancel }: { p: Proposed; data: Data; onChange: (f: Fields) => void; onConfirm: () => void; onCancel: () => void }) {

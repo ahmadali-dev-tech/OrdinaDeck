@@ -53,8 +53,13 @@ const system = (c) => `You are the command parser inside OrdinaDeck, a business 
 Context: today is ${c.today} (${c.weekday}), user timezone ${c.timezone}. Base currency ${c.currency}. Known marketplaces: ${c.marketplaces.join(", ") || "none"}.${c.source === "voice" ? VOICE : ""}
 
 Rules:
+<<<<<<< HEAD
 - One message may hold several independent actions. Create a separate record for each (income, expense, subscription, task, order, note, client, email, order_update).
 - Types: order = new client job/order (amount is the GROSS price). income = money received. expense = money spent. subscription = recurring service (set renewed=true if just renewed/paid). task = something to do or a reminder ("remind me to…" => task with due date). note = text to remember. client = add or update a client contact (name, company, email, phone, notes). email = send an email via Resend (to or client, subject, body). order_update = change an EXISTING order (e.g. it was completed or paid, new due date), using matchText/matchAmount to identify it.
+=======
+- One message may hold several independent actions. Create a separate record for each (income, expense, subscription, task, order, note, client, order_update).
+- Types: order = new client job/order (amount is the GROSS price). income = money received. expense = money spent. subscription = recurring service (set renewed=true if just renewed/paid). task = something to do or a reminder ("remind me to…" => task with due date). note = text to remember. client = add or update a client contact (name, company, email, phone, notes). order_update = change an EXISTING order (e.g. it was completed or paid, new due date), using matchText/matchAmount to identify it.
+>>>>>>> c45ba91708c436fd37ab6279bdfe07f464e7a4a4
 - A future intention ("kal ... complete karna hai", "I need to deliver…") is a task. A past/completed fact ("order complete ho gaya") is an order_update.
 - Resolve relative dates (today, tomorrow/kal, Friday, next week) against today's date; output YYYY-MM-DD. Add a reminder time only when a clock time is stated.
 - Currency: $ or "dollar" => USD, € => EUR, £ => GBP, Rs/rupees/PKR => PKR, ₹ => INR, AED/dirham => AED. Only set currency when stated or clearly implied; otherwise omit it.
