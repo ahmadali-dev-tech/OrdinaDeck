@@ -10,7 +10,7 @@ import {
   Eye, EyeOff, Copy, KeyRound, ShieldAlert, Smartphone, X, Pencil, Laptop, MapPin, Clock, RefreshCw, Volume2, Upload, Camera,
   Mail,
 } from "lucide-react";
-import { Card, Input, Button } from "@/components/ui/primitives";
+import { Card, Input, Button, Badge } from "@/components/ui/primitives";
 import { useStore } from "@/store/store";
 import { useExtras } from "@/lib/workspaceExtras";
 import { sendEmail } from "@/lib/email";
@@ -28,8 +28,8 @@ import { fetchLiveRates } from "@/lib/currency";
 import { WhatsAppAgentSection } from "@/components/settings/WhatsAppAgentSection";
 import { AvatarCropModal } from "@/components/settings/AvatarCropModal";
 
-function SectionHeading({ eyebrow, title, description, icon: Icon, badge }: {
-  eyebrow: string; title: string; description: string; icon: React.ElementType; badge?: string;
+function SectionHeading({ eyebrow, title, description, icon: Icon, badge, action }: {
+  eyebrow: string; title: string; description: string; icon: React.ElementType; badge?: string; action?: React.ReactNode;
 }) {
   return (
     <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
@@ -41,11 +41,11 @@ function SectionHeading({ eyebrow, title, description, icon: Icon, badge }: {
           <p className="mt-1 max-w-2xl text-xs leading-relaxed text-subtle">{description}</p>
         </div>
       </div>
-      {badge && (
+      {action ?? (badge && (
         <span className="inline-flex items-center rounded-full border border-border/70 bg-muted/50 px-2.5 py-1 text-[10px] font-semibold text-subtle">
           {badge}
         </span>
-      )}
+      ))}
     </div>
   );
 }
@@ -1565,7 +1565,7 @@ export default function Settings() {
           <Card className="scroll-mt-5 rounded-2xl p-5 sm:p-6">
             <SectionHeading
               eyebrow="Email & Account Mail"
-              title="Email Notifications &amp; Account Mail"
+              title="Email Notifications & Account Mail"
               description="Manage what you receive in your inbox. Signup verification and password reset emails are always enabled."
               icon={Mail}
               action={
