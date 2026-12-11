@@ -56,7 +56,7 @@ const load = (): ChatMsg[] => {
 export default function Assistant() {
   const store = useStore();
   const { data, setSettings } = store;
-  const { extras } = useExtras();
+  const { extras, updateClientProfile } = useExtras();
   const lang = data.settings.voiceLang || "en-US";
   const v = useVoice(lang);
   const [msgs, setMsgs] = useState<ChatMsg[]>(cloudEnabled ? [] : load);
@@ -127,7 +127,7 @@ export default function Assistant() {
           r.reply ||
           (proposals.length || queries.length
             ? ""
-            : "I couldn't find anything to act on. Try describing an order, payment, expense, subscription or task.");
+            : "I couldn't find anything to act on. Try describing an order, payment, expense, subscription, client or task.");
         setMsgs((m) => [...m, { id: uid(), ts: Date.now(), role: "assistant", text: reply, proposals, queries }]);
       } catch (e) {
         setMsgs((m) => [
@@ -159,7 +159,7 @@ export default function Assistant() {
     const p = ref.current.msgs.find((m) => m.id === mid)?.proposals?.find((x) => x.id === pid);
     if (!p || p.status !== "pending" || Object.keys(validate(p, ref.current.data)).length) return;
     try {
-      toast.success(commit(p, ref.current.data, store as never));
+      toast.success(commit(p, ref.current.data, store as never, updateClientProfile));
       patch(mid, pid, { status: "saved" });
     } catch (e) {
       toast.error("Couldn't save: " + (e as Error).message);

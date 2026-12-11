@@ -86,3 +86,30 @@ test("with Supabase configured: 401 without a valid session, rate limit per user
   assert.equal(upstream, 2);
   delete process.env.SUPABASE_URL; delete process.env.SUPABASE_ANON_KEY; delete process.env.AI_RATE_LIMIT_PER_MIN;
 });
+
+test("sanitizeOutput preserves client fields", () => {
+  const o = sanitizeOutput([
+    {
+      type: "tool_use",
+      name: "propose_records",
+      input: {
+        records: [
+          {
+            type: "client",
+            summary: "Add client Ali",
+            fields: { name: "Ali Khan", company: "Acme Studio", email: "ali@acme.com", phone: "+923001234567", notes: "VIP" },
+          },
+        ],
+      },
+    },
+  ]);
+  assert.equal(o.records.length, 1);
+  assert.equal(o.records[0].type, "client");
+  assert.deepEqual(o.records[0].fields, {
+    name: "Ali Khan",
+    company: "Acme Studio",
+    email: "ali@acme.com",
+    phone: "+923001234567",
+    notes: "VIP",
+  });
+});
