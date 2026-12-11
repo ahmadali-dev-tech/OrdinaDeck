@@ -235,7 +235,6 @@ const TOOL_DECLARATIONS = [
     },
   },
   {
-  {
     name: "send_email",
     description: "Send an email to a client or recipient via Resend. Can look up email by client name if `to` is omitted.",
     parameters: {

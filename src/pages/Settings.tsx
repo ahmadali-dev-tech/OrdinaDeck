@@ -7,7 +7,7 @@ import {
   ChevronRight, Sparkles, CircleHelp, Monitor, Database, Palette, RotateCcw,
   MessageCircle, Send, ExternalLink, Bot, CheckCircle2, Terminal,
   Coins, Target, Percent, Mic, FileSpreadsheet, HardDriveDownload, Info,
-  Eye, EyeOff, Copy, KeyRound, ShieldAlert, Smartphone, X, Pencil, Laptop, MapPin, Clock, RefreshCw, Volume2, Upload, Camera
+  Eye, EyeOff, Copy, KeyRound, ShieldAlert, Smartphone, X, Pencil, Laptop, MapPin, Clock, RefreshCw, Volume2, Upload, Camera,
   Mail,
 } from "lucide-react";
 import { Card, Input, Button } from "@/components/ui/primitives";
@@ -1564,11 +1564,7 @@ export default function Settings() {
           {/* 4a-2. Email Notifications (Resend) */}
           <Card className="scroll-mt-5 rounded-2xl p-5 sm:p-6">
             <SectionHeading
-<<<<<<< HEAD
               eyebrow="Email & Account Mail"
-=======
-              eyebrow="Email via Resend"
->>>>>>> 642829c9d35e8e4c23483afab62b62a518bf24c7
               title="Email Notifications &amp; Account Mail"
               description="Manage what you receive in your inbox. Signup verification and password reset emails are always enabled."
               icon={Mail}

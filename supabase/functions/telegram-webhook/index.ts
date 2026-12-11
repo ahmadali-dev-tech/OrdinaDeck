@@ -131,28 +131,12 @@ ${JSON.stringify(snapshot)}
 
 Rules:
 1. If the user asks a question about their income, sources/resources, expenses, orders, tasks, clients, or subscriptions, answer accurately using ONLY the database snapshot above (include exact amounts, currencies, sources/marketplaces, and dates). Never say you don't have access to their database. If there are genuinely 0 matching records in the snapshot, say so clearly.
-<<<<<<< HEAD
 2. If the user describes NEW income received, an expense/renewal paid, a new order, a task/reminder, a note, a new/updated client, or wants to send an email (type "email" with to/client, subject, body), extract them into "actions" as JSON (and keep "reply" short).
-=======
-<<<<<<< HEAD
-2. If the user describes NEW income received, an expense/renewal paid, a new order, a task/reminder, a note, a new/updated client, or wants to send an email (type "email" with to/client, subject, body), extract them into "actions" as JSON (and keep "reply" short).
-=======
-2. If the user describes NEW income received, an expense/renewal paid, a new order, a task/reminder, a note, or a new/updated client (name, company, email, phone, notes) to log, extract them into "actions" as JSON (and keep "reply" short).
->>>>>>> c45ba91708c436fd37ab6279bdfe07f464e7a4a4
->>>>>>> 642829c9d35e8e4c23483afab62b62a518bf24c7
 3. Return ONLY valid JSON matching:
 {
   "reply": "Helpful answer using the snapshot, or confirmation if no actions",
   "actions": [
-<<<<<<< HEAD
     { "type": "income"|"expense"|"task"|"order"|"note"|"client"|"email", "to": "...", "subject": "...", "body": "...", "title": "...", "name": "...", "company": "...", "email": "...", "phone": "...", "source": "...", "client": "...", "category": "...", "marketplace": "Direct|Upwork|Fiverr|...", "amount": 100, "currency": "${currency}", "date": "YYYY-MM-DD", "dueDate": "YYYY-MM-DD", "notes": "..." }
-=======
-<<<<<<< HEAD
-    { "type": "income"|"expense"|"task"|"order"|"note"|"client"|"email", "to": "...", "subject": "...", "body": "...", "title": "...", "name": "...", "company": "...", "email": "...", "phone": "...", "source": "...", "client": "...", "category": "...", "marketplace": "Direct|Upwork|Fiverr|...", "amount": 100, "currency": "${currency}", "date": "YYYY-MM-DD", "dueDate": "YYYY-MM-DD", "notes": "..." }
-=======
-    { "type": "income"|"expense"|"task"|"order"|"note"|"client", "title": "...", "name": "...", "company": "...", "email": "...", "phone": "...", "source": "...", "client": "...", "category": "...", "marketplace": "Direct|Upwork|Fiverr|...", "amount": 100, "currency": "${currency}", "date": "YYYY-MM-DD", "dueDate": "YYYY-MM-DD", "notes": "..." }
->>>>>>> c45ba91708c436fd37ab6279bdfe07f464e7a4a4
->>>>>>> 642829c9d35e8e4c23483afab62b62a518bf24c7
   ]
 }`;
 
@@ -394,7 +378,6 @@ Deno.serve(async (req) => {
           if (res.ok) saved.push(`✓ Email sent to ${to} (${subject})`);
           else errors.push(`Email error: ${res.error}`);
         }
-      }
       } else if (act.type === "client" && (act.name || act.client || act.title)) {
         const clientName = String(act.name || act.client || act.title || "").trim();
         const res = await upsertClient(sb, match.user_id, {
