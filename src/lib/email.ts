@@ -10,33 +10,28 @@ export interface SendEmailPayload {
 }
 
 export async function sendEmail(payload: SendEmailPayload): Promise<{ id?: string }> {
-  const serviceId = import.meta.env.VITE_EMAILJS_SERVICE_ID;
-  const templateId = import.meta.env.VITE_EMAILJS_TEMPLATE_ID;
-  const publicKey = import.meta.env.VITE_EMAILJS_PUBLIC_KEY;
-  if (!serviceId || !templateId || !publicKey) {
-    throw new Error("EmailJS is not configured.");
+  if (!cloudEnabled || !supabase) {
+    throw new Error("Cloud sync must be enabled to send emails.");
   }
 
-  const res = await fetch("https://api.emailjs.com/api/v1.0/email/send", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      service_id: serviceId,
-      template_id: templateId,
-      user_id: publicKey,
-      template_params: {
-        to_email: payload.to,
-        subject: payload.subject,
-        message: payload.body,
-        reply_to: payload.replyTo || "",
-      },
-    }),
+  const { data, error } = await supabase.functions.invoke("send-email", {
+    body: payload,
   });
 
-  if (!res.ok) {
-    throw new Error((await res.text().catch(() => "")) || "Failed to send email.");
+  if (error) {
+    let detail = error.message || "Failed to send email.";
+    const ctx = (error as { context?: Response }).context;
+    if (ctx && typeof ctx.json === "function") {
+      const body = await ctx.json().catch(() => null);
+      if (body?.error) detail = String(body.error);
+    }
+    throw new Error(detail);
   }
-  return {};
+  if (data && typeof data === "object" && "ok" in data && !data.ok) {
+    throw new Error(String((data as { error?: string }).error || "Failed to send email."));
+  }
+
+  return { id: (data as { id?: string } | null)?.id };
 }
 
 export function orderEmailTemplate(order: Order, remaining: number, workspaceName?: string) {
