@@ -155,7 +155,11 @@ async function sendViaGmail(
     const msg = err instanceof Error ? err.message : String(err);
     return { ok: false, provider: "gmail", error: `Gmail SMTP error: ${msg.slice(0, 220)}` };
   } finally {
-    await client.close().catch(() => {});
+    try {
+      await client.close();
+    } catch {
+      // ignore close errors; the send result is what matters
+    }
   }
 }
 
