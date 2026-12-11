@@ -35,7 +35,7 @@ function escapeHtml(s: string): string {
 }
 
 function parseFromAddress(raw: string, fallbackName = "OrdinaDeck"): { name: string; email: string } {
-  const clean = raw.trim();
+  const clean = raw.trim().replace(/^["']+|["']+$/g, "");
   const match = clean.match(/^(.*?)<([^>]+)>$/);
   if (match) {
     return {

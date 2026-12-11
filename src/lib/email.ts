@@ -11,7 +11,7 @@ export interface SendEmailPayload {
 
 export async function sendEmail(payload: SendEmailPayload): Promise<{ id?: string }> {
   if (!cloudEnabled || !supabase) {
-    throw new Error("Cloud sync must be enabled to send emails via Resend.");
+    throw new Error("Cloud sync must be enabled to send emails.");
   }
 
   const { data, error } = await supabase.functions.invoke("send-email", {
@@ -19,7 +19,13 @@ export async function sendEmail(payload: SendEmailPayload): Promise<{ id?: strin
   });
 
   if (error) {
-    throw new Error(error.message || "Failed to send email.");
+    let detail = error.message || "Failed to send email.";
+    const ctx = (error as { context?: Response }).context;
+    if (ctx && typeof ctx.json === "function") {
+      const body = await ctx.json().catch(() => null);
+      if (body?.error) detail = String(body.error);
+    }
+    throw new Error(detail);
   }
   if (data && typeof data === "object" && "ok" in data && !data.ok) {
     throw new Error(String((data as { error?: string }).error || "Failed to send email."));
