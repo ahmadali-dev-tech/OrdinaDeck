@@ -1575,7 +1575,7 @@ export default function Settings() {
 
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/5 px-3.5 py-2.5 text-xs">
               <div>
-                <p className="font-semibold text-fg">Signup verification &amp; Password reset emails</p>
+                <p className="font-semibold text-fg">Signup verification & Password reset emails</p>
                 <p className="mt-0.5 text-[11px] text-subtle">Required security emails sent automatically via your configured SMTP when users sign up or reset passwords.</p>
               </div>
               <Badge tone="success">Always Required</Badge>
