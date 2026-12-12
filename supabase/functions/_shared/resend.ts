@@ -208,6 +208,17 @@ async function sendViaResend(
   return { ok: true, provider: "resend", id: typeof json?.id === "string" ? json.id : undefined };
 }
 
+function cleanBodyText(raw: string): string {
+  return String(raw ?? "")
+    .replace(/\\r\\n/g, "\n")
+    .replace(/\\n/g, "\n")
+    .replace(/\\t/g, "  ")
+    .replace(/\r\n/g, "\n")
+    .replace(/[ \t]+\n/g, "\n") // no trailing spaces on lines (avoids stray "=20")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
 export async function sendResendEmail(input: SendEmailInput): Promise<SendEmailResult> {
   const toList = (Array.isArray(input.to) ? input.to : [input.to])
     .map((e) => e.trim())
@@ -218,6 +229,8 @@ export async function sendResendEmail(input: SendEmailInput): Promise<SendEmailR
   }
 
   const subject = input.subject.trim() || "Message from OrdinaDeck";
+  // AI tools sometimes send literal "\\n" sequences instead of real line breaks; clean them up.
+  input = { ...input, text: cleanBodyText(input.text) };
   const html = input.html || wrapEmailHtml(subject, input.text, input.replyTo);
 
   const preferred = (Deno.env.get("EMAIL_PROVIDER") ?? "").trim().toLowerCase();
