@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { Outlet, useLocation } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Sidebar } from "./Sidebar";
 import { MobileNav } from "./MobileNav";
@@ -30,6 +30,48 @@ export function AppShell() {
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem("ordinadeck:sidebar") === "1");
   const [mobile, setMobile] = useState(false);
   const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const gPending = useRef<number>(0);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName) || t.isContentEditable)) return;
+
+      const k = e.key.toLowerCase();
+      if (e.key === "?") {
+        e.preventDefault();
+        setShortcutsOpen((v) => !v);
+        return;
+      }
+      const now = Date.now();
+      if (gPending.current && now - gPending.current < 900) {
+        gPending.current = 0;
+        const map: Record<string, string> = {
+          d: "/", o: "/orders", t: "/tasks", i: "/income", e: "/expenses", c: "/clients", a: "/assistant", s: "/settings",
+        };
+        if (map[k]) {
+          e.preventDefault();
+          navigate(map[k]);
+        }
+        return;
+      }
+      if (k === "g") {
+        gPending.current = now;
+        return;
+      }
+      if (k === "n") {
+        e.preventDefault();
+        const newRoutes = ["/orders", "/tasks", "/income", "/expenses", "/notes"];
+        const target = newRoutes.includes(pathname) ? pathname : "/orders";
+        navigate(`${target}?new=1`);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [navigate, pathname]);
   useReminders();
   const { localData, uploadLocal, discardLocal, status, online, error, pendingCount, conflicts, retrySync, resolveConflict } = useStore();
   const [busy, setBusy] = useState(false); const [hide, setHide] = useState(() => sessionStorage.getItem("ordinadeck:hide-import") === "1");
@@ -94,6 +136,34 @@ export function AppShell() {
           </motion.div>
         </main>
       </div>
+      
+      <Modal open={shortcutsOpen} onOpenChange={setShortcutsOpen} title="Keyboard shortcuts" description="Navigate and create records faster from anywhere.">
+        <div className="space-y-3 text-sm">
+          <div className="grid gap-2">
+            {[
+              ["Cmd / Ctrl + K", "Open Command Palette"],
+              ["?", "Show / hide this shortcuts guide"],
+              ["N", "Create new item on current page"],
+              ["G then D", "Go to Dashboard"],
+              ["G then O", "Go to Orders"],
+              ["G then T", "Go to Tasks"],
+              ["G then I", "Go to Income"],
+              ["G then E", "Go to Expenses"],
+              ["G then C", "Go to Clients"],
+              ["G then A", "Go to AI Assistant"],
+              ["G then S", "Go to Settings"],
+            ].map(([keys, desc]) => (
+              <div key={keys} className="flex items-center justify-between rounded-lg border bg-muted/30 px-3 py-2 text-xs">
+                <span className="text-fg">{desc}</span>
+                <kbd className="rounded border bg-surface px-2 py-0.5 font-mono text-[11px] font-semibold text-subtle">{keys}</kbd>
+              </div>
+            ))}
+          </div>
+          <div className="flex justify-end pt-1">
+            <Button size="sm" onClick={() => setShortcutsOpen(false)}>Close</Button>
+          </div>
+        </div>
+      </Modal>
       <MobileNav />
     </div>
   );

@@ -39,6 +39,7 @@ export interface Retainer {
   category: string;
   marketplace: string;
   status: "active" | "paused";
+  autoCreateOrder?: boolean;
 }
 
 export interface OrderPayment {
@@ -105,6 +106,18 @@ export interface WorkspaceExtras {
   orderPayments: OrderPayment[];
   quotes: Quote[];
   attachments: AttachmentItem[];
+}
+
+const AUTO_RET_KEY = "ordinadeck:auto-retainers:v1";
+function getAutoRetainerMap(): Record<string, boolean> {
+  try { return JSON.parse(localStorage.getItem(AUTO_RET_KEY) || "{}"); } catch { return {}; }
+}
+function setAutoRetainerFlag(id: string, val: boolean) {
+  try {
+    const map = getAutoRetainerMap();
+    if (val) map[id] = true; else delete map[id];
+    localStorage.setItem(AUTO_RET_KEY, JSON.stringify(map));
+  } catch {}
 }
 
 const storageKey = (userId: string | null) =>
@@ -470,6 +483,7 @@ export function ExtrasProvider({ children }: { children: ReactNode }) {
       },
       addRetainer: (r) => {
         const created: Retainer = { ...r, id: uid() };
+        if (created.autoCreateOrder) setAutoRetainerFlag(created.id, true);
         setExtras((s) => ({ ...s, retainers: [created, ...s.retainers] }));
         const uid_ = uidRef.current;
         if (cloudEnabled && supabase && uid_) {
@@ -480,6 +494,7 @@ export function ExtrasProvider({ children }: { children: ReactNode }) {
         }
       },
       updateRetainer: (id, patch) => {
+        if (patch.autoCreateOrder !== undefined) setAutoRetainerFlag(id, !!patch.autoCreateOrder);
         setExtras((s) => ({ ...s, retainers: s.retainers.map((r) => (r.id === id ? { ...r, ...patch } : r)) }));
         const uid_ = uidRef.current;
         if (cloudEnabled && supabase && uid_) {
@@ -498,6 +513,7 @@ export function ExtrasProvider({ children }: { children: ReactNode }) {
         }
       },
       removeRetainer: (id) => {
+        setAutoRetainerFlag(id, false);
         setExtras((s) => ({ ...s, retainers: s.retainers.filter((r) => r.id !== id) }));
         const uid_ = uidRef.current;
         if (cloudEnabled && supabase && uid_) {

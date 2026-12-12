@@ -11,13 +11,17 @@ import { ExpenseForm, type ExpenseValues } from "@/components/finance/forms";
 import { BarList, MonthBars, StatCard, groupSum, vsLast } from "@/components/finance/parts";
 import { useStore } from "@/store/store";
 import { monthly, monthlySeries, sumMonth } from "@/store/metrics";
+import { useExtras } from "@/lib/workspaceExtras";
+import { toastUndoDelete } from "@/lib/undo";
 import { money } from "@/lib/utils";
 import type { Expense } from "@/store/types";
 
 export default function Expenses() {
   const { data, add, update, remove } = useStore();
+  const { uploadAttachment } = useExtras();
   const [params, setParams] = useSearchParams();
   const [form, setForm] = useState<Expense | "new" | null>(null);
+  const [pendingReceipt, setPendingReceipt] = useState<File | null>(null);
   const c = data.settings.currency;
   useEffect(() => { if (params.get("new")) { setForm("new"); setParams({}, { replace: true }); } }, [params, setParams]);
 
@@ -39,13 +43,25 @@ export default function Expenses() {
   ];
   function save(v: ExpenseValues) {
     const rec = { ...v, cycle: v.recurring ? v.cycle : undefined };
-    if (form && form !== "new") { update("expenses", form.id, rec); toast.success("Expense updated"); } else { add("expenses", rec); toast.success("Expense added"); }
+    let targetId: string;
+    if (form && form !== "new") {
+      update("expenses", form.id, rec);
+      targetId = form.id;
+      toast.success("Expense updated");
+    } else {
+      targetId = add("expenses", rec);
+      toast.success("Expense added");
+    }
+    if (pendingReceipt) {
+      void uploadAttachment("expense", targetId, pendingReceipt).catch(() => {});
+      setPendingReceipt(null);
+    }
     setForm(null);
   }
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between"><p className="text-sm text-subtle">Business costs, tools and overheads.</p>
-        <Button variant="primary" size="sm" onClick={() => setForm("new")}><Plus className="h-4 w-4" />Add expense</Button></div>
+        <Button variant="primary" size="sm" onClick={() => { setPendingReceipt(null); setForm("new"); }}><Plus className="h-4 w-4" />Add expense</Button></div>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="This month" value={money(s.cur, c)} sub={vsLast(s.cur, s.prev)} tone="text-danger" />
         <StatCard label="Last month" value={money(s.prev, c)} />
@@ -60,10 +76,17 @@ export default function Expenses() {
       <RecordList rows={data.expenses} cols={cols} defaultSort={{ key: "date", dir: -1 }} dateOf={(r) => r.date}
         text={(r) => `${r.category} ${r.method} ${r.notes}`}
         filters={[{ label: "Category", get: (r) => r.category }, { label: "Method", get: (r) => r.method }, { label: "Type", get: (r) => (r.recurring ? "Recurring" : "One-time") }]}
-        onEdit={setForm} onDelete={(r) => { remove("expenses", r.id); toast.success("Expense deleted"); }}
+        onEdit={(r) => { setPendingReceipt(null); setForm(r); }}
+        onDelete={(r) => {
+          remove("expenses", r.id);
+          toastUndoDelete(`Deleted ${money(r.amount, r.currency)} expense`, () => {
+            const { id: _id, ...rest } = r;
+            add("expenses", rest);
+          });
+        }}
         empty={{ icon: Wallet, title: "No expenses recorded", hint: "Track software, equipment and other costs to see your real profit." }} />
-      <Modal open={!!form} onOpenChange={(o) => !o && setForm(null)} title={form === "new" ? "Add expense" : "Edit expense"}>
-        {form && <div className="space-y-4"><ExpenseForm initial={form === "new" ? undefined : form} onSubmit={save} onCancel={() => setForm(null)} />{form !== "new" && <AttachmentSection entityType="expense" entityId={form.id} label="Receipts" />}</div>}</Modal>
+      <Modal open={!!form} onOpenChange={(o) => { if (!o) { setForm(null); setPendingReceipt(null); } }} title={form === "new" ? "Add expense" : "Edit expense"}>
+        {form && <div className="space-y-4"><ExpenseForm initial={form === "new" ? undefined : form} onSubmit={save} onCancel={() => { setForm(null); setPendingReceipt(null); }} onReceiptFile={setPendingReceipt} />{form !== "new" && <AttachmentSection entityType="expense" entityId={form.id} label="Receipts" />}</div>}</Modal>
     </div>
   );
 }

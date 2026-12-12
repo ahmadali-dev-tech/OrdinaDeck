@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { format, parseISO } from "date-fns";
 import { toast } from "sonner";
+import { toastUndoDelete } from "@/lib/undo";
 import { ArrowLeft, Bold, Heading2, Italic, Link2, List, ListOrdered, Pin, PinOff, Plus, Quote, RemoveFormatting, Search, StickyNote, Trash2, Underline } from "lucide-react";
 import { Button, EmptyState, Input, ctl } from "@/components/ui/primitives";
 import { Modal } from "@/components/ui/dialog";
@@ -88,7 +89,7 @@ export default function Notes() {
       <Modal open={!!del} onOpenChange={(o) => !o && setDel(null)} title="Delete this note?">
         <p className="text-sm text-subtle">"{del?.title || "Untitled"}" will be permanently removed.</p>
         <div className="mt-5 flex justify-end gap-2"><Button onClick={() => setDel(null)}>Cancel</Button>
-          <Button variant="primary" className="bg-danger" onClick={() => { if (del) { setSel(null); remove("notes", del.id); toast.success("Note deleted"); } setDel(null); }}>Delete</Button></div></Modal>
+          <Button variant="primary" className="bg-danger" onClick={() => { if (del) { const removed = del; setSel(null); remove("notes", removed.id); toastUndoDelete(`Deleted "${removed.title || "Untitled"}"`, () => { const { id: _id, ...rest } = removed; add("notes", rest); }); } setDel(null); }}>Delete</Button></div></Modal>
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis, type TooltipProps } from "recharts";
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, ComposedChart, Legend, Line, Pie, PieChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis, type TooltipProps } from "recharts";
 import { cn, money } from "@/lib/utils";
 
 export const PALETTE = ["hsl(var(--primary))", "hsl(var(--accent))", "hsl(var(--success))", "hsl(200 90% 55%)", "hsl(var(--danger))", "hsl(var(--subtle))"];
@@ -116,5 +116,45 @@ export function Sparkline({ values, color = "hsl(var(--primary))" }: { values: n
       <defs><linearGradient id={id} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={color} stopOpacity={0.4} /><stop offset="1" stopColor={color} stopOpacity={0} /></linearGradient></defs>
       <Area type="monotone" dataKey="v" stroke={color} strokeWidth={2} fill={`url(#${id})`} dot={false} isAnimationActive animationDuration={900} />
     </AreaChart></ResponsiveContainer></div>
+  );
+}
+
+
+/** Cumulative month-to-date actuals + projected end-of-month trajectory against a monthly target. */
+export function ForecastChart({
+  data,
+  target,
+  currency,
+  height = 240,
+}: {
+  data: { day: string; actual?: number | null; projected?: number | null }[];
+  target?: number;
+  currency: string;
+  height?: number;
+}) {
+  const id = useId().replace(/:/g, "");
+  return (
+    <div style={{ height }}>
+      <ResponsiveContainer>
+        <ComposedChart data={data} margin={{ top: 10, right: 12, left: 0, bottom: 0 }}>
+          <defs>
+            <linearGradient id={`${id}-act`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="hsl(var(--primary))" stopOpacity={0.35} />
+              <stop offset="100%" stopColor="hsl(var(--primary))" stopOpacity={0} />
+            </linearGradient>
+          </defs>
+          <CartesianGrid vertical={false} strokeDasharray="3 6" stroke="hsl(var(--border))" />
+          <XAxis dataKey="day" {...axis} interval="preserveStartEnd" />
+          <YAxis {...axis} width={48} tickFormatter={(v) => (Math.abs(v) >= 1000 ? `${(v / 1000).toFixed(v % 1000 ? 1 : 0)}k` : String(v))} />
+          <Tooltip content={<ChartTip currency={currency} />} />
+          <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />
+          {target && target > 0 ? (
+            <ReferenceLine y={target} stroke="hsl(var(--success))" strokeDasharray="4 4" label={{ value: `Target: ${money(target, currency)}`, position: "insideTopRight", fill: "hsl(var(--success))", fontSize: 11 }} />
+          ) : null}
+          <Area type="monotone" dataKey="actual" name="Actual (MTD)" stroke="hsl(var(--primary))" strokeWidth={2.5} fill={`url(#${id}-act)`} connectNulls={false} dot={false} />
+          <Line type="monotone" dataKey="projected" name="Projected pace" stroke="hsl(var(--accent))" strokeWidth={2.2} strokeDasharray="5 5" dot={false} connectNulls />
+        </ComposedChart>
+      </ResponsiveContainer>
+    </div>
   );
 }

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { addMonths, addWeeks, addYears, differenceInCalendarDays, format, parseISO } from "date-fns";
 import { toast } from "sonner";
+import { toastUndoDelete } from "@/lib/undo";
 import { Ban, CreditCard, Plus, RefreshCw, RotateCcw } from "lucide-react";
 import { Badge, Button, Card } from "@/components/ui/primitives";
 import { Modal } from "@/components/ui/dialog";
@@ -69,7 +70,7 @@ export default function Subscriptions() {
           <Button variant="ghost" size="iconSm" aria-label={r.status === "active" ? "Cancel subscription" : "Reactivate"} title={r.status === "active" ? "Cancel subscription" : "Reactivate"}
             onClick={() => { update("subscriptions", r.id, { status: r.status === "active" ? "cancelled" : "active" }); toast.success(r.status === "active" ? "Subscription cancelled" : "Subscription reactivated"); }}>
             {r.status === "active" ? <Ban className="h-3.5 w-3.5" /> : <RotateCcw className="h-3.5 w-3.5" />}</Button></>}
-        onEdit={setForm} onDelete={(r) => { remove("subscriptions", r.id); toast.success("Subscription deleted"); }}
+        onEdit={setForm} onDelete={(r) => { remove("subscriptions", r.id); toastUndoDelete(`Deleted "${r.name}"`, () => { const { id: _id, ...rest } = r; add("subscriptions", rest); }); }}
         deleteNote="This removes the subscription. Past expense records stay."
         empty={{ icon: CreditCard, title: "No subscriptions yet", hint: "Add services like Figma or Adobe to track monthly and annual spend." }} />
       <Modal open={!!form} onOpenChange={(o) => !o && setForm(null)} title={form === "new" ? "Add subscription" : "Edit subscription"}>

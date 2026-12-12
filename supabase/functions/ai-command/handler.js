@@ -148,6 +148,56 @@ function limited(user) {
   return false;
 }
 
+
+const RECEIPT_CATS = ["Software", "Equipment", "Internet", "Marketing", "Taxes", "Travel", "Office", "Subscriptions", "Other"];
+async function handleReceiptScan(body, key) {
+  const img = body?.image;
+  if (!img || typeof img.data !== "string" || !/^image\/(jpeg|jpg|png|webp|gif)$/i.test(img.mimeType || "")) {
+    return json(400, { error: "Invalid receipt image payload." });
+  }
+  const baseCurrency = /^[A-Z]{3}$/.test(body?.currency) ? body.currency : "USD";
+  const today = /^\d{4}-\d{2}-\d{2}$/.test(body?.today) ? body.today : new Date().toISOString().slice(0, 10);
+  const model = env("GEMINI_MODEL") || "gemini-3.5-flash-lite";
+  const prompt = `Extract expense details from this receipt image. Today is ${today}. Default currency if not visible: ${baseCurrency}.
+Return ONLY valid JSON with these keys (omit unknown ones):
+{"amount": number, "currency": "3-letter ISO code", "category": "one of: ${RECEIPT_CATS.join(", ")}", "date": "YYYY-MM-DD", "method": "Card|Bank transfer|Cash|PayPal|Other", "merchant": "short store/vendor name", "notes": "short summary of items"}`;
+  let upstream;
+  try {
+    upstream = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+      method: "POST", signal: AbortSignal.timeout(30000),
+      headers: { "content-type": "application/json", "x-goog-api-key": key },
+      body: JSON.stringify({
+        contents: [{
+          role: "user",
+          parts: [
+            { text: prompt },
+            { inlineData: { mimeType: img.mimeType === "image/jpg" ? "image/jpeg" : img.mimeType, data: img.data } },
+          ],
+        }],
+        generationConfig: { maxOutputTokens: 400, responseMimeType: "application/json" },
+      }),
+    });
+  } catch {
+    return json(504, { error: "Receipt scan timed out. Please try again." });
+  }
+  if (!upstream.ok) return json(502, { error: "Could not scan receipt image." });
+  const data = await upstream.json().catch(() => null);
+  const txt = data?.candidates?.[0]?.content?.parts?.map((p) => p?.text || "").join("") || "{}";
+  let parsed = {};
+  try { parsed = JSON.parse(txt.replace(/^```json\s*|```$/g, "").trim()); } catch { parsed = {}; }
+  const amt = Number(parsed.amount);
+  const receipt = {
+    ...(Number.isFinite(amt) && amt > 0 ? { amount: Math.round(amt * 100) / 100 } : {}),
+    ...(typeof parsed.currency === "string" && /^[A-Za-z]{3}$/.test(parsed.currency) ? { currency: parsed.currency.toUpperCase() } : {}),
+    ...(typeof parsed.category === "string" && parsed.category.trim() ? { category: parsed.category.trim().slice(0, 60) } : {}),
+    ...(typeof parsed.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(parsed.date) ? { date: parsed.date } : {}),
+    ...(typeof parsed.method === "string" && ["Card", "Bank transfer", "Cash", "PayPal", "Other"].includes(parsed.method) ? { method: parsed.method } : {}),
+    ...(typeof parsed.merchant === "string" && parsed.merchant.trim() ? { merchant: parsed.merchant.trim().slice(0, 80) } : {}),
+    ...(typeof parsed.notes === "string" && parsed.notes.trim() ? { notes: parsed.notes.trim().slice(0, 300) } : {}),
+  };
+  return json(200, { receipt });
+}
+
 export async function handler(req) {
   const origin = req.headers.get("origin") || "*";
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(origin) });
@@ -161,7 +211,8 @@ export async function handler(req) {
   if (limited(who.user)) return json(429, { error: "You're sending commands too quickly. Please wait a moment." });
 
   let body;
-  try { const raw = await req.text(); if (raw.length > 60000) return json(413, { error: "Request too large" }); body = JSON.parse(raw); } catch { return json(400, { error: "Invalid JSON" }); }
+  try { const raw = await req.text(); if (raw.length > 5500000) return json(413, { error: "Request too large" }); body = JSON.parse(raw); if (body?.mode !== "receipt" && raw.length > 60000) return json(413, { error: "Request too large" }); } catch { return json(400, { error: "Invalid JSON" }); }
+  if (body?.mode === "receipt") return await handleReceiptScan(body, key);
   const msgs = Array.isArray(body?.messages) ? body.messages.slice(-20) : [];
   const c = body?.context ?? {};
   if (!msgs.length || msgs.some((m) => !["user", "assistant"].includes(m?.role) || typeof m?.content !== "string" || m.content.length > 4000)) return json(400, { error: "Invalid messages" });

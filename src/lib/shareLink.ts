@@ -1,5 +1,18 @@
+export interface ShareMilestone {
+  label: string;
+  amount: number;
+  paidDate: string;
+}
+
+export interface ShareFileItem {
+  name: string;
+  size: number;
+  mimeType: string;
+  url?: string;
+}
+
 export interface ShareDocumentPayload {
-  kind: "invoice" | "quote";
+  kind: "invoice" | "quote" | "portal";
   number: string;
   title: string;
   client: string;
@@ -12,6 +25,16 @@ export interface ShareDocumentPayload {
   dueDate?: string;
   status: string;
   notes?: string;
+  // Client Portal extensions
+  orderStatus?: string;
+  paymentStatus?: string;
+  marketplace?: string;
+  paidAmount?: number;
+  remainingAmount?: number;
+  clientCompany?: string;
+  clientEmail?: string;
+  milestones?: ShareMilestone[];
+  files?: ShareFileItem[];
 }
 
 export function buildShareUrl(payload: ShareDocumentPayload): string {
