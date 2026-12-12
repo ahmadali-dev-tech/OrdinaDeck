@@ -3,13 +3,14 @@ import { useSearchParams } from "react-router-dom";
 import { format, parseISO } from "date-fns";
 import { toast } from "sonner";
 import { Bell, CheckSquare, ChevronLeft, ChevronRight, Clock, KanbanSquare, List, Pencil, Play, Plus, Search, Square, Trash2 } from "lucide-react";
-import { Badge, Button, Card, EmptyState, Input } from "@/components/ui/primitives";
+import { Badge, Button, Card, EmptyState, Input, Checkbox, Segmented } from "@/components/ui/primitives";
 import { Modal } from "@/components/ui/dialog";
 import { TaskForm, type TaskValues } from "@/components/finance/taskform";
 import { cn } from "@/lib/utils";
 import { useStore } from "@/store/store";
 import { formatDuration, useExtras } from "@/lib/workspaceExtras";
 import type { Task } from "@/store/types";
+import { sel } from "@/components/ui/form";
 import { eventTypeKey, getEventTypeOptions } from "@/lib/eventTypes";
 
 type Tab = "all" | "today" | "upcoming" | "overdue" | "completed";
@@ -103,12 +104,12 @@ export default function Tasks() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <form onSubmit={quickAdd} className="flex min-w-[260px] flex-1 gap-2">
-          <Input placeholder="Quick add a task and press Enter…" value={quick} onChange={(e) => setQuick(e.target.value)} />
-          <select aria-label="Task type" className="h-9 rounded-md border bg-surface px-2 text-sm" value={quickKind} onChange={(e) => setQuickKind(e.target.value as "work" | "personal")}><option value="work">work</option><option value="personal">personal</option></select>
+          <Input className="h-9" placeholder="Quick add a task and press Enter…" value={quick} onChange={(e) => setQuick(e.target.value)} />
+          <Segmented id="quick-kind" size="sm" value={quickKind} onChange={(v) => setQuickKind(v)} options={[["work", "Work"], ["personal", "Personal"]]} />
         </form>
-        <div className="inline-flex rounded-md border bg-surface p-0.5">
+        <div className="inline-flex h-9 items-center rounded-xl border bg-surface p-0.5">
           {([["list", List, "List view"], ["board", KanbanSquare, "Board view"]] as const).map(([id, I, l]) => (
-            <button key={id} aria-label={l} aria-pressed={view === id} onClick={() => setView(id)} className={cn("rounded p-1.5", view === id ? "bg-primary text-primary-fg" : "text-subtle hover:text-fg")}><I className="h-4 w-4" /></button>))}</div>
+            <button key={id} aria-label={l} aria-pressed={view === id} onClick={() => setView(id)} className={cn("flex h-8 w-8 items-center justify-center rounded-lg", view === id ? "bg-primary text-primary-fg" : "text-subtle hover:text-fg")}><I className="h-4 w-4" /></button>))}</div>
         <Button variant="primary" size="sm" onClick={() => setForm("new")}><Plus className="h-4 w-4" />New task</Button>
       </div>
       {perm === "default" && <p className="text-xs text-subtle">Reminders appear in the app while it's open. <button className="text-primary underline" onClick={async () => setPerm(await Notification.requestPermission())}>Enable browser notifications</button> to get them as system alerts too.</p>}
@@ -116,11 +117,11 @@ export default function Tasks() {
       <Card>
         <div className="flex flex-wrap items-center gap-2 border-b p-3">
           {view === "list" && <div className="flex gap-1 overflow-x-auto" role="tablist">{TABS.map((t) => (
-            <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)} className={cn("whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-medium", tab === t.id ? "bg-primary-soft text-primary" : "text-subtle hover:bg-muted")}>{t.label} <span className="opacity-70">{counts[t.id]}</span></button>))}</div>}
-          <div className="relative ml-auto min-w-[160px]"><Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-subtle" /><Input className="pl-9" placeholder="Search…" value={q} onChange={(e) => setQ(e.target.value)} /></div>
-          <select aria-label="Type filter" className="h-9 rounded-md border bg-surface px-2 text-sm" value={kind} onChange={(e) => setKind(e.target.value)}><option value="">All types</option><option>work</option><option>personal</option></select>
-          <select aria-label="Priority filter" className="h-9 rounded-md border bg-surface px-2 text-sm" value={prio} onChange={(e) => setPrio(e.target.value)}><option value="">Any priority</option><option>high</option><option>medium</option><option>low</option></select>
-          <select aria-label="Category filter" className="h-9 rounded-md border bg-surface px-2 text-sm" value={cat} onChange={(e) => setCat(e.target.value)}><option value="">All categories</option>{[...new Set(data.tasks.map((t) => t.category))].sort().map((c) => <option key={c}>{c}</option>)}</select>
+            <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)} className={cn("whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-medium", tab === t.id ? "bg-primary-soft text-primary" : "text-subtle hover:bg-muted")}>{t.label} <span className="opacity-70">{counts[t.id]}</span></button>))}</div>}
+          <div className="relative ml-auto min-w-[160px]"><Search className="pointer-events-none absolute left-3 top-[9px] h-[18px] w-[18px] text-subtle" /><Input className="h-9 pl-9" placeholder="Search…" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+          <Segmented id="tf-kind" size="sm" value={kind} onChange={setKind} options={[["", "All"], ["work", "Work"], ["personal", "Personal"]]} />
+          <Segmented id="tf-prio" size="sm" value={prio} onChange={setPrio} options={[["", "Any"], ["high", "High"], ["medium", "Medium"], ["low", "Low"]]} />
+          <select aria-label="Category filter" className={cn(sel, "h-9 w-auto")} value={cat} onChange={(e) => setCat(e.target.value)}><option value="">All categories</option>{[...new Set(data.tasks.map((t) => t.category))].sort().map((c) => <option key={c}>{c}</option>)}</select>
           {filtered && <Button size="sm" variant="ghost" onClick={() => { setQ(""); setKind(""); setPrio(""); setCat(""); }}>Clear</Button>}
         </div>
 
@@ -129,16 +130,16 @@ export default function Tasks() {
         ) : (
           <ul className="divide-y">{list.map((t) => (
             <li key={t.id} className="flex items-center gap-3 px-4 py-3">
-              <input type="checkbox" className="h-4 w-4 shrink-0" checked={t.done} onChange={() => toggle(t)} aria-label={`Mark "${t.title}" ${t.done ? "not done" : "done"}`} />
+              <Checkbox checked={t.done} onChange={() => toggle(t)} aria-label={`Mark "${t.title}" ${t.done ? "not done" : "done"}`} />
               <div className="min-w-0 flex-1"><p className={cn("truncate font-medium", t.done && "text-subtle line-through")}>{t.title}</p>{meta(t)}</div>
               {!t.done && (
-                <Button variant="ghost" size="icon" className={cn("h-8 w-8", isTimerOn(t.id) && "text-primary bg-primary-soft")} aria-label={isTimerOn(t.id) ? "Stop timer" : "Start timer"} title={isTimerOn(t.id) ? "Stop timer" : "Start timer"}
+                <Button variant="ghost" size="iconSm" className={cn(isTimerOn(t.id) && "text-primary bg-primary-soft")} aria-label={isTimerOn(t.id) ? "Stop timer" : "Start timer"} title={isTimerOn(t.id) ? "Stop timer" : "Start timer"}
                   onClick={() => handleTimerClick(t)}>
                   {isTimerOn(t.id) ? <Square className="h-3.5 w-3.5 fill-current" /> : <Play className="h-3.5 w-3.5" />}
                 </Button>
               )}
-              <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Edit" onClick={() => setForm(t)}><Pencil className="h-3.5 w-3.5" /></Button>
-              <Button variant="ghost" size="icon" className="h-8 w-8 text-danger" aria-label="Delete" onClick={() => setDel(t)}><Trash2 className="h-3.5 w-3.5" /></Button>
+              <Button variant="ghost" size="iconSm" aria-label="Edit" onClick={() => setForm(t)}><Pencil className="h-3.5 w-3.5" /></Button>
+              <Button variant="ghost" size="iconSm" className="text-danger" aria-label="Delete" onClick={() => setDel(t)}><Trash2 className="h-3.5 w-3.5" /></Button>
             </li>))}</ul>
         )) : (
           <div className="grid gap-3 p-3 md:grid-cols-3">{COLS.map((col, ci) => {
@@ -152,17 +153,17 @@ export default function Tasks() {
                     <p className={cn("text-sm font-medium", t.done && "text-subtle line-through")}>{t.title}</p><div className="mt-1">{meta(t)}</div>
                     <div className="mt-2 flex items-center justify-between">
                       <div className="flex">
-                        <Button variant="ghost" size="icon" className="h-7 w-7" disabled={ci === 0} aria-label="Move left" onClick={() => move(t, COLS[ci - 1].id)}><ChevronLeft className="h-3.5 w-3.5" /></Button>
-                        <Button variant="ghost" size="icon" className="h-7 w-7" disabled={ci === 2} aria-label="Move right" onClick={() => move(t, COLS[ci + 1].id)}><ChevronRight className="h-3.5 w-3.5" /></Button></div>
+                        <Button variant="ghost" size="iconSm" disabled={ci === 0} aria-label="Move left" onClick={() => move(t, COLS[ci - 1].id)}><ChevronLeft className="h-3.5 w-3.5" /></Button>
+                        <Button variant="ghost" size="iconSm" disabled={ci === 2} aria-label="Move right" onClick={() => move(t, COLS[ci + 1].id)}><ChevronRight className="h-3.5 w-3.5" /></Button></div>
                       <div className="flex">
                         {!t.done && (
-                          <Button variant="ghost" size="icon" className={cn("h-7 w-7", isTimerOn(t.id) && "text-primary bg-primary-soft")} aria-label={isTimerOn(t.id) ? "Stop timer" : "Start timer"}
+                          <Button variant="ghost" size="iconSm" className={cn(isTimerOn(t.id) && "text-primary bg-primary-soft")} aria-label={isTimerOn(t.id) ? "Stop timer" : "Start timer"}
                             onClick={() => handleTimerClick(t)}>
                             {isTimerOn(t.id) ? <Square className="h-3 w-3 fill-current" /> : <Play className="h-3 w-3" />}
                           </Button>
                         )}
-                        <Button variant="ghost" size="icon" className="h-7 w-7" aria-label="Edit" onClick={() => setForm(t)}><Pencil className="h-3.5 w-3.5" /></Button>
-                        <Button variant="ghost" size="icon" className="h-7 w-7 text-danger" aria-label="Delete" onClick={() => setDel(t)}><Trash2 className="h-3.5 w-3.5" /></Button></div>
+                        <Button variant="ghost" size="iconSm" aria-label="Edit" onClick={() => setForm(t)}><Pencil className="h-3.5 w-3.5" /></Button>
+                        <Button variant="ghost" size="iconSm" className="text-danger" aria-label="Delete" onClick={() => setDel(t)}><Trash2 className="h-3.5 w-3.5" /></Button></div>
                     </div></div>))}
                   {items.length === 0 && <p className="py-6 text-center text-xs text-subtle">Drop tasks here</p>}</div>
               </div>);

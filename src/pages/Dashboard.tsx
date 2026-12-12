@@ -2,14 +2,14 @@ import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { format, getDaysInMonth, parseISO } from "date-fns";
 import { Sparkles, BarChart3, Briefcase, CheckCheck, CheckSquare, Clock3, CreditCard, Inbox, PiggyBank, Receipt, StickyNote, TrendingDown, TrendingUp, Wallet, AlertTriangle, ArrowDownLeft, ArrowUpRight, Plus } from "lucide-react";
-import { Badge, Button, Card, EmptyState, Segmented } from "@/components/ui/primitives";
+import { Badge, Button, Card, EmptyState, Segmented, ctl } from "@/components/ui/primitives";
 import { AreaGlow, Donut, GradientBars, Gauge } from "@/components/charts/charts";
 import { BrandIcon, BrandName } from "@/components/ui/BrandIcon";
 import { Section, Stat } from "@/components/dashboard/widgets";
 import { useStore } from "@/store/store";
 import { compute, type Period } from "@/store/metrics";
 import { useExtras } from "@/lib/workspaceExtras";
-import { money } from "@/lib/utils";
+import { money, cn } from "@/lib/utils";
 import { sampleData } from "@/lib/sample";
 import type { Data } from "@/store/types";
 import { toast } from "sonner";
@@ -217,7 +217,7 @@ function NamePrompt({ onSave }: { onSave: (n: string) => void }) {
   return (
     <form className="flex flex-wrap items-center gap-2 rounded-2xl border border-primary/20 bg-primary-soft px-4 py-3" onSubmit={(e) => { e.preventDefault(); if (v.trim()) onSave(v.trim()); }}>
       <span className="text-sm">What should we call you?</span>
-      <input value={v} onChange={(e) => setV(e.target.value)} placeholder="Your name" className="h-9 rounded-xl border bg-surface px-3 text-sm outline-none focus:ring-4 focus:ring-primary/15" />
+      <input value={v} onChange={(e) => setV(e.target.value)} placeholder="Your name" className={cn(ctl, "h-9")} />
       <Button size="sm" variant="primary" type="submit" disabled={!v.trim()}>Save</Button>
     </form>
   );

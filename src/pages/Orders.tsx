@@ -4,7 +4,7 @@ import { useSearchParams } from "react-router-dom";
 import { format, parseISO, startOfDay } from "date-fns";
 import { toast } from "sonner";
 import { ArrowDown, ArrowUp, Briefcase, ChevronLeft, ChevronRight, Clock, FileText, Mail, MessageCircle, Pencil, Play, Plus, Search, Square, Trash2 } from "lucide-react";
-import { Badge, Button, Card, EmptyState, Input } from "@/components/ui/primitives";
+import { Badge, Button, Card, EmptyState, Input, Checkbox, Segmented } from "@/components/ui/primitives";
 import { Modal } from "@/components/ui/dialog";
 import { SendEmailModal } from "@/components/ui/SendEmailModal";
 import { OrderForm, type OrderValues } from "@/components/orders/OrderForm";
@@ -16,8 +16,9 @@ import { useStore } from "@/store/store";
 import { calcFee } from "@/lib/fees";
 import { convertAmount } from "@/lib/currency";
 import { formatDuration, useExtras } from "@/lib/workspaceExtras";
-import { money } from "@/lib/utils";
+import { money, cn } from "@/lib/utils";
 import type { Delivery, Order } from "@/store/types";
+import { sel } from "@/components/ui/form";
 
 const TABS: { id: "all" | Delivery; label: string }[] = [
   { id: "all", label: "All" }, { id: "active", label: "Active" }, { id: "pending", label: "Pending" },
@@ -141,17 +142,16 @@ export default function Orders() {
           <div className="flex gap-1 overflow-x-auto" role="tablist">
             {TABS.map((t) => (
               <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}
-                className={"whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-medium " + (tab === t.id ? "bg-primary-soft text-primary" : "text-subtle hover:bg-muted")}>{t.label} <span className="opacity-70">{counts[t.id]}</span></button>
+                className={"whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-medium " + (tab === t.id ? "bg-primary-soft text-primary" : "text-subtle hover:bg-muted")}>{t.label} <span className="opacity-70">{counts[t.id]}</span></button>
             ))}
           </div>
           <Button variant="primary" size="sm" className="ml-auto" onClick={() => setForm("new")}><Plus className="h-4 w-4" />New order</Button>
         </div>
         <div className="flex flex-wrap gap-2 border-b p-3">
-          <div className="relative min-w-[180px] flex-1"><Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-subtle" /><Input className="pl-9" placeholder="Search title, client, platform…" value={q} onChange={(e) => setQ(e.target.value)} /></div>
-          <select aria-label="Marketplace filter" className="h-9 rounded-md border bg-surface px-3 text-sm" value={mp} onChange={(e) => setMp(e.target.value)}>
+          <div className="relative min-w-[180px] flex-1"><Search className="pointer-events-none absolute left-3 top-[9px] h-[18px] w-[18px] text-subtle" /><Input className="h-9 pl-9" placeholder="Search title, client, platform…" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+          <select aria-label="Marketplace filter" className={cn(sel, "h-9 w-auto")} value={mp} onChange={(e) => setMp(e.target.value)}>
             <option value="">All marketplaces</option>{[...new Set([...data.settings.marketplaces.map((m) => m.name), ...data.orders.map((o) => o.marketplace)])].map((m) => <option key={m}>{m}</option>)}</select>
-          <select aria-label="Payment filter" className="h-9 rounded-md border bg-surface px-3 text-sm" value={pay} onChange={(e) => setPay(e.target.value)}>
-            <option value="">Any payment</option>{["unpaid", "partial", "paid"].map((p) => <option key={p}>{p}</option>)}</select>
+          <Segmented id="ord-pay-filter" size="sm" value={pay} onChange={setPay} options={[["", "Any"], ["unpaid", "Unpaid"], ["partial", "Partial"], ["paid", "Paid"]]} />
           {filtered && <Button size="sm" variant="ghost" onClick={() => { setQ(""); setMp(""); setPay(""); }}>Clear</Button>}
         </div>
 
@@ -256,14 +256,11 @@ export default function Orders() {
                   toast.success("Milestone recorded");
                 }}>
                   <div className="flex gap-1.5">
-                    <Input placeholder="e.g. 50% Deposit" className="h-8 flex-1 text-xs" value={msLabel} onChange={(e) => setMsLabel(e.target.value)} />
-                    <Input type="number" step="0.01" min="0.01" placeholder="Amount" className="h-8 w-24 text-xs" value={msAmt} onChange={(e) => setMsAmt(e.target.value)} required />
+                    <Input placeholder="e.g. 50% Deposit" className="h-9 flex-1 text-xs" value={msLabel} onChange={(e) => setMsLabel(e.target.value)} />
+                    <Input type="number" step="0.01" min="0.01" placeholder="Amount" className="h-9 w-24 text-xs" value={msAmt} onChange={(e) => setMsAmt(e.target.value)} required />
                     <Button size="sm" type="submit" disabled={!msAmt}>Add</Button>
                   </div>
-                  <label className="flex items-center gap-1.5 text-[11px] text-subtle">
-                    <input type="checkbox" className="h-3.5 w-3.5" checked={msRecordInc} onChange={(e) => setMsRecordInc(e.target.checked)} />
-                    Also log in Income
-                  </label>
+                  <Checkbox label="Also log in Income" labelClassName="text-[11px] text-subtle" checked={msRecordInc} onChange={(e) => setMsRecordInc(e.target.checked)} />
                 </form>
               )}
             </div>
@@ -275,14 +272,14 @@ export default function Orders() {
             </dl>
             {view.description && <div><p className="text-xs text-subtle">Description</p><p className="whitespace-pre-wrap">{view.description}</p></div>}
             {view.notes && <div><p className="text-xs text-subtle">Notes</p><p className="whitespace-pre-wrap">{view.notes}</p></div>}
-            <div className="flex flex-wrap gap-2 border-t pt-4">
+            <div className="flex flex-wrap items-center gap-2 border-t pt-4">
+              <Button size="sm" className="mr-auto border-danger/30 text-danger hover:border-danger/50 hover:bg-danger/10 hover:text-danger" onClick={() => setDelId(view.id)}><Trash2 className="h-3.5 w-3.5" />Delete</Button>
               {view.delivery !== "completed" && view.delivery !== "cancelled" && <Button size="sm" onClick={() => quick(view, { delivery: "completed" })}>Mark completed</Button>}
               {view.payment !== "paid" && view.delivery !== "cancelled" && <Button size="sm" onClick={() => quick(view, { payment: "paid" })}>Mark paid</Button>}
               <Button size="sm" onClick={() => setInvoiceOrder(view)}><FileText className="h-3.5 w-3.5" />Invoice PDF</Button>
               <Button size="sm" onClick={() => { const cp = view.client ? extras.clientProfiles[view.client.trim().toLowerCase()] : undefined; openWhatsApp(cp?.phone, orderWhatsAppMessage(view, viewRemaining, data.settings.name)); }}><FaWhatsapp className="h-3.5 w-3.5 text-[#25D366]" />WhatsApp</Button>
               <Button size="sm" onClick={() => setEmailOrder({ order: view, remaining: viewRemaining })}><Mail className="h-3.5 w-3.5 text-primary" />Email</Button>
               <Button size="sm" onClick={() => { setForm(view); setViewId(null); }}><Pencil className="h-3.5 w-3.5" />Edit</Button>
-              <Button size="sm" className="text-danger" onClick={() => setDelId(view.id)}><Trash2 className="h-3.5 w-3.5" />Delete</Button>
             </div>
           </div>
         )}

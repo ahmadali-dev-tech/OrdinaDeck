@@ -3,12 +3,14 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { format } from "date-fns";
-import { Badge, Button, Input } from "@/components/ui/primitives";
+import { Badge, Button, Input, Segmented } from "@/components/ui/primitives";
+import { sel, ta } from "@/components/ui/form";
 import { CURRENCIES, calcFee } from "@/lib/fees";
-import { money } from "@/lib/utils";
+import { cn, money } from "@/lib/utils";
 import { useStore } from "@/store/store";
 import { useExtras } from "@/lib/workspaceExtras";
 import type { Order } from "@/store/types";
+import { modalActions } from "@/components/ui/dialog";
 
 export const orderSchema = z.object({
   title: z.string().trim().min(1, "Title is required").max(120),
@@ -26,9 +28,8 @@ export const orderSchema = z.object({
 }).refine((v) => !v.dueDate || v.dueDate >= v.orderDate, { message: "Due date can't be before the order date", path: ["dueDate"] });
 export type OrderValues = z.infer<typeof orderSchema>;
 
-const field = "space-y-1";
-const lbl = "text-xs font-medium text-subtle";
-const sel = "h-9 w-full rounded-md border bg-surface px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40";
+const field = "space-y-1.5";
+const lbl = "block text-xs font-medium text-subtle";
 const Err = ({ m }: { m?: string }) => (m ? <p className="text-xs text-danger" role="alert">{m}</p> : null);
 
 export function OrderForm({ initial, defaultClient, onSubmit, onCancel }: { initial?: Order; defaultClient?: string; onSubmit: (v: OrderValues) => void; onCancel: () => void }) {
@@ -74,10 +75,11 @@ export function OrderForm({ initial, defaultClient, onSubmit, onCancel }: { init
       <div className="grid gap-3 sm:grid-cols-2">
         <div className={field}><label className={lbl}>Client name</label><Input list="ordinadeck-client-list" placeholder="Select or type client name" {...register("client")} /><datalist id="ordinadeck-client-list">{clientSuggestions.map((name) => <option key={name} value={name} />)}</datalist></div>
         <div className={field}><label className={lbl}>Marketplace *</label>
-          <select className={sel} {...register("marketplace", { onChange: (e) => setValue("feePct", preset(e.target.value), { shouldValidate: true }) })}>
-            {names.map((m) => <option key={m.name}>{m.name}</option>)}</select><Err m={errors.marketplace?.message} /></div>
+          {names.length > 1
+            ? <select className={sel} {...register("marketplace", { onChange: (e) => setValue("feePct", preset(e.target.value), { shouldValidate: true }) })}>{names.map((m) => <option key={m.name}>{m.name}</option>)}</select>
+            : <Input readOnly tabIndex={-1} {...register("marketplace")} />}<Err m={errors.marketplace?.message} /></div>
       </div>
-      <div className={field}><label className={lbl}>Description</label><textarea rows={2} className={sel + " h-auto py-2"} {...register("description")} /></div>
+      <div className={field}><label className={lbl}>Description</label><textarea rows={2} className={ta} {...register("description")} /></div>
 
       <div className="rounded-lg border bg-muted/40 p-3">
         <div className="grid gap-3 sm:grid-cols-3">
@@ -96,12 +98,12 @@ export function OrderForm({ initial, defaultClient, onSubmit, onCancel }: { init
       <div className="grid gap-3 sm:grid-cols-2">
         <div className={field}><label className={lbl}>Order date *</label><Input type="date" {...register("orderDate")} /><Err m={errors.orderDate?.message} /></div>
         <div className={field}><label className={lbl}>Due date</label><Input type="date" {...register("dueDate")} /><Err m={errors.dueDate?.message} /></div>
-        <div className={field}><label className={lbl}>Delivery status</label><select className={sel} {...register("delivery")}>{["pending", "active", "completed", "cancelled"].map((s) => <option key={s} className="capitalize">{s}</option>)}</select></div>
-        <div className={field}><label className={lbl}>Payment status</label><select className={sel} {...register("payment")}>{["unpaid", "partial", "paid"].map((s) => <option key={s}>{s}</option>)}</select></div>
+        <div className={cn(field, "sm:col-span-2")}><label className={lbl}>Delivery status</label><Segmented id="ord-delivery" size="md" className="w-full [&>button]:flex-1" value={watch("delivery")} onChange={(v) => setValue("delivery", v, { shouldDirty: true })} options={[["pending", "Pending"], ["active", "Active"], ["completed", "Completed"], ["cancelled", "Cancelled"]]} /></div>
+        <div className={cn(field, "sm:col-span-2")}><label className={lbl}>Payment status</label><Segmented id="ord-payment" size="md" className="w-full [&>button]:flex-1" value={watch("payment")} onChange={(v) => setValue("payment", v, { shouldDirty: true })} options={[["unpaid", "Unpaid"], ["partial", "Partial"], ["paid", "Paid"]]} /></div>
       </div>
       <p className="text-xs text-subtle">Marking an order <b>paid</b> records its net earnings as income automatically.</p>
-      <div className={field}><label className={lbl}>Notes</label><textarea rows={2} className={sel + " h-auto py-2"} {...register("notes")} /></div>
-      <div className="flex justify-end gap-2 pt-1">
+      <div className={field}><label className={lbl}>Notes</label><textarea rows={2} className={ta} {...register("notes")} /></div>
+      <div className={modalActions}>
         <Button type="button" onClick={onCancel}>Cancel</Button>
         <Button type="submit" variant="primary" disabled={isSubmitting}>{initial ? "Save changes" : "Create order"}</Button>
       </div>

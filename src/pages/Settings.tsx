@@ -11,6 +11,8 @@ import {
   Mail,
 } from "lucide-react";
 import { Card, Input, Button, Badge } from "@/components/ui/primitives";
+import { sel } from "@/components/ui/form";
+import { cn } from "@/lib/utils";
 import { useStore } from "@/store/store";
 import { useExtras } from "@/lib/workspaceExtras";
 import { sendEmail } from "@/lib/email";
@@ -104,7 +106,7 @@ function NotificationSoundRow() {
       <div className="flex flex-wrap items-center gap-2">
         <select
           aria-label="Notification sound tone"
-          className="h-9 rounded-xl border border-border bg-surface px-2.5 text-xs font-semibold outline-none focus:ring-2 focus:ring-primary/20"
+          className={cn(sel, "h-9 w-auto text-xs font-semibold")}
           value={choice}
           disabled={!enabled}
           onChange={(e) => {
@@ -651,7 +653,7 @@ function ExportSection() {
             <Download className="h-3.5 w-3.5" />
             Download backup
           </Button>
-          <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-surface px-3 text-xs font-semibold hover:bg-muted">
+          <label className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-surface px-3 text-xs font-semibold hover:bg-muted">
             <Upload className="h-3.5 w-3.5 text-primary" />
             Restore JSON
             <input
@@ -698,13 +700,31 @@ export default function Settings() {
   const [testingTg, setTestingTg] = useState(false);
   const [newMarketplace, setNewMarketplace] = useState("");
   const sections = useMemo(() => [
-    { id: "profile", label: "Profile & Account", icon: UserRound },
-    { id: "preferences", label: "Preferences", icon: SlidersHorizontal },
-    { id: "marketplaces", label: "Marketplace Fees", icon: Store },
-    { id: "notifications", label: "Telegram & Alerts", icon: Bell },
-    { id: "integrations", label: "Integrations", icon: Bot },
-    { id: "data", label: "Data & Privacy", icon: Database },
+    { id: "profile", label: "Profile & Account", short: "Profile", icon: UserRound },
+    { id: "preferences", label: "Appearance & Preferences", short: "Appearance", icon: SlidersHorizontal },
+    { id: "marketplaces", label: "Business & Marketplaces", short: "Business", icon: Store },
+    { id: "email", label: "Email & Account Mail", short: "Email", icon: Mail },
+    { id: "notifications", label: "Telegram & WhatsApp Alerts", short: "Alerts", icon: Bell },
+    { id: "agent", label: "WhatsApp AI Agent", short: "AI Agent", icon: Bot },
+    { id: "data", label: "Data Export & Privacy", short: "Data & Privacy", icon: Database },
   ], []);
+
+  // Highlight the section currently under the top of the scroll area.
+  const navLock = useRef(0);
+  useEffect(() => {
+    const els = sections.map((x) => document.getElementById(`settings-${x.id}`)).filter((el): el is HTMLElement => !!el);
+    if (!els.length || typeof IntersectionObserver === "undefined") return;
+    const visible = new Map<string, number>();
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((en) => { const id = en.target.id.replace("settings-", ""); if (en.isIntersecting) visible.set(id, en.boundingClientRect.top); else visible.delete(id); });
+      if (Date.now() < navLock.current || !visible.size) return;
+      const first = sections.find((x) => visible.has(x.id));
+      if (first) setActive(first.id);
+    }, { rootMargin: "-12% 0px -68% 0px", threshold: 0 });
+    els.forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, [sections]);
+  useEffect(() => { document.getElementById(`settings-pill-${active}`)?.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" }); }, [active]);
 
   const signOut = async () => {
     if (pendingCount > 0 && !window.confirm(`${pendingCount} unsynced change${pendingCount === 1 ? "" : "s"} will stay saved on this device and sync next time you sign in. Sign out anyway?`)) return;
@@ -820,6 +840,7 @@ export default function Settings() {
 
   const goTo = (id: string) => {
     setActive(id);
+    navLock.current = Date.now() + 900;
     document.getElementById(`settings-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
@@ -840,7 +861,7 @@ export default function Settings() {
             </div>
             <h1 className="text-3xl font-bold tracking-tight sm:text-[34px]">Settings</h1>
             <p className="mt-2 max-w-lg text-sm leading-relaxed text-slate-300">
-              Configure your profile, currency &amp; tax rules, marketplace fee presets, Telegram bot, and workspace backups.
+              Configure your profile, appearance, marketplace fees, email, Telegram &amp; WhatsApp alerts, and workspace backups.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2.5 text-xs text-slate-300">
@@ -856,17 +877,31 @@ export default function Settings() {
         </div>
       </div>
 
-      <div className="grid items-start gap-5 lg:grid-cols-[240px_minmax(0,1fr)]">
-        {/* Sticky Sidebar */}
-        <aside className="space-y-3 lg:sticky lg:top-5">
+      {/* Mobile / tablet: horizontally scrollable pill bar */}
+      <nav aria-label="Settings sections" className="sticky top-0 z-20 -mx-4 border-b bg-bg/90 px-4 py-2 backdrop-blur-md md:-mx-7 md:px-7 lg:hidden">
+        <div className="no-scrollbar flex gap-2 overflow-x-auto">
+          {sections.map(({ id, short, icon: Icon }) => (
+            <button key={id} id={`settings-pill-${id}`} type="button" onClick={() => goTo(id)} aria-current={active === id ? "true" : undefined}
+              className={cn("inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-colors", active === id ? "border-primary bg-primary text-primary-fg shadow-sm" : "bg-surface text-subtle hover:border-primary/40 hover:text-fg")}>
+              <Icon className="h-3.5 w-3.5" />{short}
+            </button>
+          ))}
+        </div>
+      </nav>
+
+      <div className="grid items-start gap-5 lg:grid-cols-[250px_minmax(0,1fr)]">
+        {/* Sticky Sidebar (desktop) */}
+        <aside className="hidden space-y-3 lg:sticky lg:top-0 lg:block">
           <Card className="overflow-hidden rounded-2xl p-3">
             <p className="px-3 pb-2 pt-1 text-[10px] font-bold uppercase tracking-[.15em] text-subtle">Sections</p>
-            <nav className="space-y-1">
+            <nav className="space-y-1" aria-label="Settings sections">
               {sections.map(({ id, label, icon: Icon }) => (
                 <button
                   key={id}
+                  type="button"
                   onClick={() => goTo(id)}
-                  className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-xs font-semibold transition-colors ${active === id ? "bg-primary-soft text-primary" : "text-subtle hover:bg-muted hover:text-fg"}`}
+                  aria-current={active === id ? "true" : undefined}
+                  className={`flex h-10 w-full items-center gap-3 rounded-xl px-3 text-left text-xs font-semibold transition-colors ${active === id ? "bg-primary-soft text-primary" : "text-subtle hover:bg-muted hover:text-fg"}`}
                 >
                   <Icon className="h-4 w-4 shrink-0" />
                   {label}
@@ -912,7 +947,7 @@ export default function Settings() {
         {/* Main Content */}
         <div className="min-w-0 space-y-5">
           {/* 1. Profile & Account */}
-          <Card id="settings-profile" className="scroll-mt-5 overflow-hidden rounded-2xl p-0">
+          <Card id="settings-profile" className="scroll-mt-16 lg:scroll-mt-5 overflow-hidden rounded-2xl p-0">
             {/* Cover Banner + Overlapping Avatar */}
             <div className="relative h-24 bg-gradient-to-r from-[#111827] via-teal-950 to-cyan-950 px-6">
               <div className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-cyan-500/25 blur-2xl" />
@@ -1112,11 +1147,11 @@ export default function Settings() {
           </Card>
 
           {/* 2. Preferences */}
-          <Card id="settings-preferences" className="scroll-mt-5 rounded-2xl p-5 sm:p-6">
+          <Card id="settings-preferences" className="scroll-mt-16 lg:scroll-mt-5 rounded-2xl p-5 sm:p-6">
             <SectionHeading
               eyebrow="Personalize"
-              title="Workspace preferences"
-              description="Configure currency conversion, monthly targets, tax set-aside estimates, appearance, and voice command recognition."
+              title="Appearance & preferences"
+              description="Currency conversion, monthly targets, tax set-aside estimates, light/dark theme, and voice command language."
               icon={Palette}
             />
 
@@ -1127,7 +1162,7 @@ export default function Settings() {
               </div>
               <SettingRow title="Base currency" description="All dashboard totals, profit charts, and tax estimates are rolled up into this currency.">
                 <select
-                  className="h-10 min-w-36 rounded-xl border border-border bg-surface px-3 text-xs font-semibold outline-none focus:ring-2 focus:ring-primary/20"
+                  className={cn(sel, "h-9 w-auto min-w-36 text-xs font-semibold")}
                   value={data.settings.currency}
                   onChange={(e) => { setSettings({ currency: e.target.value }); resetRates(e.target.value); toast.success("Currency updated"); }}
                 >
@@ -1247,7 +1282,7 @@ export default function Settings() {
                         key={pct}
                         type="button"
                         onClick={() => setTaxRate(pct)}
-                        className={`rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors ${extras.taxRatePct === pct ? "bg-primary text-white" : "bg-surface text-subtle hover:bg-muted"}`}
+                        className={`h-8 rounded-lg px-2.5 text-[11px] font-semibold transition-colors ${extras.taxRatePct === pct ? "bg-primary text-white" : "bg-surface text-subtle hover:bg-muted"}`}
                       >
                         {pct}%
                       </button>
@@ -1275,16 +1310,18 @@ export default function Settings() {
                 <Mic className="h-3.5 w-3.5" />Appearance &amp; Voice AI
               </div>
               <SettingRow title="Appearance" description="Switch between Light and Dark workspace themes instantly.">
-                <div className="flex rounded-xl border border-border bg-surface p-1">
+                <div className="flex h-10 items-stretch rounded-xl border border-border bg-surface p-1">
                   <button
+                    type="button"
                     onClick={() => setSettings({ dark: false })}
-                    className={`flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold ${!data.settings.dark ? "bg-primary-soft text-primary" : "text-subtle"}`}
+                    className={`flex items-center gap-2 rounded-lg px-3 text-xs font-semibold ${!data.settings.dark ? "bg-primary-soft text-primary" : "text-subtle"}`}
                   >
                     <Sun className="h-3.5 w-3.5" />Light
                   </button>
                   <button
+                    type="button"
                     onClick={() => setSettings({ dark: true })}
-                    className={`flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold ${data.settings.dark ? "bg-primary-soft text-primary" : "text-subtle"}`}
+                    className={`flex items-center gap-2 rounded-lg px-3 text-xs font-semibold ${data.settings.dark ? "bg-primary-soft text-primary" : "text-subtle"}`}
                   >
                     <Moon className="h-3.5 w-3.5" />Dark
                   </button>
@@ -1293,7 +1330,7 @@ export default function Settings() {
               <SettingRow title="Voice command language" description="Used when speaking to the AI assistant. Urdu supports Urdu & Roman Urdu; Hindi supports Hinglish.">
                 <select
                   aria-label="Voice language"
-                  className="h-10 min-w-44 rounded-xl border border-border bg-surface px-3 text-xs font-semibold outline-none focus:ring-2 focus:ring-primary/20"
+                  className={cn(sel, "h-9 w-auto min-w-44 text-xs font-semibold")}
                   value={data.settings.voiceLang}
                   onChange={(e) => { setSettings({ voiceLang: e.target.value }); toast.success("Voice language updated"); }}
                 >
@@ -1310,9 +1347,9 @@ export default function Settings() {
           </Card>
 
           {/* 3. Marketplace Fees */}
-          <Card id="settings-marketplaces" className="scroll-mt-5 rounded-2xl p-5 sm:p-6">
+          <Card id="settings-marketplaces" className="scroll-mt-16 lg:scroll-mt-5 rounded-2xl p-5 sm:p-6">
             <SectionHeading
-              eyebrow="Order management"
+              eyebrow="Business & marketplaces"
               title="Marketplace fee presets"
               description="Define default platform commission rates used by the Orders fee calculator."
               icon={Store}
@@ -1386,9 +1423,110 @@ export default function Settings() {
             </div>
           </Card>
 
-          {/* 4. Telegram & Notifications (Telegram section kept intact) */}
-          <Card id="settings-notifications" className="scroll-mt-5 rounded-2xl p-5 sm:p-6">
-            <SectionHeading eyebrow="Stay informed & control remotely" title="Telegram Bot & Notifications" description="Connect @OrdinaDeck_bot to log income, tasks, expenses, and orders from Telegram, ask for monthly reports, and receive automated reminders." icon={Bell} />
+          {/* 4. Email & Account Mail */}
+          <Card id="settings-email" className="scroll-mt-16 lg:scroll-mt-5 rounded-2xl p-5 sm:p-6">
+            <SectionHeading
+              eyebrow="Email & Account Mail"
+              title="Email Notifications & Account Mail"
+              description="Manage what you receive in your inbox. Signup verification and password reset emails are always enabled."
+              icon={Mail}
+              action={
+                <Badge tone="success">Auth Mail Required · Active</Badge>
+              }
+            />
+
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/5 px-3.5 py-2.5 text-xs">
+              <div>
+                <p className="font-semibold text-fg">Signup verification & Password reset emails</p>
+                <p className="mt-0.5 text-[11px] text-subtle">Required security emails sent automatically via your configured SMTP when users sign up or reset passwords.</p>
+              </div>
+              <Badge tone="success">Always Required</Badge>
+            </div>
+
+            <div className="flex flex-col gap-3 rounded-xl border border-border/70 bg-surface p-3.5 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <p className="text-xs font-semibold">Notification email address</p>
+                <p className="mt-0.5 text-[11px] text-subtle">Where task reminders, renewal alerts, and weekly digests are delivered.</p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <Input
+                  type="email"
+                  className="h-9 w-56 text-xs"
+                  placeholder={auth.email || "you@example.com"}
+                  value={extras.notificationEmail}
+                  onChange={(e) => setEmailSettings({ notificationEmail: e.target.value })}
+                />
+                <Toggle
+                  checked={extras.emailNotificationsEnabled}
+                  label="Enable email notifications"
+                  onChange={(next) => {
+                    setEmailSettings({ emailNotificationsEnabled: next });
+                    toast.success(next ? "Email notifications enabled" : "Email notifications paused");
+                  }}
+                />
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={testingEmail || !(extras.notificationEmail.trim() || auth.email)}
+                  onClick={async () => {
+                    const target = extras.notificationEmail.trim() || auth.email || "";
+                    if (!target) return;
+                    setTestingEmail(true);
+                    try {
+                      await sendEmail({
+                        to: target,
+                        subject: "OrdinaDeck Email Test",
+                        body: `Hi ${data.settings.name || "there"},\n\nYour Resend email integration is connected and working!`,
+                        replyTo: auth.email || undefined,
+                      });
+                      toast.success(`Test email sent to ${target}`);
+                    } catch (err) {
+                      toast.error((err as Error).message || "Failed to send test email");
+                    } finally {
+                      setTestingEmail(false);
+                    }
+                  }}
+                >
+                  <Mail className="h-3.5 w-3.5 text-primary" />
+                  {testingEmail ? "Sending…" : "Test"}
+                </Button>
+              </div>
+            </div>
+
+            <div className="pt-4">
+              <div className="mb-3">
+                <p className="text-[13px] font-semibold">Choose what you receive on email</p>
+                <p className="mt-1 text-xs text-subtle">Select which automated workspace updates are emailed to your inbox.</p>
+              </div>
+              <div className="grid gap-2.5 sm:grid-cols-3">
+                <div className="flex items-center justify-between gap-3 rounded-xl border border-border/70 bg-muted/20 p-3">
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold">Tasks</p>
+                    <p className="mt-0.5 text-[11px] text-subtle">Due today or overdue</p>
+                  </div>
+                  <Toggle checked={extras.emailTaskReminders} label="Email task reminders" onChange={(next) => setEmailSettings({ emailTaskReminders: next })} />
+                </div>
+                <div className="flex items-center justify-between gap-3 rounded-xl border border-border/70 bg-muted/20 p-3">
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold">Renewals</p>
+                    <p className="mt-0.5 text-[11px] text-subtle">3 days before billing</p>
+                  </div>
+                  <Toggle checked={extras.emailRenewalAlerts} label="Email renewal alerts" onChange={(next) => setEmailSettings({ emailRenewalAlerts: next })} />
+                </div>
+                <div className="flex items-center justify-between gap-3 rounded-xl border border-border/70 bg-muted/20 p-3">
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold">Weekly digest</p>
+                    <p className="mt-0.5 text-[11px] text-subtle">Monday revenue recap</p>
+                  </div>
+                  <Toggle checked={extras.emailWeeklyDigest} label="Email weekly digest" onChange={(next) => setEmailSettings({ emailWeeklyDigest: next })} />
+                </div>
+              </div>
+            </div>
+          </Card>
+
+          {/* 5. Telegram & WhatsApp alerts */}
+          <Card id="settings-notifications" className="scroll-mt-16 lg:scroll-mt-5 rounded-2xl p-5 sm:p-6">
+            <SectionHeading eyebrow="Telegram & WhatsApp alerts" title="Telegram & WhatsApp Alerts" description="Connect @OrdinaDeck_bot to log income, tasks, expenses, and orders from Telegram, ask for monthly reports, and receive automated reminders." icon={Bell} />
 
             {/* Featured Telegram Setup Card */}
             <div className="mb-5 rounded-2xl border border-teal-500/20 bg-gradient-to-br from-teal-500/[0.06] via-cyan-500/[0.04] to-transparent p-4 sm:p-5">
@@ -1561,115 +1699,14 @@ export default function Settings() {
             </div>
           </Card>
 
-          {/* 4a-2. Email Notifications (Resend) */}
-          <Card className="scroll-mt-5 rounded-2xl p-5 sm:p-6">
-            <SectionHeading
-              eyebrow="Email & Account Mail"
-              title="Email Notifications & Account Mail"
-              description="Manage what you receive in your inbox. Signup verification and password reset emails are always enabled."
-              icon={Mail}
-              action={
-                <Badge tone="success">Auth Mail Required · Active</Badge>
-              }
-            />
-
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/5 px-3.5 py-2.5 text-xs">
-              <div>
-                <p className="font-semibold text-fg">Signup verification & Password reset emails</p>
-                <p className="mt-0.5 text-[11px] text-subtle">Required security emails sent automatically via your configured SMTP when users sign up or reset passwords.</p>
-              </div>
-              <Badge tone="success">Always Required</Badge>
-            </div>
-
-            <div className="flex flex-col gap-3 rounded-xl border border-border/70 bg-surface p-3.5 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <p className="text-xs font-semibold">Notification email address</p>
-                <p className="mt-0.5 text-[11px] text-subtle">Where task reminders, renewal alerts, and weekly digests are delivered.</p>
-              </div>
-              <div className="flex flex-wrap items-center gap-2.5">
-                <Input
-                  type="email"
-                  className="h-9 w-56 text-xs"
-                  placeholder={auth.email || "you@example.com"}
-                  value={extras.notificationEmail}
-                  onChange={(e) => setEmailSettings({ notificationEmail: e.target.value })}
-                />
-                <Toggle
-                  checked={extras.emailNotificationsEnabled}
-                  label="Enable email notifications"
-                  onChange={(next) => {
-                    setEmailSettings({ emailNotificationsEnabled: next });
-                    toast.success(next ? "Email notifications enabled" : "Email notifications paused");
-                  }}
-                />
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={testingEmail || !(extras.notificationEmail.trim() || auth.email)}
-                  onClick={async () => {
-                    const target = extras.notificationEmail.trim() || auth.email || "";
-                    if (!target) return;
-                    setTestingEmail(true);
-                    try {
-                      await sendEmail({
-                        to: target,
-                        subject: "OrdinaDeck Email Test",
-                        body: `Hi ${data.settings.name || "there"},\n\nYour Resend email integration is connected and working!`,
-                        replyTo: auth.email || undefined,
-                      });
-                      toast.success(`Test email sent to ${target}`);
-                    } catch (err) {
-                      toast.error((err as Error).message || "Failed to send test email");
-                    } finally {
-                      setTestingEmail(false);
-                    }
-                  }}
-                >
-                  <Mail className="h-3.5 w-3.5 text-primary" />
-                  {testingEmail ? "Sending…" : "Test"}
-                </Button>
-              </div>
-            </div>
-
-            <div className="pt-4">
-              <div className="mb-3">
-                <p className="text-[13px] font-semibold">Choose what you receive on email</p>
-                <p className="mt-1 text-xs text-subtle">Select which automated workspace updates are emailed to your inbox.</p>
-              </div>
-              <div className="grid gap-2.5 sm:grid-cols-3">
-                <div className="flex items-center justify-between gap-3 rounded-xl border border-border/70 bg-muted/20 p-3">
-                  <div className="min-w-0">
-                    <p className="text-xs font-semibold">Tasks</p>
-                    <p className="mt-0.5 text-[11px] text-subtle">Due today or overdue</p>
-                  </div>
-                  <Toggle checked={extras.emailTaskReminders} label="Email task reminders" onChange={(next) => setEmailSettings({ emailTaskReminders: next })} />
-                </div>
-                <div className="flex items-center justify-between gap-3 rounded-xl border border-border/70 bg-muted/20 p-3">
-                  <div className="min-w-0">
-                    <p className="text-xs font-semibold">Renewals</p>
-                    <p className="mt-0.5 text-[11px] text-subtle">3 days before billing</p>
-                  </div>
-                  <Toggle checked={extras.emailRenewalAlerts} label="Email renewal alerts" onChange={(next) => setEmailSettings({ emailRenewalAlerts: next })} />
-                </div>
-                <div className="flex items-center justify-between gap-3 rounded-xl border border-border/70 bg-muted/20 p-3">
-                  <div className="min-w-0">
-                    <p className="text-xs font-semibold">Weekly digest</p>
-                    <p className="mt-0.5 text-[11px] text-subtle">Monday revenue recap</p>
-                  </div>
-                  <Toggle checked={extras.emailWeeklyDigest} label="Email weekly digest" onChange={(next) => setEmailSettings({ emailWeeklyDigest: next })} />
-                </div>
-              </div>
-            </div>
-          </Card>
-
           {/* 5. Data, Export & Privacy */}
           {/* 4b. Integrations: Personal WhatsApp AI Agent */}
           <WhatsAppAgentSection />
 
-          <Card id="settings-data" className="scroll-mt-5 rounded-2xl p-5 sm:p-6">
+          <Card id="settings-data" className="scroll-mt-16 lg:scroll-mt-5 rounded-2xl p-5 sm:p-6">
             <SectionHeading
               eyebrow="Your information"
-              title="Data, export & privacy"
+              title="Data export & privacy"
               description="Export spreadsheets or full JSON backups anytime, and review how your workspace data is protected."
               icon={ShieldCheck}
             />

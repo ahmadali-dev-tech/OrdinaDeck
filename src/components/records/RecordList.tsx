@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Lock, Pencil, Search, Trash2 } from "lucide-react";
 import { Button, Card, EmptyState, Input } from "@/components/ui/primitives";
 import { Modal } from "@/components/ui/dialog";
+import { sel as selCls } from "@/components/ui/form";
+import { cn } from "@/lib/utils";
 
 export interface Col<T> { key: string; label: string; render: (r: T) => ReactNode; sort?: (r: T) => string | number; className?: string }
 interface Props<T extends { id: string }> {
@@ -40,14 +42,14 @@ export function RecordList<T extends { id: string }>(p: Props<T>) {
   return (
     <Card>
       <div className="flex flex-wrap items-center gap-2 border-b p-3">
-        <div className="relative min-w-[180px] flex-1"><Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-subtle" /><Input className="pl-9" placeholder="Search…" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+        <div className="relative min-w-[180px] flex-1"><Search className="pointer-events-none absolute left-3 top-[9px] h-[18px] w-[18px] text-subtle" /><Input className="h-9 pl-9" placeholder="Search…" value={q} onChange={(e) => setQ(e.target.value)} /></div>
         {p.filters?.map((f) => (
-          <select key={f.label} aria-label={f.label} className="h-9 rounded-md border bg-surface px-3 text-sm" value={sel[f.label] || ""} onChange={(e) => setSel({ ...sel, [f.label]: e.target.value })}>
+          <select key={f.label} aria-label={f.label} className={cn(selCls, "h-9 w-auto")} value={sel[f.label] || ""} onChange={(e) => setSel({ ...sel, [f.label]: e.target.value })}>
             <option value="">{f.label}: all</option>{[...new Set(p.rows.map(f.get).filter(Boolean))].sort().map((o) => <option key={o}>{o}</option>)}</select>
         ))}
         {p.dateOf && <>
-          <Input type="date" aria-label="From date" className="w-36" value={from} onChange={(e) => setFrom(e.target.value)} />
-          <Input type="date" aria-label="To date" className="w-36" value={to} onChange={(e) => setTo(e.target.value)} /></>}
+          <Input type="date" aria-label="From date" className="h-9 w-36" value={from} onChange={(e) => setFrom(e.target.value)} />
+          <Input type="date" aria-label="To date" className="h-9 w-36" value={to} onChange={(e) => setTo(e.target.value)} /></>}
         {active && <Button size="sm" variant="ghost" onClick={() => { setQ(""); setSel({}); setFrom(""); setTo(""); }}>Clear</Button>}
         {p.toolbar}
       </div>
@@ -65,8 +67,8 @@ export function RecordList<T extends { id: string }>(p: Props<T>) {
               <td className="whitespace-nowrap text-right">
                 {p.extra?.(r)}
                 {lock ? <span title={lock} className="inline-flex h-8 w-8 items-center justify-center text-subtle"><Lock className="h-3.5 w-3.5" /></span> : <>
-                  <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Edit" onClick={() => p.onEdit(r)}><Pencil className="h-3.5 w-3.5" /></Button>
-                  <Button variant="ghost" size="icon" className="h-8 w-8 text-danger" aria-label="Delete" onClick={() => setDel(r)}><Trash2 className="h-3.5 w-3.5" /></Button></>}
+                  <Button variant="ghost" size="iconSm" aria-label="Edit" onClick={() => p.onEdit(r)}><Pencil className="h-3.5 w-3.5" /></Button>
+                  <Button variant="ghost" size="iconSm" className="text-danger" aria-label="Delete" onClick={() => setDel(r)}><Trash2 className="h-3.5 w-3.5" /></Button></>}
               </td></tr>);
           })}</tbody>
         </table></div>

@@ -8,11 +8,12 @@ import {
 } from "lucide-react";
 import { useStore } from "@/store/store";
 import type { Task } from "@/store/types";
-import { Button, Card, Input } from "@/components/ui/primitives";
-import { Modal } from "@/components/ui/dialog";
+import { Button, Card, Input, Segmented } from "@/components/ui/primitives";
+import { Modal, modalActions } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { eventTypeKey, getEventTypeOptions, taskEventType } from "@/lib/eventTypes";
+import { sel } from "@/components/ui/form";
 
 type CalendarEvent = {
   id: string;
@@ -256,12 +257,12 @@ export default function CalendarPage() {
           <div><label className="mb-1.5 block text-xs font-medium text-subtle">Event title</label><Input autoFocus placeholder="e.g. Client discovery call" value={title} onChange={(e) => setTitle(e.target.value)} required /></div>
           <div className="grid gap-3 sm:grid-cols-3">
             <div><label className="mb-1.5 block text-xs font-medium text-subtle">Event type</label><Input list="calendar-event-types" value={eventType} onChange={(e) => setEventType(e.target.value)} required /></div>
-            <div><label className="mb-1.5 block text-xs font-medium text-subtle">Task type</label><select className="h-10 w-full rounded-xl border border-border bg-surface px-3 text-sm" value={kind} onChange={(e) => { const value = e.target.value as "work" | "personal"; setKind(value); if (value === "personal") setCategory("Personal"); else if (category === "Personal") setCategory("General"); }}><option value="work">Work</option><option value="personal">Personal</option></select></div>
-            <div><label className="mb-1.5 block text-xs font-medium text-subtle">Category</label><select className="h-10 w-full rounded-xl border border-border bg-surface px-3 text-sm" value={category} onChange={(e) => setCategory(e.target.value)}><option>General</option><option>Meeting</option><option>Client</option><option>Billing</option><option>Admin</option><option>Personal</option></select></div>
+            <div><label className="mb-1.5 block text-xs font-medium text-subtle">Task type</label><Segmented id="cal-kind" size="md" className="w-full [&>button]:flex-1" value={kind} onChange={(value) => { setKind(value); if (value === "personal") setCategory("Personal"); else if (category === "Personal") setCategory("General"); }} options={[["work", "Work"], ["personal", "Personal"]]} /></div>
+            <div><label className="mb-1.5 block text-xs font-medium text-subtle">Category</label><select className={sel} value={category} onChange={(e) => setCategory(e.target.value)}><option>General</option><option>Meeting</option><option>Client</option><option>Billing</option><option>Admin</option><option>Personal</option></select></div>
           </div>
           <datalist id="calendar-event-types">{eventTypes.map((type) => <option key={type.key} value={type.label} />)}</datalist>
           <div><label className="mb-1.5 block text-xs font-medium text-subtle">Date</label><Input type="date" value={iso(selected)} onChange={(e) => e.target.value && setSelected(parseISO(e.target.value))} /></div>
-          <div className="flex justify-end gap-2 pt-1"><Button type="button" onClick={() => setAdding(false)}>Cancel</Button><Button type="submit" variant="primary" disabled={!title.trim() || !eventType.trim()}><Plus className="h-4 w-4" /> Add to calendar</Button></div>
+          <div className={modalActions}><Button type="button" onClick={() => setAdding(false)}>Cancel</Button><Button type="submit" variant="primary" disabled={!title.trim() || !eventType.trim()}><Plus className="h-4 w-4" /> Add to calendar</Button></div>
         </form>
       </Modal>
     </div>

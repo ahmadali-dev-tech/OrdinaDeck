@@ -36,7 +36,7 @@ export default function Help() {
         <h2 className="flex items-center gap-2 text-sm font-semibold"><Sparkles className="h-4 w-4 text-primary" />Things to try with the AI assistant</h2>
         <p className="mt-1 text-xs text-subtle">Selecting an example sends it to the assistant. It only prepares review cards; nothing is saved until you confirm.</p>
         <ul className="mt-3 space-y-2">{COMMANDS.map((c) => (
-          <li key={c}><button onClick={() => nav("/assistant", { state: { prompt: c } })} className="w-full rounded-md border bg-bg px-3 py-2 text-left text-sm hover:bg-muted">{c}</button></li>))}</ul>
+          <li key={c}><button onClick={() => nav("/assistant", { state: { prompt: c } })} className="w-full rounded-xl border bg-bg px-3 py-2 text-left text-sm hover:bg-muted">{c}</button></li>))}</ul>
       </Card>
       <Card className="divide-y">
         <h2 className="px-5 py-3 text-sm font-semibold">Frequently asked questions</h2>
@@ -57,7 +57,7 @@ export default function Help() {
         </ul>
         <div className="mt-3 flex flex-wrap gap-2">
           <Button size="sm" onClick={() => navigator.clipboard.writeText(diag()).then(() => toast.success("Diagnostics copied"), () => toast.error("Couldn't copy. Your browser blocked clipboard access."))}><Copy className="h-4 w-4" />Copy diagnostics</Button>
-          <Link to="/settings" className="inline-flex h-8 items-center rounded-md border bg-surface px-3 text-sm font-medium hover:bg-muted">Open settings</Link>
+          <Link to="/settings" className="inline-flex h-9 items-center rounded-xl border bg-surface px-3.5 text-sm font-semibold shadow-sm hover:border-primary/40 hover:bg-primary-soft hover:text-primary">Open settings</Link>
         </div>
       </Card>
     </div>

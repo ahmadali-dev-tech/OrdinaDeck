@@ -20,7 +20,9 @@ import {
   Unplug,
 } from "lucide-react";
 import { useAuth } from "@/auth/AuthProvider";
-import { Button, Card, Input } from "@/components/ui/primitives";
+import { Button, Card, Checkbox, Input, Segmented } from "@/components/ui/primitives";
+import { sel } from "@/components/ui/form";
+import { cn } from "@/lib/utils";
 import {
   cancelWhatsAppReminder,
   connectWhatsAppAgent,
@@ -228,7 +230,7 @@ export function WhatsAppAgentSection() {
   const isConnected = connection.connection_status === "connected";
 
   return (
-    <Card id="settings-integrations" className="scroll-mt-5 rounded-2xl p-5 sm:p-6 space-y-6">
+    <Card id="settings-agent" className="scroll-mt-5 rounded-2xl p-5 sm:p-6 space-y-6">
       {/* A. Integration Overview Card */}
       <div className="rounded-2xl border border-emerald-500/20 bg-gradient-to-br from-emerald-500/[0.07] via-teal-500/[0.04] to-transparent p-4 sm:p-5">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -380,11 +382,11 @@ export function WhatsAppAgentSection() {
                     <div className="text-xs font-semibold">{item.label}</div>
                     <div className="mt-0.5 text-[11px] leading-snug text-subtle">{item.desc}</div>
                   </div>
-                  <input
-                    type="checkbox"
+                  <Checkbox
+                    className="mt-0.5"
+                    aria-label={item.label}
                     checked={checked}
                     onChange={(e) => void handleSavePrefs({ ...prefs, [item.key]: e.target.checked })}
-                    className="mt-0.5 h-4 w-4 accent-teal-600"
                   />
                 </label>
               );
@@ -428,7 +430,7 @@ export function WhatsAppAgentSection() {
                     task_reminder_frequency: e.target.value as WhatsAppNotificationPreferences["task_reminder_frequency"],
                   })
                 }
-                className="h-9 w-full rounded-xl border border-border bg-surface px-2.5 text-xs font-medium"
+                className={cn(sel, "h-9 text-xs font-medium")}
               >
                 <option value="daily">Daily</option>
                 <option value="twice_daily">Twice Daily</option>
@@ -503,16 +505,8 @@ export function WhatsAppAgentSection() {
                 onChange={(e) => setRemDate(e.target.value)}
                 className="h-9 w-auto bg-surface text-xs"
               />
-              <select
-                value={remRecurrence}
-                onChange={(e) => setRemRecurrence(e.target.value as "" | "daily" | "weekly" | "monthly")}
-                className="h-9 rounded-xl border border-border bg-surface px-2.5 text-xs"
-              >
-                <option value="">One-time</option>
-                <option value="daily">Daily</option>
-                <option value="weekly">Weekly</option>
-                <option value="monthly">Monthly</option>
-              </select>
+              <Segmented id="wa-rem-recurrence" size="sm" value={remRecurrence} onChange={setRemRecurrence}
+                options={[["", "Once"], ["daily", "Daily"], ["weekly", "Weekly"], ["monthly", "Monthly"]]} />
               <Button size="sm" onClick={handleAddReminder} disabled={addingReminder}>
                 <Plus className="h-3.5 w-3.5" /> Add
               </Button>

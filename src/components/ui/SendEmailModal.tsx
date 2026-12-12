@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import { Loader2, Mail, Send } from "lucide-react";
 import { Button, Input } from "@/components/ui/primitives";
 import { Modal } from "@/components/ui/dialog";
-import { Field } from "@/components/ui/form";
+import { Field, ta } from "@/components/ui/form";
 import { sendEmail } from "@/lib/email";
 import { useAuth } from "@/auth/AuthProvider";
 
@@ -93,7 +93,7 @@ export function SendEmailModal({
         <Field label="Message *">
           <textarea
             rows={6}
-            className="w-full rounded-md border bg-surface px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            className={ta}
             value={body}
             onChange={(e) => setBody(e.target.value)}
             placeholder="Write your message..."

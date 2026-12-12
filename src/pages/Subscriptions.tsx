@@ -65,8 +65,8 @@ export default function Subscriptions() {
       <RecordList rows={data.subscriptions} cols={cols} defaultSort={{ key: "next", dir: 1 }} text={(r) => `${r.name} ${r.provider} ${r.category}`}
         filters={[{ label: "Status", get: (r) => r.status }, { label: "Category", get: (r) => r.category }, { label: "Cycle", get: (r) => r.cycle }]}
         extra={(r) => <>
-          {r.status === "active" && <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Mark renewed" title="Mark renewed" onClick={() => renew(r)}><RefreshCw className="h-3.5 w-3.5" /></Button>}
-          <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={r.status === "active" ? "Cancel subscription" : "Reactivate"} title={r.status === "active" ? "Cancel subscription" : "Reactivate"}
+          {r.status === "active" && <Button variant="ghost" size="iconSm" aria-label="Mark renewed" title="Mark renewed" onClick={() => renew(r)}><RefreshCw className="h-3.5 w-3.5" /></Button>}
+          <Button variant="ghost" size="iconSm" aria-label={r.status === "active" ? "Cancel subscription" : "Reactivate"} title={r.status === "active" ? "Cancel subscription" : "Reactivate"}
             onClick={() => { update("subscriptions", r.id, { status: r.status === "active" ? "cancelled" : "active" }); toast.success(r.status === "active" ? "Subscription cancelled" : "Subscription reactivated"); }}>
             {r.status === "active" ? <Ban className="h-3.5 w-3.5" /> : <RotateCcw className="h-3.5 w-3.5" />}</Button></>}
         onEdit={setForm} onDelete={(r) => { remove("subscriptions", r.id); toast.success("Subscription deleted"); }}

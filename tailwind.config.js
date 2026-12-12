@@ -12,7 +12,7 @@ export default {
         accent: { DEFAULT: "hsl(var(--accent))", soft: "hsl(var(--accent-soft))" },
         success: "hsl(var(--success))", danger: "hsl(var(--danger))", warn: "hsl(var(--warn))",
       },
-      borderRadius: { sm: "7px", md: "10px", lg: "14px", xl: "18px", "2xl": "22px" },
+      borderRadius: { sm: "7px", md: "10px", lg: "14px", xl: "14px", "2xl": "22px" },
       fontFamily: {
         sans: ['"DM Sans Variable"', "ui-sans-serif", "system-ui", "sans-serif"],
         display: ['"Bricolage Grotesque Variable"', '"DM Sans Variable"', "ui-sans-serif", "system-ui", "sans-serif"],

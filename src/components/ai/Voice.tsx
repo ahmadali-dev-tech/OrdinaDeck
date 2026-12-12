@@ -3,11 +3,12 @@ import { AlertTriangle, Loader2, Mic, RotateCcw, Send, Square, X } from "lucide-
 import { Button } from "@/components/ui/primitives";
 import { MAX_SECONDS, VOICE_LANGS, fmtTime, type Voice } from "@/lib/useVoice";
 import { cn } from "@/lib/utils";
+import { sel, ta } from "@/components/ui/form";
 
 export function VoiceButton({ v, lang, onLang, showLang, disabled }: { v: Voice; lang: string; onLang?: (l: string) => void; showLang?: boolean; disabled?: boolean }) {
   return (
     <div className="flex items-center gap-1">
-      {showLang && onLang && <select aria-label="Voice language" value={lang} onChange={(e) => onLang(e.target.value)} className="h-9 max-w-[7.5rem] rounded-md border bg-surface px-1.5 text-xs">{VOICE_LANGS.map((l) => <option key={l.code} value={l.code}>{l.label}</option>)}</select>}
+      {showLang && onLang && <select aria-label="Voice language" value={lang} onChange={(e) => onLang(e.target.value)} className={cn(sel, "h-9 w-auto max-w-[8.5rem] text-xs")}>{VOICE_LANGS.map((l) => <option key={l.code} value={l.code}>{l.label}</option>)}</select>}
       <Button type="button" size="icon" variant="outline" className="border-white/15 bg-white/[.06] text-slate-300 hover:border-cyan-400/40 hover:bg-white/[.12] hover:text-white" disabled={disabled || !v.supported} onClick={() => v.start()} aria-label="Start voice input"
         title={v.supported ? "Speak your command" : "Voice input isn't supported in this browser. Use Chrome, Edge or Safari, or type your command."}><Mic className="h-4 w-4" /></Button>
     </div>
@@ -21,7 +22,7 @@ function Review({ v, onSubmit }: { v: Voice; onSubmit: (t: string) => void }) {
       {v.audioUrl && <audio controls src={v.audioUrl} className="h-9 w-full" aria-label="Recording playback" />}
       <label className="block text-xs font-medium text-subtle" htmlFor="voice-text">Transcript (edit before sending)</label>
       <textarea id="voice-text" dir="auto" rows={3} value={text} maxLength={1000} onChange={(e) => setText(e.target.value)} placeholder="Type or fix your command here"
-        className="w-full resize-none rounded-md border bg-surface px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40" />
+        className={cn(ta, "resize-none")} />
       {v.warning && <p className="flex gap-1.5 text-xs text-warn"><AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />{v.warning}</p>}
       <div className="flex flex-wrap justify-end gap-2">
         <Button size="sm" onClick={v.cancel}><X className="h-3.5 w-3.5" />Discard</Button>

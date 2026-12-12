@@ -3,8 +3,8 @@ import { useSearchParams } from "react-router-dom";
 import { addMonths, addWeeks, addYears, format, parseISO } from "date-fns";
 import { toast } from "sonner";
 import { Pause, Play, Plus, RefreshCw, Repeat, Trash2, TrendingUp } from "lucide-react";
-import { Badge, Button, Card, Input } from "@/components/ui/primitives";
-import { Modal } from "@/components/ui/dialog";
+import { Badge, Button, Card, Input, Segmented } from "@/components/ui/primitives";
+import { Modal, modalActions } from "@/components/ui/dialog";
 import { Field, sel } from "@/components/ui/form";
 import { RecordList, type Col } from "@/components/records/RecordList";
 import { IncomeForm, type IncomeValues } from "@/components/finance/forms";
@@ -109,15 +109,15 @@ export default function IncomePage() {
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
                   {r.status === "active" && (
-                    <Button variant="ghost" size="icon" className="h-7 w-7 text-success" title="Record payment" aria-label="Record payment" onClick={() => recordRetainer(r)}>
+                    <Button variant="ghost" size="iconSm" className="text-success" title="Record payment" aria-label="Record payment" onClick={() => recordRetainer(r)}>
                       <RefreshCw className="h-3.5 w-3.5" />
                     </Button>
                   )}
-                  <Button variant="ghost" size="icon" className="h-7 w-7" title={r.status === "active" ? "Pause" : "Resume"} aria-label={r.status === "active" ? "Pause" : "Resume"}
+                  <Button variant="ghost" size="iconSm" title={r.status === "active" ? "Pause" : "Resume"} aria-label={r.status === "active" ? "Pause" : "Resume"}
                     onClick={() => updateRetainer(r.id, { status: r.status === "active" ? "paused" : "active" })}>
                     {r.status === "active" ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
                   </Button>
-                  <Button variant="ghost" size="icon" className="h-7 w-7 text-danger" aria-label="Delete retainer" onClick={() => { removeRetainer(r.id); toast.success("Retainer removed"); }}>
+                  <Button variant="ghost" size="iconSm" className="text-danger" aria-label="Delete retainer" onClick={() => { removeRetainer(r.id); toast.success("Retainer removed"); }}>
                     <Trash2 className="h-3.5 w-3.5" />
                   </Button>
                 </div>
@@ -145,13 +145,13 @@ export default function IncomePage() {
           <div className="grid gap-3 sm:grid-cols-3">
             <Field label="Amount *"><Input type="number" step="0.01" min="0.01" value={retForm.amount} onChange={(e) => setRetForm({ ...retForm, amount: e.target.value })} required /></Field>
             <Field label="Currency"><select className={sel} value={retForm.currency} onChange={(e) => setRetForm({ ...retForm, currency: e.target.value })}>{CURRENCIES.map((x) => <option key={x}>{x}</option>)}</select></Field>
-            <Field label="Cycle"><select className={sel} value={retForm.cycle} onChange={(e) => setRetForm({ ...retForm, cycle: e.target.value as Cycle })}>{["weekly", "monthly", "quarterly", "yearly"].map((x) => <option key={x}>{x}</option>)}</select></Field>
+            <Field label="Cycle"><Segmented id="ret-cycle" size="md" className="w-full [&>button]:flex-1 [&>button]:px-1.5" value={retForm.cycle} onChange={(v) => setRetForm({ ...retForm, cycle: v })} options={[["weekly", "Wkly"], ["monthly", "Mthly"], ["quarterly", "Qtrly"], ["yearly", "Yrly"]]} /></Field>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Next billing date *"><Input type="date" value={retForm.nextDate} onChange={(e) => setRetForm({ ...retForm, nextDate: e.target.value })} required /></Field>
-            <Field label="Marketplace"><select className={sel} value={retForm.marketplace} onChange={(e) => setRetForm({ ...retForm, marketplace: e.target.value })}>{[...new Set([...data.settings.marketplaces.map((m) => m.name), "Direct"])].map((m) => <option key={m}>{m}</option>)}</select></Field>
+            {(() => { const opts = [...new Set([...data.settings.marketplaces.map((m) => m.name), "Direct"])]; return <Field label="Marketplace">{opts.length > 1 ? <select className={sel} value={retForm.marketplace} onChange={(e) => setRetForm({ ...retForm, marketplace: e.target.value })}>{opts.map((m) => <option key={m}>{m}</option>)}</select> : <Input readOnly tabIndex={-1} value={retForm.marketplace} />}</Field>; })()}
           </div>
-          <div className="flex justify-end gap-2 pt-1"><Button type="button" onClick={() => setRetModal(false)}>Cancel</Button><Button type="submit" variant="primary">Save retainer</Button></div>
+          <div className={modalActions}><Button type="button" onClick={() => setRetModal(false)}>Cancel</Button><Button type="submit" variant="primary">Save retainer</Button></div>
         </form>
       </Modal>
     </div>

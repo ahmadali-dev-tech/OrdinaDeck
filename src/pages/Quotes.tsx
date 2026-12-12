@@ -5,13 +5,13 @@ import { format, parseISO } from "date-fns";
 import { toast } from "sonner";
 import { ArrowRightCircle, FileCheck2, FileText, MessageCircle, Pencil, Plus, Printer, Search, Trash2 } from "lucide-react";
 import { Badge, Button, Card, EmptyState, Input } from "@/components/ui/primitives";
-import { Modal } from "@/components/ui/dialog";
-import { Field, sel } from "@/components/ui/form";
+import { Modal, modalActions } from "@/components/ui/dialog";
+import { Field, sel, ta } from "@/components/ui/form";
 import { useStore } from "@/store/store";
 import { useExtras, type Quote, type QuoteStatus } from "@/lib/workspaceExtras";
 import { calcFee, CURRENCIES } from "@/lib/fees";
 import { convertAmount } from "@/lib/currency";
-import { money } from "@/lib/utils";
+import { money, cn } from "@/lib/utils";
 import { openWhatsApp, quoteWhatsAppMessage } from "@/lib/whatsapp";
 
 const TONES: Record<QuoteStatus, "muted" | "primary" | "success" | "danger" | "warn"> = {
@@ -197,8 +197,8 @@ export default function Quotes() {
 
       <Card>
         <div className="flex flex-wrap gap-2 border-b p-3">
-          <div className="relative min-w-[180px] flex-1"><Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-subtle" /><Input className="pl-9" placeholder="Search quotes or clients…" value={q} onChange={(e) => setQ(e.target.value)} /></div>
-          <select aria-label="Quote status" className="h-9 rounded-md border bg-surface px-3 text-sm" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+          <div className="relative min-w-[180px] flex-1"><Search className="pointer-events-none absolute left-3 top-[9px] h-[18px] w-[18px] text-subtle" /><Input className="h-9 pl-9" placeholder="Search quotes or clients…" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+          <select aria-label="Quote status" className={cn(sel, "h-9 w-auto")} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
             <option value="">All statuses</option>
             {["draft", "sent", "accepted", "declined", "converted"].map((s) => <option key={s}>{s}</option>)}
           </select>
@@ -233,9 +233,9 @@ export default function Quotes() {
                           <ArrowRightCircle className="h-3.5 w-3.5" />To Order
                         </Button>
                       )}
-                      <Button variant="ghost" size="icon" className="h-8 w-8" title="Export PDF" aria-label="Export PDF" onClick={() => setPreview(item)}><FileText className="h-3.5 w-3.5" /></Button>
-                      <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Edit" onClick={() => openEdit(item)}><Pencil className="h-3.5 w-3.5" /></Button>
-                      <Button variant="ghost" size="icon" className="h-8 w-8 text-danger" aria-label="Delete" onClick={() => { removeQuote(item.id); toast.success("Quote deleted"); }}><Trash2 className="h-3.5 w-3.5" /></Button>
+                      <Button variant="ghost" size="iconSm" title="Export PDF" aria-label="Export PDF" onClick={() => setPreview(item)}><FileText className="h-3.5 w-3.5" /></Button>
+                      <Button variant="ghost" size="iconSm" aria-label="Edit" onClick={() => openEdit(item)}><Pencil className="h-3.5 w-3.5" /></Button>
+                      <Button variant="ghost" size="iconSm" className="text-danger" aria-label="Delete" onClick={() => { removeQuote(item.id); toast.success("Quote deleted"); }}><Trash2 className="h-3.5 w-3.5" /></Button>
                     </td>
                   </tr>
                 ))}
@@ -250,13 +250,13 @@ export default function Quotes() {
           <Field label="Proposal title *"><Input autoFocus placeholder="e.g. SaaS Landing Page Redesign" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required /></Field>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Client name"><Input placeholder="e.g. Acme Co" value={form.client} onChange={(e) => setForm({ ...form, client: e.target.value })} /></Field>
-            <Field label="Marketplace"><select className={sel} value={form.marketplace} onChange={(e) => {
+            <Field label="Marketplace">{data.settings.marketplaces.length > 1 ? <select className={sel} value={form.marketplace} onChange={(e) => {
               const mp = e.target.value;
               const fee = data.settings.marketplaces.find((m) => m.name === mp)?.feePct ?? 0;
               setForm({ ...form, marketplace: mp, feePct: String(fee) });
-            }}>{data.settings.marketplaces.map((m) => <option key={m.name}>{m.name}</option>)}</select></Field>
+            }}>{data.settings.marketplaces.map((m) => <option key={m.name}>{m.name}</option>)}</select> : <Input readOnly tabIndex={-1} value={form.marketplace} />}</Field>
           </div>
-          <Field label="Scope of work"><textarea rows={3} className={sel + " h-auto py-2"} placeholder="Deliverables, milestones, timeline…" value={form.scope} onChange={(e) => setForm({ ...form, scope: e.target.value })} /></Field>
+          <Field label="Scope of work"><textarea rows={3} className={ta} placeholder="Deliverables, milestones, timeline…" value={form.scope} onChange={(e) => setForm({ ...form, scope: e.target.value })} /></Field>
           <div className="grid gap-3 sm:grid-cols-3">
             <Field label="Amount *"><Input type="number" step="0.01" min="0.01" value={form.gross} onChange={(e) => setForm({ ...form, gross: e.target.value })} required /></Field>
             <Field label="Currency"><select className={sel} value={form.currency} onChange={(e) => setForm({ ...form, currency: e.target.value })}>{CURRENCIES.map((c) => <option key={c}>{c}</option>)}</select></Field>
@@ -266,8 +266,8 @@ export default function Quotes() {
             <Field label="Valid until"><Input type="date" value={form.validUntil} onChange={(e) => setForm({ ...form, validUntil: e.target.value })} /></Field>
             <Field label="Status"><select className={sel} value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as QuoteStatus })}>{["draft", "sent", "accepted", "declined", "converted"].map((s) => <option key={s}>{s}</option>)}</select></Field>
           </div>
-          <Field label="Notes / terms"><textarea rows={2} className={sel + " h-auto py-2"} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></Field>
-          <div className="flex justify-end gap-2"><Button type="button" onClick={() => setModalOpen(false)}>Cancel</Button><Button type="submit" variant="primary">{editing ? "Save changes" : "Create quote"}</Button></div>
+          <Field label="Notes / terms"><textarea rows={2} className={ta} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></Field>
+          <div className={modalActions}><Button type="button" onClick={() => setModalOpen(false)}>Cancel</Button><Button type="submit" variant="primary">{editing ? "Save changes" : "Create quote"}</Button></div>
         </form>
       </Modal>
 

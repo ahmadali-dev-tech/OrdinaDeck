@@ -21,3 +21,5 @@ export function Modal({ open, onOpenChange, title, description, side, children }
     </D.Root>
   );
 }
+/** Standard modal / side-panel footer: secondary first, primary last; stacks full-width on mobile. Put a destructive button first with `sm:mr-auto`. */
+export const modalActions = "mt-1 flex flex-col-reverse gap-2 border-t pt-4 sm:flex-row sm:items-center sm:justify-end [&>button]:w-full sm:[&>button]:w-auto";

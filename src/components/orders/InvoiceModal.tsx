@@ -4,7 +4,7 @@ import { Printer, Link2 } from "lucide-react";
 import { toast } from "sonner";
 import { buildShareUrl } from "@/lib/shareLink";
 import { Modal } from "@/components/ui/dialog";
-import { Badge, Button, Input } from "@/components/ui/primitives";
+import { Badge, Button, Input, Checkbox } from "@/components/ui/primitives";
 import { money } from "@/lib/utils";
 import type { Order } from "@/store/types";
 import type { ClientProfile } from "@/lib/workspaceExtras";
@@ -104,12 +104,9 @@ export function InvoiceModal({
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-muted/40 p-3">
           <div className="flex items-center gap-2">
             <span className="text-xs font-medium text-subtle">Invoice #</span>
-            <Input className="h-8 w-44 text-xs" value={invoiceNo || number} onChange={(e) => setInvoiceNo(e.target.value)} />
+            <Input className="h-9 w-44 text-xs" value={invoiceNo || number} onChange={(e) => setInvoiceNo(e.target.value)} />
           </div>
-          <label className="flex items-center gap-2 text-xs">
-            <input type="checkbox" className="h-3.5 w-3.5" checked={showFee} onChange={(e) => setShowFee(e.target.checked)} />
-            Deduct platform fee ({order.feePct}%)
-          </label>
+          <Checkbox labelClassName="text-xs" label={`Deduct platform fee (${order.feePct}%)`} checked={showFee} onChange={(e) => setShowFee(e.target.checked)} />
         </div>
 
         <div className="rounded-lg border bg-surface p-5 space-y-4">

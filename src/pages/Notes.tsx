@@ -3,13 +3,14 @@ import { useSearchParams } from "react-router-dom";
 import { format, parseISO } from "date-fns";
 import { toast } from "sonner";
 import { ArrowLeft, Bold, Heading2, Italic, Link2, List, ListOrdered, Pin, PinOff, Plus, Quote, RemoveFormatting, Search, StickyNote, Trash2, Underline } from "lucide-react";
-import { Button, EmptyState, Input } from "@/components/ui/primitives";
+import { Button, EmptyState, Input, ctl } from "@/components/ui/primitives";
 import { Modal } from "@/components/ui/dialog";
 import { AttachmentSection } from "@/components/ui/attachments";
 import { sanitize, plainText } from "@/lib/sanitize";
 import { cn } from "@/lib/utils";
 import { useStore } from "@/store/store";
 import type { Note } from "@/store/types";
+import { sel } from "@/components/ui/form";
 
 const TOOLS: { icon: React.ElementType; label: string; run: () => void }[] = [
   { icon: Bold, label: "Bold", run: () => document.execCommand("bold") }, { icon: Italic, label: "Italic", run: () => document.execCommand("italic") },
@@ -39,7 +40,7 @@ function Editor({ note, onSave, onPin, onDelete, onBack, categories }: { note: N
       </div>
       <div className="flex flex-wrap items-center gap-0.5 border-b px-3 py-1.5">
         {TOOLS.map(({ icon: I, label, run }) => <button key={label} type="button" title={label} aria-label={label} onMouseDown={(e) => { e.preventDefault(); ref.current?.focus(); run(); body(); }} className="rounded p-1.5 text-subtle hover:bg-muted hover:text-fg"><I className="h-4 w-4" /></button>)}
-        <div className="ml-auto"><input list="note-cats" aria-label="Category" placeholder="Category" className="h-7 w-32 rounded-md border bg-surface px-2 text-xs" value={cat} onChange={(e) => { setCat(e.target.value); queue({ category: e.target.value }); }} />
+        <div className="ml-auto"><input list="note-cats" aria-label="Category" placeholder="Category" className={cn(ctl, "h-9 w-36 text-xs")} value={cat} onChange={(e) => { setCat(e.target.value); queue({ category: e.target.value }); }} />
           <datalist id="note-cats">{categories.map((c) => <option key={c} value={c} />)}</datalist></div>
       </div>
       <div ref={ref} contentEditable suppressContentEditableWarning role="textbox" aria-multiline aria-label="Note body" data-placeholder="Start writing…" className="rich flex-1 overflow-y-auto p-4 focus:outline-none"
@@ -71,7 +72,7 @@ export default function Notes() {
         <div className="space-y-2 border-b p-3">
           <div className="flex gap-2"><div className="relative flex-1"><Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-subtle" /><Input className="pl-9" placeholder="Search notes…" value={q} onChange={(e) => setQ(e.target.value)} /></div>
             <Button variant="primary" size="icon" aria-label="New note" onClick={createNote}><Plus className="h-4 w-4" /></Button></div>
-          <select aria-label="Category filter" className="h-8 w-full rounded-md border bg-surface px-2 text-xs" value={cat} onChange={(e) => setCat(e.target.value)}><option value="">All categories</option>{categories.map((c) => <option key={c}>{c}</option>)}</select>
+          <select aria-label="Category filter" className={cn(sel, "h-9 text-xs")} value={cat} onChange={(e) => setCat(e.target.value)}><option value="">All categories</option>{categories.map((c) => <option key={c}>{c}</option>)}</select>
         </div>
         <div className="flex-1 overflow-y-auto">{rows.length === 0 ? <EmptyState icon={StickyNote} title={data.notes.length ? "No matching notes" : "No notes yet"} hint={data.notes.length ? "Try a different search." : "Press + to write your first note."} /> : (
           <ul>{rows.map((n) => (
