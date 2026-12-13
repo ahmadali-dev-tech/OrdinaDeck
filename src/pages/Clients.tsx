@@ -188,20 +188,35 @@ export default function Clients() {
         </Button>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-3">
-        <Card className="p-4">
-          <p className="text-xs text-subtle">Total clients</p>
-          <p className="mt-1 text-xl font-semibold">{clients.length}</p>
-        </Card>
-        <Card className="p-4">
-          <p className="text-xs text-subtle">Active client projects</p>
-          <p className="mt-1 text-xl font-semibold">{clients.reduce((s, c) => s + c.activeCount, 0)}</p>
-        </Card>
-        <Card className="p-4">
-          <p className="text-xs text-subtle">Outstanding across clients ({base})</p>
-          <p className="mt-1 text-xl font-semibold text-warn">{money(totalOutstanding, base)}</p>
-        </Card>
-      </div>
+      {(() => {
+        const withOrders = clients.filter((c) => c.orders.filter((o) => o.delivery !== "cancelled").length > 0);
+        const repeatCount = withOrders.filter((c) => c.orders.filter((o) => o.delivery !== "cancelled").length >= 2).length;
+        const repeatPct = withOrders.length > 0 ? Math.round((repeatCount / withOrders.length) * 100) : 0;
+        const top = clients[0];
+        return (
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <Card className="p-4">
+              <p className="text-xs text-subtle">Total clients</p>
+              <p className="mt-1 text-xl font-semibold">{clients.length}</p>
+              <p className="text-[11px] text-subtle">{clients.reduce((s, c) => s + c.activeCount, 0)} active project(s)</p>
+            </Card>
+            <Card className="p-4">
+              <p className="text-xs text-subtle">Repeat-client rate</p>
+              <p className="mt-1 text-xl font-semibold text-primary">{repeatPct}%</p>
+              <p className="text-[11px] text-subtle">{repeatCount} of {withOrders.length} client(s) with 2+ orders</p>
+            </Card>
+            <Card className="p-4">
+              <p className="text-xs text-subtle">Top client</p>
+              <p className="mt-1 truncate text-xl font-semibold text-success">{top?.name ?? "—"}</p>
+              <p className="text-[11px] text-subtle">{top ? money(top.totalRevenue, base) : "No revenue yet"}</p>
+            </Card>
+            <Card className="p-4">
+              <p className="text-xs text-subtle">Outstanding ({base})</p>
+              <p className="mt-1 text-xl font-semibold text-warn">{money(totalOutstanding, base)}</p>
+            </Card>
+          </div>
+        );
+      })()}
 
       <Card>
         <div className="flex items-center gap-2 border-b p-3">

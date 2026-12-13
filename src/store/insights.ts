@@ -59,7 +59,33 @@ export function computeInsights(data: Data, range: DateRange, opts?: InsightsOpt
   const gross = orders.reduce((s, o) => s + o.gross, 0), net = orders.reduce((s, o) => s + o.net, 0);
   const mp: Record<string, { orders: number; gross: number; fees: number; net: number }> = {};
   orders.forEach((o) => { const k = o.marketplace || "Direct"; const r = (mp[k] ||= { orders: 0, gross: 0, fees: 0, net: 0 }); r.orders++; r.gross += o.gross; r.fees += o.fee; r.net += o.net; });
-  const marketplaces = Object.entries(mp).map(([name, v]) => ({ name, ...v, feePct: v.gross ? (v.fees / v.gross) * 100 : 0 })).sort((a, b) => b.net - a.net);
+  const marketplaces = Object.entries(mp).map(([name, v]) => ({
+    name,
+    ...v,
+    feePct: v.gross ? (v.fees / v.gross) * 100 : 0,
+    aov: v.orders ? v.gross / v.orders : 0,
+    avgNet: v.orders ? v.net / v.orders : 0,
+  })).sort((a, b) => b.net - a.net);
+
+  const clientMap = new Map<string, { name: string; orders: number; gross: number; net: number }>();
+  orders.forEach((o) => {
+    const raw = (o.client || "").trim();
+    if (!raw) return;
+    const key = raw.toLowerCase();
+    const entry = clientMap.get(key) || { name: raw, orders: 0, gross: 0, net: 0 };
+    entry.orders += 1;
+    entry.gross += o.gross;
+    entry.net += o.net;
+    clientMap.set(key, entry);
+  });
+  const allOrderClients = [...clientMap.values()];
+  const repeatClients = allOrderClients.filter((c) => c.orders >= 2).length;
+  const totalOrderClients = allOrderClients.length;
+  const repeatRate = totalOrderClients > 0 ? (repeatClients / totalOrderClients) * 100 : 0;
+  const topClients = allOrderClients
+    .sort((a, b) => b.net - a.net)
+    .slice(0, 5)
+    .map((c) => ({ ...c, sharePct: net > 0 ? (c.net / net) * 100 : 0 }));
 
   const incomeByMp = group(inc.filter((i) => within(i.date, range)), (i) => i.marketplace || "Direct", (i) => i.amount);
   const months = eachMonthOfInterval({ start: parseISO(range.from), end: parseISO(range.to) }).map((d) => {
@@ -97,6 +123,7 @@ export function computeInsights(data: Data, range: DateRange, opts?: InsightsOpt
     currency: cur, range, prev, income, incomeP, spend, spendP, profit, profitP: incomeP - spendP,
     taxEstimate, afterTaxProfit: profit - taxEstimate, totalHours, hourlyRate,
     fees, gross, net, marketplaces, topPlatform: incomeByMp[0] ?? null, incomeByMp, months,
+    clientInsights: { topClients, repeatClients, totalOrderClients, repeatRate },
     expenseByCategory: group(exp.filter((e) => within(e.date, range)), (e) => e.category, (e) => e.amount),
     subMonthly, subAnnual: subMonthly * 12, activeSubs: active.length, cancelledSubs: data.subscriptions.filter((s) => s.status === "cancelled").length,
     subByCategory: group(active, (s) => s.category, (s) => monthly(val(s.amount, s.currency), s.cycle)),

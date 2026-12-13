@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { format, parseISO } from "date-fns";
 import { toast } from "sonner";
-import { Bell, CheckSquare, ChevronLeft, ChevronRight, Clock, KanbanSquare, List, Pencil, Play, Plus, Search, Square, Trash2 } from "lucide-react";
+import { Bell, CheckSquare, ChevronLeft, ChevronRight, Clock, DollarSign, KanbanSquare, List, Pencil, Play, Plus, Search, Square, Trash2 } from "lucide-react";
 import { Badge, Button, Card, EmptyState, Input, Checkbox, Segmented } from "@/components/ui/primitives";
 import { Modal } from "@/components/ui/dialog";
 import { TaskForm, type TaskValues } from "@/components/finance/taskform";
@@ -10,7 +10,12 @@ import { cn } from "@/lib/utils";
 import { useStore } from "@/store/store";
 import { formatDuration, useExtras } from "@/lib/workspaceExtras";
 import type { Task } from "@/store/types";
-import { sel } from "@/components/ui/form";
+import { Field, sel } from "@/components/ui/form";
+import { calcFee } from "@/lib/fees";
+import { money } from "@/lib/utils";
+import { toastUndoDelete } from "@/lib/undo";
+import { InvoiceModal } from "@/components/orders/InvoiceModal";
+import type { Order } from "@/store/types";
 import { eventTypeKey, getEventTypeOptions } from "@/lib/eventTypes";
 
 type Tab = "all" | "today" | "upcoming" | "overdue" | "completed";
@@ -32,6 +37,11 @@ export default function Tasks() {
   const [form, setForm] = useState<Task | "new" | null>(null);
   const [del, setDel] = useState<Task | null>(null);
   const [switchTarget, setSwitchTarget] = useState<Task | null>(null);
+  const [billTask, setBillTask] = useState<Task | null>(null);
+  const [billRate, setBillRate] = useState(() => localStorage.getItem("ordinadeck:hourly-rate") || "50");
+  const [billClient, setBillClient] = useState("");
+  const [billMarketplace, setBillMarketplace] = useState("Direct");
+  const [billInvoice, setBillInvoice] = useState<Order | null>(null);
   const [quick, setQuick] = useState(""); const [quickKind, setQuickKind] = useState<"work" | "personal">("work");
   const [perm, setPerm] = useState(() => ("Notification" in window ? Notification.permission : "unsupported"));
   useEffect(() => { if (params.get("new")) { setForm("new"); setParams({}, { replace: true }); } }, [params, setParams]);
@@ -138,6 +148,11 @@ export default function Tasks() {
                   {isTimerOn(t.id) ? <Square className="h-3.5 w-3.5 fill-current" /> : <Play className="h-3.5 w-3.5" />}
                 </Button>
               )}
+              {taskSeconds(t.id) > 0 && (
+                <Button variant="ghost" size="iconSm" className="text-success" title="Bill tracked time to order/invoice" aria-label="Bill tracked time" onClick={() => { setBillTask(t); setBillClient(""); setBillMarketplace(data.settings.marketplaces[0]?.name || "Direct"); }}>
+                  <DollarSign className="h-3.5 w-3.5" />
+                </Button>
+              )}
               <Button variant="ghost" size="iconSm" aria-label="Edit" onClick={() => setForm(t)}><Pencil className="h-3.5 w-3.5" /></Button>
               <Button variant="ghost" size="iconSm" className="text-danger" aria-label="Delete" onClick={() => setDel(t)}><Trash2 className="h-3.5 w-3.5" /></Button>
             </li>))}</ul>
@@ -162,6 +177,11 @@ export default function Tasks() {
                             {isTimerOn(t.id) ? <Square className="h-3 w-3 fill-current" /> : <Play className="h-3 w-3" />}
                           </Button>
                         )}
+                        {taskSeconds(t.id) > 0 && (
+                          <Button variant="ghost" size="iconSm" className="text-success" title="Bill tracked time" aria-label="Bill tracked time" onClick={() => { setBillTask(t); setBillClient(""); setBillMarketplace(data.settings.marketplaces[0]?.name || "Direct"); }}>
+                            <DollarSign className="h-3.5 w-3.5" />
+                          </Button>
+                        )}
                         <Button variant="ghost" size="iconSm" aria-label="Edit" onClick={() => setForm(t)}><Pencil className="h-3.5 w-3.5" /></Button>
                         <Button variant="ghost" size="iconSm" className="text-danger" aria-label="Delete" onClick={() => setDel(t)}><Trash2 className="h-3.5 w-3.5" /></Button></div>
                     </div></div>))}
@@ -174,9 +194,19 @@ export default function Tasks() {
       <Modal open={!!form} onOpenChange={(o) => !o && setForm(null)} title={form === "new" ? "New task" : "Edit task"}>
         {form && <TaskForm initial={form === "new" ? undefined : form} onSubmit={save} onCancel={() => setForm(null)} />}</Modal>
       <Modal open={!!del} onOpenChange={(o) => !o && setDel(null)} title="Delete this task?">
-        <p className="text-sm text-subtle">"{del?.title}" will be permanently removed.</p>
+        <p className="text-sm text-subtle">"{del?.title}" will be removed. You can undo right after deleting.</p>
         <div className="mt-5 flex justify-end gap-2"><Button onClick={() => setDel(null)}>Cancel</Button>
-          <Button variant="primary" className="bg-danger" onClick={() => { if (del) remove("tasks", del.id); setDel(null); toast.success("Task deleted"); }}>Delete</Button></div></Modal>
+          <Button variant="primary" className="bg-danger" onClick={() => {
+            if (del) {
+              const removed = del;
+              remove("tasks", removed.id);
+              toastUndoDelete(`Deleted "${removed.title}"`, () => {
+                const { id: _id, ...rest } = removed;
+                add("tasks", rest);
+              });
+            }
+            setDel(null);
+          }}>Delete</Button></div></Modal>
       <Modal open={!!switchTarget} onOpenChange={(o) => !o && setSwitchTarget(null)} title="Switch active timer?">
         <p className="text-sm text-subtle">
           Timer for <span className="font-medium text-fg">"{extras.activeTimer?.label}"</span> is currently running
@@ -188,6 +218,69 @@ export default function Tasks() {
           <Button variant="primary" onClick={confirmSwitchTimer}>Stop &amp; Start</Button>
         </div>
       </Modal>
+
+      <Modal open={!!billTask} onOpenChange={(o) => !o && setBillTask(null)} title="Bill tracked time to order" description="Convert task hours into an order and invoice using your hourly rate.">
+        {billTask && (() => {
+          const secs = taskSeconds(billTask.id);
+          const hrs = secs / 3600;
+          const rateNum = Number(billRate) || 0;
+          const gross = Math.round(hrs * rateNum * 100) / 100;
+          const mpObj = data.settings.marketplaces.find((m) => m.name === billMarketplace);
+          const feePct = mpObj?.feePct ?? 0;
+          const { fee, net } = calcFee(gross, feePct);
+          const createOrderFromTask = (openInv: boolean) => {
+            if (gross <= 0) return;
+            localStorage.setItem("ordinadeck:hourly-rate", billRate);
+            const orderPayload: Omit<Order, "id"> = {
+              title: billTask.title,
+              client: billClient.trim(),
+              marketplace: billMarketplace || "Direct",
+              description: `Time billed: ${formatDuration(secs)} (${hrs.toFixed(2)} hrs @ ${money(rateNum, data.settings.currency)}/hr)`,
+              gross,
+              currency: data.settings.currency,
+              feePct,
+              fee,
+              net,
+              orderDate: today,
+              dueDate: billTask.due || today,
+              delivery: billTask.done ? "completed" : "active",
+              payment: "unpaid",
+              notes: `Generated from task timer`,
+            };
+            const newId = add("orders", orderPayload);
+            setBillTask(null);
+            toast.success(`Created order for ${money(gross, data.settings.currency)}`);
+            if (openInv) setBillInvoice({ id: newId, ...orderPayload });
+          };
+          return (
+            <div className="space-y-4 text-sm">
+              <div className="rounded-lg border bg-muted/40 p-3 text-xs space-y-1">
+                <p className="font-semibold text-fg">{billTask.title}</p>
+                <p>Tracked: <strong>{formatDuration(secs)}</strong> ({hrs.toFixed(2)} hrs) → Gross: <strong className="text-success">{money(gross, data.settings.currency)}</strong></p>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label={`Hourly rate (${data.settings.currency}/hr)`}>
+                  <Input type="number" min="1" step="0.01" value={billRate} onChange={(e) => setBillRate(e.target.value)} />
+                </Field>
+                <Field label="Client">
+                  <Input placeholder="e.g. Acme Co" value={billClient} onChange={(e) => setBillClient(e.target.value)} />
+                </Field>
+              </div>
+              <Field label="Marketplace">
+                <select className={sel} value={billMarketplace} onChange={(e) => setBillMarketplace(e.target.value)}>
+                  {[...new Set([...data.settings.marketplaces.map((m) => m.name), "Direct"])].map((m) => <option key={m}>{m}</option>)}
+                </select>
+              </Field>
+              <div className="flex flex-wrap justify-end gap-2">
+                <Button onClick={() => setBillTask(null)}>Cancel</Button>
+                <Button disabled={gross <= 0} onClick={() => createOrderFromTask(false)}>Create Order</Button>
+                <Button variant="primary" disabled={gross <= 0} onClick={() => createOrderFromTask(true)}>Create &amp; Open Invoice</Button>
+              </div>
+            </div>
+          );
+        })()}
+      </Modal>
+      <InvoiceModal open={!!billInvoice} onOpenChange={(o) => !o && setBillInvoice(null)} order={billInvoice} workspaceName={data.settings.name} />
     </div>
   );
 }

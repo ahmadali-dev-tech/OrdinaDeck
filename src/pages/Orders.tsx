@@ -1,9 +1,9 @@
 import { FaWhatsapp } from "react-icons/fa6";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { format, parseISO, startOfDay } from "date-fns";
+import { format, parseISO } from "date-fns";
 import { toast } from "sonner";
-import { ArrowDown, ArrowUp, Briefcase, ChevronLeft, ChevronRight, Clock, FileText, Mail, MessageCircle, Pencil, Play, Plus, Search, Square, Trash2 } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowUp, Briefcase, ChevronLeft, ChevronRight, Clock, Copy, DollarSign, ExternalLink, FileText, Mail, Pencil, Play, Plus, Search, Sparkles, Square, Trash2 } from "lucide-react";
 import { Badge, Button, Card, EmptyState, Input, Checkbox, Segmented } from "@/components/ui/primitives";
 import { Modal } from "@/components/ui/dialog";
 import { SendEmailModal } from "@/components/ui/SendEmailModal";
@@ -12,23 +12,28 @@ import { InvoiceModal } from "@/components/orders/InvoiceModal";
 import { AttachmentSection } from "@/components/ui/attachments";
 import { openWhatsApp, orderWhatsAppMessage } from "@/lib/whatsapp";
 import { orderEmailTemplate } from "@/lib/email";
+import { buildShareUrl } from "@/lib/shareLink";
+import { isDeliveryOverdue, isInvoiceOverdue } from "@/lib/digest";
+import { toastUndoDelete } from "@/lib/undo";
+import { draftFollowUpWithAI, fallbackFollowUpDraft, type FollowUpTone } from "@/ai/api";
 import { useStore } from "@/store/store";
 import { calcFee } from "@/lib/fees";
 import { convertAmount } from "@/lib/currency";
 import { formatDuration, useExtras } from "@/lib/workspaceExtras";
 import { money, cn } from "@/lib/utils";
 import type { Delivery, Order } from "@/store/types";
-import { sel } from "@/components/ui/form";
+import { Field, sel, ta } from "@/components/ui/form";
 
-const TABS: { id: "all" | Delivery; label: string }[] = [
+type OrderTab = "all" | Delivery | "overdue";
+const TABS: { id: OrderTab; label: string }[] = [
   { id: "all", label: "All" }, { id: "active", label: "Active" }, { id: "pending", label: "Pending" },
-  { id: "completed", label: "Completed" }, { id: "cancelled", label: "Cancelled" },
+  { id: "completed", label: "Completed" }, { id: "overdue", label: "Overdue Invoices" }, { id: "cancelled", label: "Cancelled" },
 ];
 type SortKey = "title" | "gross" | "net" | "dueDate" | "orderDate";
 const PAGE = 10;
-const tone = (s: string) => (["completed", "paid"].includes(s) ? "success" : ["cancelled", "unpaid"].includes(s) ? "danger" : s === "active" ? "primary" : "warn") as "success" | "danger" | "primary" | "warn";
+const tone = (s: string) => (["completed", "paid"].includes(s) ? "success" : ["cancelled", "unpaid", "overdue"].includes(s) ? "danger" : s === "active" ? "primary" : "warn") as "success" | "danger" | "primary" | "warn";
 const fmt = (d?: string) => (d ? format(parseISO(d), "MMM d, yyyy") : "—");
-const isOverdue = (o: Order) => !!o.dueDate && !["completed", "cancelled"].includes(o.delivery) && parseISO(o.dueDate) < startOfDay(new Date());
+const isOverdue = isDeliveryOverdue;
 
 export default function Orders() {
   const { data, add, update, remove } = useStore();
@@ -37,7 +42,7 @@ export default function Orders() {
   const [msAmt, setMsAmt] = useState("");
   const [msRecordInc, setMsRecordInc] = useState(true);
   const [params, setParams] = useSearchParams();
-  const [tab, setTab] = useState<"all" | Delivery>("all");
+  const [tab, setTab] = useState<OrderTab>(() => (params.get("tab") === "overdue" ? "overdue" : "all"));
   const [q, setQ] = useState(""); const [mp, setMp] = useState(""); const [pay, setPay] = useState("");
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "orderDate", dir: -1 });
   const [page, setPage] = useState(0);
@@ -46,20 +51,62 @@ export default function Orders() {
   const [viewId, setViewId] = useState<string | null>(null);
   const [delId, setDelId] = useState<string | null>(null);
   const [invoiceOrder, setInvoiceOrder] = useState<Order | null>(null);
-  const [emailOrder, setEmailOrder] = useState<{ order: Order; remaining: number } | null>(null);
+  const [emailOrder, setEmailOrder] = useState<{ order: Order; remaining: number; customSubject?: string; customBody?: string } | null>(null);
   const [manualMin, setManualMin] = useState("");
   const [switchTimerOrder, setSwitchTimerOrder] = useState<Order | null>(null);
+
+  // Time-to-billing modal state
+  const [billModalOpen, setBillModalOpen] = useState(false);
+  const [hourlyRate, setHourlyRate] = useState(() => localStorage.getItem("ordinadeck:hourly-rate") || "50");
+
+  // AI Follow-up draft modal state
+  const [followUpOrder, setFollowUpOrder] = useState<{ order: Order; remaining: number } | null>(null);
+  const [followUpTone, setFollowUpTone] = useState<FollowUpTone>("friendly");
+  const [followUpSubject, setFollowUpSubject] = useState("");
+  const [followUpBody, setFollowUpBody] = useState("");
+  const [followUpBusy, setFollowUpBusy] = useState(false);
+
   const base = data.settings.currency;
 
-  useEffect(() => { if (params.get("new")) { setPrefillClient(params.get("client") ?? ""); setForm("new"); setParams({}, { replace: true }); } }, [params, setParams]);
+  useEffect(() => {
+    if (params.get("new")) {
+      setPrefillClient(params.get("client") ?? "");
+      setForm("new");
+      setParams({}, { replace: true });
+    } else if (params.get("tab") === "overdue") {
+      setTab("overdue");
+      setParams({}, { replace: true });
+    }
+  }, [params, setParams]);
   useEffect(() => setPage(0), [tab, q, mp, pay]);
 
-  const counts = useMemo(() => Object.fromEntries(TABS.map((t) => [t.id, t.id === "all" ? data.orders.length : data.orders.filter((o) => o.delivery === t.id).length])), [data.orders]);
+  const overdueInvoices = useMemo(() => data.orders.filter((o) => isInvoiceOverdue(o)), [data.orders]);
+
+  const counts = useMemo(
+    () =>
+      Object.fromEntries(
+        TABS.map((t) => [
+          t.id,
+          t.id === "all"
+            ? data.orders.length
+            : t.id === "overdue"
+              ? overdueInvoices.length
+              : data.orders.filter((o) => o.delivery === t.id).length,
+        ]),
+      ),
+    [data.orders, overdueInvoices.length],
+  );
+
   const rows = useMemo(() => {
     const s = q.trim().toLowerCase();
     return data.orders
-      .filter((o) => (tab === "all" || o.delivery === tab) && (!mp || o.marketplace === mp) && (!pay || o.payment === pay) &&
-        (!s || o.title.toLowerCase().includes(s) || o.client.toLowerCase().includes(s) || o.marketplace.toLowerCase().includes(s)))
+      .filter(
+        (o) =>
+          (tab === "all" || (tab === "overdue" ? isInvoiceOverdue(o) : o.delivery === tab)) &&
+          (!mp || o.marketplace === mp) &&
+          (!pay || o.payment === pay) &&
+          (!s || o.title.toLowerCase().includes(s) || o.client.toLowerCase().includes(s) || o.marketplace.toLowerCase().includes(s)),
+      )
       .sort((a, b) => {
         const av = a[sort.key] ?? "", bv = b[sort.key] ?? "";
         return (typeof av === "number" ? av - (bv as number) : String(av).localeCompare(String(bv))) * sort.dir;
@@ -78,6 +125,7 @@ export default function Orders() {
   const viewRate = view && viewSeconds > 0 ? view.net / (viewSeconds / 3600) : null;
   const isRunningOnView = !!(view && extras.activeTimer?.entityType === "order" && extras.activeTimer.entityId === view.id);
   const viewPayments = useMemo(() => view ? extras.orderPayments.filter((p) => p.orderId === view.id) : [], [view, extras.orderPayments]);
+  const viewAttachments = useMemo(() => view ? extras.attachments.filter((a) => a.entityType === "order" && a.entityId === view.id) : [], [view, extras.attachments]);
   const viewPaidSum = viewPayments.reduce((s, p) => s + p.amount, 0);
   const viewRemaining = view ? Math.max(0, view.net - (view.payment === "paid" ? view.net : viewPaidSum)) : 0;
 
@@ -119,10 +167,67 @@ export default function Orders() {
   }
   function del() {
     const o = data.orders.find((x) => x.id === delId); if (!o) return;
+    const linkedIncome = o.incomeId ? data.income.find((i) => i.id === o.incomeId) : undefined;
     remove("orders", o.id);
     if (o.incomeId) remove("income", o.incomeId);
-    setDelId(null); setViewId(null); toast.success("Order deleted");
+    setDelId(null); setViewId(null);
+    toastUndoDelete(`Deleted "${o.title}"`, () => {
+      const { id: _oid, incomeId: _incId, ...restOrder } = o;
+      let restoredIncomeId: string | undefined;
+      if (linkedIncome) {
+        const { id: _iid, ...restInc } = linkedIncome;
+        restoredIncomeId = add("income", restInc);
+      }
+      add("orders", { ...restOrder, ...(restoredIncomeId ? { incomeId: restoredIncomeId } : {}) });
+    });
   }
+
+  const copyPortalLinkForOrder = (o: Order) => {
+    const cp = o.client ? extras.clientProfiles[o.client.trim().toLowerCase()] : undefined;
+    const pmts = extras.orderPayments.filter((p) => p.orderId === o.id);
+    const atts = extras.attachments.filter((a) => a.entityType === "order" && a.entityId === o.id);
+    const paidSum = o.payment === "paid" ? o.gross : pmts.reduce((s, p) => s + p.amount, 0);
+    const remaining = Math.max(0, o.gross - paidSum);
+    const invNum = `INV-${o.orderDate.replace(/-/g, "").slice(0, 6)}-${o.id.slice(0, 4).toUpperCase()}`;
+    const url = buildShareUrl({
+      kind: "portal",
+      number: invNum,
+      title: o.title,
+      client: o.client,
+      clientCompany: cp?.company,
+      clientEmail: cp?.email,
+      workspaceName: data.settings.name,
+      currency: o.currency,
+      amount: o.gross,
+      date: o.orderDate,
+      dueDate: o.dueDate,
+      status: isInvoiceOverdue(o) ? "overdue" : o.payment,
+      orderStatus: o.delivery,
+      paymentStatus: isInvoiceOverdue(o) ? "overdue" : o.payment,
+      marketplace: o.marketplace,
+      paidAmount: paidSum,
+      remainingAmount: remaining,
+      notes: o.description || o.notes,
+      milestones: pmts.map((p) => ({ label: p.label, amount: p.amount, paidDate: p.paidDate })),
+      files: atts.map((a) => ({ name: a.fileName, size: a.fileSize, mimeType: a.mimeType })),
+    });
+    void navigator.clipboard?.writeText(url);
+    toast.success("Client portal link copied");
+  };
+
+  const openFollowUp = async (o: Order, remaining: number, toneChoice: FollowUpTone = "friendly") => {
+    setFollowUpOrder({ order: o, remaining });
+    setFollowUpTone(toneChoice);
+    const initial = fallbackFollowUpDraft(o, remaining, toneChoice, data.settings.name);
+    setFollowUpSubject(initial.subject);
+    setFollowUpBody(initial.body);
+    setFollowUpBusy(true);
+    const res = await draftFollowUpWithAI(o, remaining, toneChoice, data.settings.name);
+    setFollowUpSubject(res.subject);
+    setFollowUpBody(res.body);
+    setFollowUpBusy(false);
+  };
+
   const head = (key: SortKey, label: string, cls = "") => (
     <th className={"pb-2 pr-4 font-medium " + cls}>
       <button className="inline-flex items-center gap-1 hover:text-fg" onClick={() => setSort((s) => ({ key, dir: s.key === key ? (-s.dir as 1 | -1) : 1 }))}>
@@ -137,12 +242,27 @@ export default function Orders() {
         ))}
       </div>
 
+      {overdueInvoices.length > 0 && tab !== "overdue" && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-danger/30 bg-danger/5 px-4 py-3 text-sm">
+          <div className="flex items-center gap-2 text-danger">
+            <AlertTriangle className="h-4 w-4 shrink-0" />
+            <span className="font-medium">{overdueInvoices.length} overdue invoice{overdueInvoices.length === 1 ? "" : "s"} awaiting payment</span>
+          </div>
+          <Button size="sm" onClick={() => setTab("overdue")}>View overdue list</Button>
+        </div>
+      )}
+
       <Card>
         <div className="flex flex-wrap items-center gap-2 border-b p-3">
           <div className="flex gap-1 overflow-x-auto" role="tablist">
             {TABS.map((t) => (
               <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}
-                className={"whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-medium " + (tab === t.id ? "bg-primary-soft text-primary" : "text-subtle hover:bg-muted")}>{t.label} <span className="opacity-70">{counts[t.id]}</span></button>
+                className={cn(
+                  "whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-medium",
+                  tab === t.id ? "bg-primary-soft text-primary" : t.id === "overdue" && counts[t.id] > 0 ? "text-danger hover:bg-danger/10" : "text-subtle hover:bg-muted",
+                )}>
+                {t.label} <span className="opacity-70">{counts[t.id]}</span>
+              </button>
             ))}
           </div>
           <Button variant="primary" size="sm" className="ml-auto" onClick={() => setForm("new")}><Plus className="h-4 w-4" />New order</Button>
@@ -156,17 +276,34 @@ export default function Orders() {
         </div>
 
         {rows.length === 0 ? (
-          <EmptyState icon={Briefcase} title={data.orders.length === 0 ? "No orders yet" : "No orders match"} hint={data.orders.length === 0 ? "Create your first order to track fees and net earnings." : "Try a different tab or clear the filters."} />
+          <EmptyState icon={Briefcase} title={data.orders.length === 0 ? "No orders yet" : tab === "overdue" ? "No overdue invoices" : "No orders match"} hint={data.orders.length === 0 ? "Create your first order to track fees and net earnings." : tab === "overdue" ? "All unpaid invoices are within their due dates." : "Try a different tab or clear the filters."} />
         ) : (
           <div className="overflow-x-auto px-3 pt-3"><table className="w-full text-left text-sm">
-            <thead className="text-xs text-subtle"><tr>{head("title", "Order")}<th className="pb-2 pr-4 font-medium">Platform</th>{head("gross", "Gross")}<th className="pb-2 pr-4 font-medium">Fee</th>{head("net", "Net")}{head("dueDate", "Due")}<th className="pb-2 pr-4 font-medium">Status</th><th className="pb-2 font-medium">Payment</th></tr></thead>
-            <tbody className="divide-y">{rows.slice(page * PAGE, page * PAGE + PAGE).map((o) => (
-              <tr key={o.id} tabIndex={0} onClick={() => setViewId(o.id)} onKeyDown={(e) => e.key === "Enter" && setViewId(o.id)} className="cursor-pointer hover:bg-muted/50">
-                <td className="py-2.5 pr-4"><p className="font-medium">{o.title}</p><p className="text-xs text-subtle">{o.client || "—"}</p></td>
-                <td className="pr-4">{o.marketplace}</td><td className="pr-4">{money(o.gross, o.currency)}</td>
-                <td className="pr-4 text-subtle">{money(o.fee, o.currency)} <span className="text-xs">({o.feePct}%)</span></td><td className="pr-4 font-medium">{money(o.net, o.currency)}</td>
-                <td className={"pr-4 " + (isOverdue(o) ? "font-medium text-danger" : "")}>{fmt(o.dueDate)}</td>
-                <td className="pr-4"><Badge tone={tone(o.delivery)}>{o.delivery}</Badge></td><td><Badge tone={tone(o.payment)}>{o.payment}</Badge></td></tr>))}</tbody>
+            <thead className="text-xs text-subtle"><tr>{head("title", "Order")}<th className="pb-2 pr-4 font-medium">Platform</th>{head("gross", "Gross")}<th className="pb-2 pr-4 font-medium">Fee</th>{head("net", "Net")}{head("dueDate", "Due")}<th className="pb-2 pr-4 font-medium">Status</th><th className="pb-2 font-medium">Payment</th>{tab === "overdue" && <th className="pb-2 pl-4 text-right font-medium">Actions</th>}</tr></thead>
+            <tbody className="divide-y">{rows.slice(page * PAGE, page * PAGE + PAGE).map((o) => {
+              const invOverdue = isInvoiceOverdue(o);
+              const pmts = extras.orderPayments.filter((p) => p.orderId === o.id).reduce((s, p) => s + p.amount, 0);
+              const rem = Math.max(0, o.net - (o.payment === "paid" ? o.net : pmts));
+              return (
+                <tr key={o.id} tabIndex={0} onClick={() => setViewId(o.id)} onKeyDown={(e) => e.key === "Enter" && setViewId(o.id)} className="cursor-pointer hover:bg-muted/50">
+                  <td className="py-2.5 pr-4"><p className="font-medium">{o.title}</p><p className="text-xs text-subtle">{o.client || "—"}</p></td>
+                  <td className="pr-4">{o.marketplace}</td><td className="pr-4">{money(o.gross, o.currency)}</td>
+                  <td className="pr-4 text-subtle">{money(o.fee, o.currency)} <span className="text-xs">({o.feePct}%)</span></td><td className="pr-4 font-medium">{money(o.net, o.currency)}</td>
+                  <td className={"pr-4 " + (isOverdue(o) || invOverdue ? "font-medium text-danger" : "")}>{fmt(o.dueDate)}</td>
+                  <td className="pr-4"><Badge tone={tone(o.delivery)}>{o.delivery}</Badge></td>
+                  <td><Badge tone={tone(invOverdue ? "overdue" : o.payment)}>{invOverdue ? "overdue" : o.payment}</Badge></td>
+                  {tab === "overdue" && (
+                    <td className="pl-4 text-right" onClick={(e) => e.stopPropagation()}>
+                      <div className="inline-flex items-center gap-1">
+                        <Button size="sm" variant="ghost" title="AI Follow-up Draft" onClick={() => void openFollowUp(o, rem)}><Sparkles className="h-3.5 w-3.5 text-primary" /></Button>
+                        <Button size="sm" variant="ghost" title="WhatsApp Reminder" onClick={() => { const cp = o.client ? extras.clientProfiles[o.client.trim().toLowerCase()] : undefined; openWhatsApp(cp?.phone, orderWhatsAppMessage(o, rem, data.settings.name)); }}><FaWhatsapp className="h-3.5 w-3.5 text-[#25D366]" /></Button>
+                        <Button size="sm" variant="ghost" title="Mark Paid" onClick={() => quick(o, { payment: "paid" })}>Paid</Button>
+                      </div>
+                    </td>
+                  )}
+                </tr>
+              );
+            })}</tbody>
           </table></div>
         )}
         {rows.length > PAGE && (
@@ -185,7 +322,11 @@ export default function Orders() {
       <Modal side open={!!view} onOpenChange={(o) => !o && setViewId(null)} title={view?.title ?? ""} description={view ? `${view.client || "No client"} · ${view.marketplace}` : ""}>
         {view && (
           <div className="space-y-5 text-sm">
-            <div className="flex gap-2"><Badge tone={tone(view.delivery)}>{view.delivery}</Badge><Badge tone={tone(view.payment)}>{view.payment}</Badge>{isOverdue(view) && <Badge tone="danger">overdue</Badge>}</div>
+            <div className="flex flex-wrap gap-2">
+              <Badge tone={tone(view.delivery)}>{view.delivery}</Badge>
+              <Badge tone={tone(isInvoiceOverdue(view) ? "overdue" : view.payment)}>{isInvoiceOverdue(view) ? "overdue" : view.payment}</Badge>
+              {isOverdue(view) && <Badge tone="danger">past due</Badge>}
+            </div>
             <div className="rounded-lg border p-3">
               <div className="flex justify-between py-1"><span className="text-subtle">Gross</span><span>{money(view.gross, view.currency)}</span></div>
               <div className="flex justify-between py-1"><span className="text-subtle">Platform fee ({view.feePct}%)</span><span className="text-danger">− {money(view.fee, view.currency)}</span></div>
@@ -205,6 +346,11 @@ export default function Orders() {
                 ) : (
                   <Button size="sm" onClick={() => { if (extras.activeTimer) { setSwitchTimerOrder(view); return; } startTimer("order", view.id, view.title); toast.success("Timer started"); }}>
                     <Play className="h-3.5 w-3.5" />Start timer
+                  </Button>
+                )}
+                {viewSeconds > 0 && (
+                  <Button size="sm" variant="outline" onClick={() => setBillModalOpen(true)}>
+                    <DollarSign className="h-3.5 w-3.5" />Bill time
                   </Button>
                 )}
                 <form className="flex items-center gap-1.5 ml-auto" onSubmit={(e) => {
@@ -277,6 +423,10 @@ export default function Orders() {
               {view.delivery !== "completed" && view.delivery !== "cancelled" && <Button size="sm" onClick={() => quick(view, { delivery: "completed" })}>Mark completed</Button>}
               {view.payment !== "paid" && view.delivery !== "cancelled" && <Button size="sm" onClick={() => quick(view, { payment: "paid" })}>Mark paid</Button>}
               <Button size="sm" onClick={() => setInvoiceOrder(view)}><FileText className="h-3.5 w-3.5" />Invoice PDF</Button>
+              <Button size="sm" onClick={() => copyPortalLinkForOrder(view)}><ExternalLink className="h-3.5 w-3.5" />Portal link</Button>
+              {view.payment !== "paid" && (
+                <Button size="sm" variant="outline" onClick={() => void openFollowUp(view, viewRemaining)}><Sparkles className="h-3.5 w-3.5 text-primary" />AI Follow-up</Button>
+              )}
               <Button size="sm" onClick={() => { const cp = view.client ? extras.clientProfiles[view.client.trim().toLowerCase()] : undefined; openWhatsApp(cp?.phone, orderWhatsAppMessage(view, viewRemaining, data.settings.name)); }}><FaWhatsapp className="h-3.5 w-3.5 text-[#25D366]" />WhatsApp</Button>
               <Button size="sm" onClick={() => setEmailOrder({ order: view, remaining: viewRemaining })}><Mail className="h-3.5 w-3.5 text-primary" />Email</Button>
               <Button size="sm" onClick={() => { setForm(view); setViewId(null); }}><Pencil className="h-3.5 w-3.5" />Edit</Button>
@@ -289,8 +439,8 @@ export default function Orders() {
         open={!!emailOrder}
         onOpenChange={(o) => !o && setEmailOrder(null)}
         defaultTo={emailOrder?.order.client ? (extras.clientProfiles[emailOrder.order.client.trim().toLowerCase()]?.email ?? "") : ""}
-        defaultSubject={emailOrder ? orderEmailTemplate(emailOrder.order, emailOrder.remaining, data.settings.name).subject : ""}
-        defaultBody={emailOrder ? orderEmailTemplate(emailOrder.order, emailOrder.remaining, data.settings.name).body : ""}
+        defaultSubject={emailOrder ? (emailOrder.customSubject ?? orderEmailTemplate(emailOrder.order, emailOrder.remaining, data.settings.name).subject) : ""}
+        defaultBody={emailOrder ? (emailOrder.customBody ?? orderEmailTemplate(emailOrder.order, emailOrder.remaining, data.settings.name).body) : ""}
         recipientLabel={emailOrder?.order.client || emailOrder?.order.title}
       />
 
@@ -300,10 +450,91 @@ export default function Orders() {
         order={invoiceOrder}
         workspaceName={data.settings.name}
         clientProfile={invoiceOrder?.client ? extras.clientProfiles[invoiceOrder.client.trim().toLowerCase()] : undefined}
+        payments={invoiceOrder ? extras.orderPayments.filter((p) => p.orderId === invoiceOrder.id) : []}
+        attachments={invoiceOrder ? extras.attachments.filter((a) => a.entityType === "order" && a.entityId === invoiceOrder.id) : []}
+        onSendEmail={(o, rem) => { setInvoiceOrder(null); setEmailOrder({ order: o, remaining: rem }); }}
       />
 
+      {/* Bill Time to Order Amount Modal */}
+      <Modal open={billModalOpen && !!view} onOpenChange={setBillModalOpen} title="Bill tracked time" description="Apply an hourly rate to update this order's amount from tracked time.">
+        {view && (() => {
+          const hrs = viewSeconds / 3600;
+          const rateNum = Number(hourlyRate) || 0;
+          const calculatedGross = Math.round(hrs * rateNum * 100) / 100;
+          const { fee, net } = calcFee(calculatedGross, view.feePct);
+          return (
+            <div className="space-y-4 text-sm">
+              <div className="rounded-lg border bg-muted/40 p-3 text-xs space-y-1">
+                <p>Tracked time: <strong>{formatDuration(viewSeconds)}</strong> ({hrs.toFixed(2)} hrs)</p>
+                <p>Calculated gross: <strong>{money(calculatedGross, view.currency)}</strong> · Net after {view.feePct}% fee: <strong className="text-success">{money(net, view.currency)}</strong></p>
+              </div>
+              <Field label={`Hourly rate (${view.currency}/hr)`}>
+                <Input type="number" min="1" step="0.01" value={hourlyRate} onChange={(e) => setHourlyRate(e.target.value)} />
+              </Field>
+              <div className="flex justify-end gap-2">
+                <Button onClick={() => setBillModalOpen(false)}>Cancel</Button>
+                <Button
+                  variant="primary"
+                  disabled={calculatedGross <= 0}
+                  onClick={() => {
+                    localStorage.setItem("ordinadeck:hourly-rate", hourlyRate);
+                    quick(view, { gross: calculatedGross, fee, net });
+                    setBillModalOpen(false);
+                    toast.success(`Updated order amount to ${money(calculatedGross, view.currency)}`);
+                  }}
+                >
+                  Apply to order
+                </Button>
+              </div>
+            </div>
+          );
+        })()}
+      </Modal>
+
+      {/* AI Smart Follow-up Draft Modal */}
+      <Modal open={!!followUpOrder} onOpenChange={(o) => !o && setFollowUpOrder(null)} title="AI Payment Follow-up Draft" description="Review or tweak the polite reminder before sending.">
+        {followUpOrder && (
+          <div className="space-y-4 text-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-medium text-subtle">Tone</span>
+              <Segmented
+                id="followup-tone"
+                size="sm"
+                value={followUpTone}
+                onChange={(t) => void openFollowUp(followUpOrder.order, followUpOrder.remaining, t)}
+                options={[["friendly", "Friendly"], ["firm", "Firm"], ["final", "Final Notice"]]}
+              />
+            </div>
+            <Field label="Subject">
+              <Input value={followUpSubject} onChange={(e) => setFollowUpSubject(e.target.value)} />
+            </Field>
+            <Field label={followUpBusy ? "Drafting with AI…" : "Message"}>
+              <textarea rows={7} className={ta} value={followUpBody} onChange={(e) => setFollowUpBody(e.target.value)} />
+            </Field>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button size="sm" onClick={() => { void navigator.clipboard?.writeText(followUpBody); toast.success("Copied to clipboard"); }}>
+                <Copy className="h-3.5 w-3.5" />Copy
+              </Button>
+              <Button size="sm" onClick={() => {
+                const cp = followUpOrder.order.client ? extras.clientProfiles[followUpOrder.order.client.trim().toLowerCase()] : undefined;
+                openWhatsApp(cp?.phone, followUpBody);
+              }}>
+                <FaWhatsapp className="h-3.5 w-3.5 text-[#25D366]" />Send WhatsApp
+              </Button>
+              <Button size="sm" variant="primary" onClick={() => {
+                const target = followUpOrder;
+                setFollowUpOrder(null);
+                setEmailOrder({ order: target.order, remaining: target.remaining, customSubject: followUpSubject, customBody: followUpBody });
+              }}>
+                <Mail className="h-3.5 w-3.5" />Send Email
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
       <Modal open={!!delId} onOpenChange={(o) => !o && setDelId(null)} title="Delete this order?">
-        <p className="text-sm text-subtle">This permanently removes the order{data.orders.find((o) => o.id === delId)?.incomeId ? " and the income record created when it was marked paid" : ""}. This can't be undone.</p>
+        <p className="text-sm text-subtle">This removes the order{data.orders.find((o) => o.id === delId)?.incomeId ? " and its linked income record" : ""}. You can undo right after deleting.</p>
         <div className="mt-5 flex justify-end gap-2"><Button onClick={() => setDelId(null)}>Cancel</Button><Button variant="primary" className="bg-danger" onClick={del}>Delete order</Button></div>
       </Modal>
 

@@ -1,24 +1,33 @@
 import { useState } from "react";
 import { format, parseISO } from "date-fns";
-import { Printer, Link2 } from "lucide-react";
+import { ExternalLink, Link2, Mail, Printer } from "lucide-react";
+import { FaWhatsapp } from "react-icons/fa6";
 import { toast } from "sonner";
 import { buildShareUrl } from "@/lib/shareLink";
+import { isInvoiceOverdue } from "@/lib/digest";
+import { openWhatsApp, orderWhatsAppMessage } from "@/lib/whatsapp";
 import { Modal } from "@/components/ui/dialog";
 import { Badge, Button, Input, Checkbox } from "@/components/ui/primitives";
 import { money } from "@/lib/utils";
 import type { Order } from "@/store/types";
-import type { ClientProfile } from "@/lib/workspaceExtras";
+import type { AttachmentItem, ClientProfile, OrderPayment } from "@/lib/workspaceExtras";
 
 export function InvoiceModal({
   order,
   workspaceName,
   clientProfile,
+  payments = [],
+  attachments = [],
+  onSendEmail,
   open,
   onOpenChange,
 }: {
   order: Order | null;
   workspaceName: string;
   clientProfile?: ClientProfile;
+  payments?: OrderPayment[];
+  attachments?: AttachmentItem[];
+  onSendEmail?: (order: Order, remaining: number) => void;
   open: boolean;
   onOpenChange: (o: boolean) => void;
 }) {
@@ -30,6 +39,11 @@ export function InvoiceModal({
   if (!order) return null;
   const number = invoiceNo || `INV-${order.orderDate.replace(/-/g, "").slice(0, 6)}-${order.id.slice(0, 4).toUpperCase()}`;
   const total = showFee ? order.net : order.gross;
+  const overdue = isInvoiceOverdue(order);
+  const displayStatus = overdue ? "overdue" : order.payment;
+  const statusTone = displayStatus === "paid" ? "success" : displayStatus === "overdue" ? "danger" : "warn";
+  const paidSum = order.payment === "paid" ? total : payments.reduce((s, p) => s + p.amount, 0);
+  const remaining = Math.max(0, total - paidSum);
 
   const printInvoice = () => {
     const w = window.open("", "_blank", "width=820,height=900");
@@ -39,13 +53,15 @@ export function InvoiceModal({
     }
     const esc = (s: string) =>
       s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const badgeBg = displayStatus === "paid" ? "#dcfce7" : displayStatus === "overdue" ? "#fee2e2" : "#fef3c7";
+    const badgeColor = displayStatus === "paid" ? "#15803d" : displayStatus === "overdue" ? "#b91c1c" : "#b45309";
     w.document.write(`<!doctype html><html><head><title>${esc(number)} - ${esc(order.title)}</title>
       <style>
         body { font-family: Inter, system-ui, sans-serif; color: #111827; margin: 48px; line-height: 1.5; }
         .row { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; }
         .muted { color: #6b7280; font-size: 13px; }
         h1 { font-size: 26px; margin: 0 0 4px; letter-spacing: -0.02em; }
-        .badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 600; text-transform: uppercase; background: #eef2ff; color: #4f46e5; }
+        .badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; text-transform: uppercase; background: ${badgeBg}; color: ${badgeColor}; }
         table { width: 100%; border-collapse: collapse; margin-top: 32px; }
         th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: #6b7280; border-bottom: 1px solid #e5e7eb; padding: 10px 0; }
         td { padding: 14px 0; border-bottom: 1px solid #f3f4f6; font-size: 14px; }
@@ -62,7 +78,7 @@ export function InvoiceModal({
         </div>
         <div style="text-align:right">
           <div style="font-weight:700;font-size:16px">${esc(workspaceName || "OrdinaDeck Workspace")}</div>
-          <div class="muted" style="margin-top:4px"><span class="badge">${esc(order.payment)}</span></div>
+          <div class="muted" style="margin-top:4px"><span class="badge">${esc(displayStatus)}</span></div>
         </div>
       </div>
       <div class="row" style="margin-top:36px">
@@ -74,7 +90,7 @@ export function InvoiceModal({
         </div>
         <div style="text-align:right">
           <div class="muted">Issue date: <strong style="color:#111827">${format(parseISO(order.orderDate), "MMM d, yyyy")}</strong></div>
-          ${order.dueDate ? `<div class="muted">Due date: <strong style="color:#111827">${format(parseISO(order.dueDate), "MMM d, yyyy")}</strong></div>` : ""}
+          ${order.dueDate ? `<div class="muted">Due date: <strong style="color:${overdue ? "#b91c1c" : "#111827"}">${format(parseISO(order.dueDate), "MMM d, yyyy")}</strong></div>` : ""}
           <div class="muted">Platform: ${esc(order.marketplace)}</div>
         </div>
       </div>
@@ -90,7 +106,8 @@ export function InvoiceModal({
       <div class="totals">
         <div><span class="muted">Subtotal</span><span>${esc(money(order.gross, order.currency))}</span></div>
         ${showFee ? `<div><span class="muted">Platform fee (${order.feePct}%)</span><span>−${esc(money(order.fee, order.currency))}</span></div>` : ""}
-        <div class="grand"><span>Total</span><span>${esc(money(total, order.currency))}</span></div>
+        ${paidSum > 0 && order.payment !== "paid" ? `<div><span class="muted">Paid</span><span>−${esc(money(paidSum, order.currency))}</span></div>` : ""}
+        <div class="grand"><span>${order.payment === "paid" ? "Total Paid" : "Balance Due"}</span><span>${esc(money(order.payment === "paid" ? total : remaining, order.currency))}</span></div>
       </div>
       ${order.notes ? `<div style="margin-top:40px"><div class="muted" style="font-size:11px;text-transform:uppercase">Notes</div><div class="muted" style="margin-top:4px">${esc(order.notes)}</div></div>` : ""}
       <script>window.onload = () => { window.print(); }</script>
@@ -98,8 +115,39 @@ export function InvoiceModal({
     w.document.close();
   };
 
+  const copyPortalLink = () => {
+    const url = buildShareUrl({
+      kind: "portal",
+      number,
+      title: order.title,
+      client: order.client,
+      clientCompany: clientProfile?.company,
+      clientEmail: clientProfile?.email,
+      workspaceName,
+      currency: order.currency,
+      amount: total,
+      date: order.orderDate,
+      dueDate: order.dueDate,
+      status: displayStatus,
+      orderStatus: order.delivery,
+      paymentStatus: displayStatus,
+      marketplace: order.marketplace,
+      paidAmount: paidSum,
+      remainingAmount: remaining,
+      notes: order.description || order.notes,
+      milestones: payments.map((p) => ({ label: p.label, amount: p.amount, paidDate: p.paidDate })),
+      files: attachments.map((a) => ({
+        name: a.fileName,
+        size: a.fileSize,
+        mimeType: a.mimeType,
+      })),
+    });
+    void navigator.clipboard?.writeText(url);
+    toast.success("Read-only client portal link copied");
+  };
+
   return (
-    <Modal open={open} onOpenChange={onOpenChange} title="Invoice preview" description="Review details and print or save as PDF.">
+    <Modal open={open} onOpenChange={onOpenChange} title="Invoice preview" description="Review status, share client portal link, or print as PDF.">
       <div className="space-y-4 text-sm">
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-muted/40 p-3">
           <div className="flex items-center gap-2">
@@ -117,7 +165,7 @@ export function InvoiceModal({
             </div>
             <div className="text-right">
               <p className="font-semibold">{workspaceName || "OrdinaDeck Workspace"}</p>
-              <Badge tone={order.payment === "paid" ? "success" : "warn"} className="mt-1">{order.payment}</Badge>
+              <Badge tone={statusTone} className="mt-1 uppercase">{displayStatus}</Badge>
             </div>
           </div>
 
@@ -130,7 +178,11 @@ export function InvoiceModal({
             </div>
             <div className="sm:text-right space-y-0.5">
               <p className="text-subtle">Issue date: <span className="text-fg font-medium">{format(parseISO(order.orderDate), "MMM d, yyyy")}</span></p>
-              {order.dueDate && <p className="text-subtle">Due date: <span className="text-fg font-medium">{format(parseISO(order.dueDate), "MMM d, yyyy")}</span></p>}
+              {order.dueDate && (
+                <p className="text-subtle">
+                  Due date: <span className={overdue ? "font-semibold text-danger" : "text-fg font-medium"}>{format(parseISO(order.dueDate), "MMM d, yyyy")}</span>
+                </p>
+              )}
               <p className="text-subtle">Platform: {order.marketplace}</p>
             </div>
           </div>
@@ -152,17 +204,41 @@ export function InvoiceModal({
                 <span className="text-danger">− {money(order.fee, order.currency)}</span>
               </div>
             )}
+            {paidSum > 0 && order.payment !== "paid" && (
+              <div className="flex justify-between border-t py-2 text-xs text-success">
+                <span>Paid so far</span>
+                <span>− {money(paidSum, order.currency)}</span>
+              </div>
+            )}
             <div className="flex justify-between border-t pt-3 font-semibold text-base">
-              <span>Total</span>
-              <span>{money(total, order.currency)}</span>
+              <span>{order.payment === "paid" ? "Total Paid" : "Balance Due"}</span>
+              <span>{money(order.payment === "paid" ? total : remaining, order.currency)}</span>
             </div>
           </div>
         </div>
 
-        <div className="flex flex-wrap justify-end gap-2">
-          <Button onClick={() => onOpenChange(false)}>Close</Button>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {order.payment !== "paid" && (
+            <>
+              <Button
+                size="sm"
+                onClick={() => openWhatsApp(clientProfile?.phone, orderWhatsAppMessage(order, remaining, workspaceName))}
+              >
+                <FaWhatsapp className="h-3.5 w-3.5 text-[#25D366]" />Remind on WhatsApp
+              </Button>
+              {onSendEmail && (
+                <Button size="sm" onClick={() => onSendEmail(order, remaining)}>
+                  <Mail className="h-3.5 w-3.5 text-primary" />Email Reminder
+                </Button>
+              )}
+            </>
+          )}
+          <Button variant="outline" size="sm" onClick={copyPortalLink}>
+            <ExternalLink className="h-3.5 w-3.5" />Client Portal Link
+          </Button>
           <Button
             variant="outline"
+            size="sm"
             onClick={() => {
               const url = buildShareUrl({
                 kind: "invoice",
@@ -174,16 +250,16 @@ export function InvoiceModal({
                 amount: total,
                 date: order.orderDate,
                 dueDate: order.dueDate,
-                status: order.payment,
+                status: displayStatus,
                 notes: order.description,
               });
               void navigator.clipboard?.writeText(url);
               toast.success("Shareable invoice link copied");
             }}
           >
-            <Link2 className="h-4 w-4" />Copy share link
+            <Link2 className="h-3.5 w-3.5" />Invoice Link
           </Button>
-          <Button variant="primary" onClick={printInvoice}><Printer className="h-4 w-4" />Print / Save PDF</Button>
+          <Button variant="primary" size="sm" onClick={printInvoice}><Printer className="h-3.5 w-3.5" />Print / PDF</Button>
         </div>
       </div>
     </Modal>

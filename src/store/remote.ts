@@ -10,6 +10,7 @@ import {
   type Op,
   type PendingOperation,
 } from "./offlineDb";
+import { isRetainerDuplicateError } from "./syncErrors";
 import type { Collection, Data, Settings } from "./types";
 
 const COLLECTIONS = Object.keys(TABLE) as Collection[];
@@ -83,7 +84,11 @@ async function run(op: Op, pending?: PendingOperation) {
   const s = sb();
   if (op.kind === "insert") {
     const row = op.table === "orders" ? await sanitizeOrderIncomeRef(op.row) : op.row;
-    check((await s.from(TABLE[op.table]).upsert({ ...row, id: op.id }, { onConflict: "id" })).error);
+    const { error } = await s.from(TABLE[op.table]).upsert({ ...row, id: op.id }, { onConflict: "id" });
+    // Another device already created this retainer period: treat as synced so it cannot block the queue.
+    // The next hydrate pulls the server copy, and the local duplicate disappears.
+    if (op.table === "orders" && isRetainerDuplicateError(error as { code?: string; message?: string; details?: string } | null)) return;
+    check(error);
   } else if (op.kind === "update" || op.kind === "delete") {
     const table = TABLE[op.table];
     const current = await findRemoteRow(table, op.id);

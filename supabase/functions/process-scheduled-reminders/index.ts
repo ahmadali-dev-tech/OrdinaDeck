@@ -105,7 +105,18 @@ Deno.serve(async (req) => {
       .eq("id", rem.id);
 
     let messageBody = `*OrdinaDeck Reminder*\n${rem.title}${rem.description ? `\n${rem.description}` : ""}`;
-    if (rem.reminder_type === "daily_summary") {
+    if (rem.reminder_type === "weekly_summary") {
+      const summary = await executeAgentTool(sb, rem.user_id, "get_business_summary", {});
+      if (summary.ok) {
+        messageBody = [
+          `*Monday Weekly Summary — OrdinaDeck*`,
+          `• Active / Pending Orders: ${summary.active_orders}`,
+          `• Pending Tasks: ${summary.pending_tasks}`,
+          `• Today's Deadlines: ${summary.today_deadlines}`,
+          `• Outstanding Payments: ${summary.outstanding_payments} ${summary.base_currency}`,
+        ].join("\n");
+      }
+    } else if (rem.reminder_type === "daily_summary") {
       const summary = await executeAgentTool(sb, rem.user_id, "get_business_summary", {});
       if (summary.ok) {
         messageBody = [

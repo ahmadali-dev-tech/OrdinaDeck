@@ -8,7 +8,7 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "dev:ai": "node --env-file=.env.local server/dev.mjs",
-    "test": "tsx --test tests/ai-handler.test.mjs tests/records.test.ts tests/voice.test.ts tests/db-roundtrip.test.ts tests/event-types.test.ts tests/offline.test.ts tests/insights.test.ts",
+    "test": "tsx --test tests/ai-handler.test.mjs tests/records.test.ts tests/voice.test.ts tests/db-roundtrip.test.ts tests/event-types.test.ts tests/offline.test.ts tests/insights.test.ts tests/retainer.test.ts tests/digest-retry.test.ts",
     "test:db": "bash supabase/tests/run.sh"
   },
   "dependencies": {

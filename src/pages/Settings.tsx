@@ -28,6 +28,7 @@ import { EXPORTS, exportBackup, exportCollection } from "@/lib/exportData";
 import { importBackupIntoStore, parseBackupJson } from "@/lib/importData";
 import { fetchLiveRates } from "@/lib/currency";
 import { WhatsAppAgentSection } from "@/components/settings/WhatsAppAgentSection";
+import { cancelMondayWeeklySummary, scheduleMondayWeeklySummary } from "@/lib/whatsappAgent";
 import { AvatarCropModal } from "@/components/settings/AvatarCropModal";
 
 function SectionHeading({ eyebrow, title, description, icon: Icon, badge, action }: {
@@ -1693,7 +1694,21 @@ export default function Settings() {
                     <p className="text-xs font-semibold">Weekly digest</p>
                     <p className="mt-0.5 text-[11px] text-subtle">Monday revenue recap</p>
                   </div>
-                  <Toggle checked={extras.whatsappWeeklyDigest} label="Weekly digest" onChange={(next) => setWhatsAppSettings({ whatsappWeeklyDigest: next })} />
+                  <Toggle
+                    checked={extras.whatsappWeeklyDigest}
+                    label="Weekly digest"
+                    onChange={(next) => {
+                      setWhatsAppSettings({ whatsappWeeklyDigest: next });
+                      if (auth.userId) {
+                        const action = next
+                          ? scheduleMondayWeeklySummary(auth.userId, Intl.DateTimeFormat().resolvedOptions().timeZone)
+                          : cancelMondayWeeklySummary(auth.userId);
+                        void action.catch((err: unknown) => {
+                          toast.error((err as Error)?.message || "Could not update weekly summary schedule.");
+                        });
+                      }
+                    }}
+                  />
                 </div>
               </div>
             </div>

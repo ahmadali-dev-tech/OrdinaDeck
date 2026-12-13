@@ -39,6 +39,7 @@ export interface Retainer {
   category: string;
   marketplace: string;
   status: "active" | "paused";
+  autoCreateOrder?: boolean;
 }
 
 export interface OrderPayment {
@@ -107,6 +108,18 @@ export interface WorkspaceExtras {
   attachments: AttachmentItem[];
 }
 
+const AUTO_RET_KEY = "ordinadeck:auto-retainers:v1";
+function getAutoRetainerMap(): Record<string, boolean> {
+  try { return JSON.parse(localStorage.getItem(AUTO_RET_KEY) || "{}"); } catch { return {}; }
+}
+function setAutoRetainerFlag(id: string, val: boolean) {
+  try {
+    const map = getAutoRetainerMap();
+    if (val) map[id] = true; else delete map[id];
+    localStorage.setItem(AUTO_RET_KEY, JSON.stringify(map));
+  } catch {}
+}
+
 const storageKey = (userId: string | null) =>
   userId ? `ordinadeck:extras:v1:${userId}` : "ordinadeck:extras:v1";
 
@@ -121,12 +134,12 @@ const DEFAULT_EXTRAS: WorkspaceExtras = {
   telegramEnabled: true,
   whatsappTaskReminders: true,
   whatsappRenewalAlerts: true,
-  whatsappWeeklyDigest: true,
+  whatsappWeeklyDigest: false,
   emailNotificationsEnabled: false,
   notificationEmail: "",
   emailTaskReminders: true,
   emailRenewalAlerts: true,
-  emailWeeklyDigest: true,
+  emailWeeklyDigest: false,
   avatarUrl: "",
   clientProfiles: {},
   timeLogs: [],
@@ -227,7 +240,7 @@ export function ExtrasProvider({ children }: { children: ReactNode }) {
           sb.from("user_preferences").select("tax_rate_pct, use_conversion, exchange_rates, monthly_revenue_goal, monthly_hours_goal, whatsapp_phone, telegram_chat_id, telegram_enabled, whatsapp_task_reminders, whatsapp_renewal_alerts, whatsapp_weekly_digest").eq("user_id", userId).maybeSingle(),
           sb.from("client_profiles").select("client_key, email, company, phone, notes"),
           sb.from("time_logs").select("id, entity_type, entity_id, label, seconds, created_at").order("created_at", { ascending: false }),
-          sb.from("retainers").select("id, source, amount, currency, billing_cycle, next_date, category, marketplace, status").order("next_date"),
+          sb.from("retainers").select("id, source, amount, currency, billing_cycle, next_date, category, marketplace, status, auto_create_order").order("next_date"),
           sb.from("order_payments").select("id, order_id, label, amount, paid_date, created_at").order("paid_date", { ascending: false }),
           sb.from("quotes").select("id, title, client_name, marketplace, scope, gross_amount, currency, fee_pct, valid_until, status, notes, order_id, created_at").order("created_at", { ascending: false }),
           sb.from("attachments").select("id, entity_type, entity_id, file_name, file_size, mime_type, storage_path, created_at").order("created_at", { ascending: false }),
@@ -276,11 +289,28 @@ export function ExtrasProvider({ children }: { children: ReactNode }) {
         }
 
         if (!retainersRes.error && retainersRes.data) {
+          // DB column exists: treat DB as sole source of truth so toggling off on one device syncs everywhere.
           next.retainers = retainersRes.data.map((r) => ({
             id: String(r.id), source: String(r.source), amount: Number(r.amount), currency: String(r.currency),
             cycle: r.billing_cycle as Cycle, nextDate: String(r.next_date), category: String(r.category),
             marketplace: String(r.marketplace), status: r.status as "active" | "paused",
+            autoCreateOrder: Boolean((r as { auto_create_order?: boolean }).auto_create_order),
           }));
+        } else if (retainersRes.error) {
+          // Graceful fallback if DB migration for auto_create_order has not been applied yet.
+          const fallbackRet = await sb
+            .from("retainers")
+            .select("id, source, amount, currency, billing_cycle, next_date, category, marketplace, status")
+            .order("next_date");
+          if (live && !fallbackRet.error && fallbackRet.data) {
+            const autoMap = getAutoRetainerMap();
+            next.retainers = fallbackRet.data.map((r) => ({
+              id: String(r.id), source: String(r.source), amount: Number(r.amount), currency: String(r.currency),
+              cycle: r.billing_cycle as Cycle, nextDate: String(r.next_date), category: String(r.category),
+              marketplace: String(r.marketplace), status: r.status as "active" | "paused",
+              autoCreateOrder: !!autoMap[String(r.id)],
+            }));
+          }
         }
 
         if (!paymentsRes.error && paymentsRes.data) {
@@ -470,16 +500,19 @@ export function ExtrasProvider({ children }: { children: ReactNode }) {
       },
       addRetainer: (r) => {
         const created: Retainer = { ...r, id: uid() };
+        if (created.autoCreateOrder) setAutoRetainerFlag(created.id, true);
         setExtras((s) => ({ ...s, retainers: [created, ...s.retainers] }));
         const uid_ = uidRef.current;
         if (cloudEnabled && supabase && uid_) {
           void supabase.from("retainers").insert({
             id: created.id, user_id: uid_, source: created.source, amount: created.amount, currency: created.currency,
             billing_cycle: created.cycle, next_date: created.nextDate, category: created.category, marketplace: created.marketplace, status: created.status,
+            auto_create_order: !!created.autoCreateOrder,
           }).then(({ error }) => { if (error) console.warn("Insert retainer failed:", error.message); });
         }
       },
       updateRetainer: (id, patch) => {
+        if (patch.autoCreateOrder !== undefined) setAutoRetainerFlag(id, !!patch.autoCreateOrder);
         setExtras((s) => ({ ...s, retainers: s.retainers.map((r) => (r.id === id ? { ...r, ...patch } : r)) }));
         const uid_ = uidRef.current;
         if (cloudEnabled && supabase && uid_) {
@@ -492,12 +525,14 @@ export function ExtrasProvider({ children }: { children: ReactNode }) {
           if (patch.category !== undefined) row.category = patch.category;
           if (patch.marketplace !== undefined) row.marketplace = patch.marketplace;
           if (patch.status !== undefined) row.status = patch.status;
+          if (patch.autoCreateOrder !== undefined) row.auto_create_order = !!patch.autoCreateOrder;
           if (Object.keys(row).length) {
             void supabase.from("retainers").update(row).eq("id", id).then(({ error }) => { if (error) console.warn("Update retainer failed:", error.message); });
           }
         }
       },
       removeRetainer: (id) => {
+        setAutoRetainerFlag(id, false);
         setExtras((s) => ({ ...s, retainers: s.retainers.filter((r) => r.id !== id) }));
         const uid_ = uidRef.current;
         if (cloudEnabled && supabase && uid_) {

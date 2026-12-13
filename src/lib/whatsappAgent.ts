@@ -43,7 +43,7 @@ export interface WhatsAppReminder {
   id: string;
   title: string;
   description: string;
-  reminder_type: "daily_summary" | "task_deadline" | "payment_due" | "subscription_renewal" | "custom";
+  reminder_type: "daily_summary" | "weekly_summary" | "task_deadline" | "payment_due" | "subscription_renewal" | "custom";
   scheduled_at: string;
   timezone: string;
   recurrence_rule: "" | "daily" | "weekly" | "monthly";
@@ -199,5 +199,52 @@ export async function cancelWhatsAppReminder(userId: string, reminderId: string)
     .update({ delivery_status: "cancelled" })
     .eq("id", reminderId)
     .eq("user_id", userId);
+  if (error) throw new Error(error.message);
+}
+
+
+export async function scheduleMondayWeeklySummary(userId: string, timezone: string) {
+  if (!supabase) throw new Error("Supabase is not configured.");
+  // Compute next Monday 09:00 UTC/local
+  const now = new Date();
+  const day = now.getDay();
+  const daysUntilMon = day === 1 ? 7 : (8 - day) % 7 || 7;
+  const nextMon = new Date(now.getFullYear(), now.getMonth(), now.getDate() + daysUntilMon, 9, 0, 0);
+  const { data: existing } = await supabase
+    .from("whatsapp_reminders")
+    .select("id")
+    .eq("user_id", userId)
+    .eq("reminder_type", "weekly_summary")
+    .eq("delivery_status", "scheduled")
+    .maybeSingle();
+  if (existing) return existing;
+  const { data, error } = await supabase
+    .from("whatsapp_reminders")
+    .insert({
+      user_id: userId,
+      title: "Monday Weekly Business Summary",
+      description: "Automated weekly recap of completed work, revenue, and pending items",
+      reminder_type: "weekly_summary",
+      scheduled_at: nextMon.toISOString(),
+      timezone: timezone || "UTC",
+      recurrence_rule: "weekly",
+      delivery_channel: "whatsapp_agent",
+      delivery_status: "scheduled",
+    })
+    .select("*")
+    .single();
+  if (error) throw new Error(error.message);
+  return data as WhatsAppReminder;
+}
+
+
+export async function cancelMondayWeeklySummary(userId: string) {
+  if (!supabase) throw new Error("Supabase is not configured.");
+  const { error } = await supabase
+    .from("whatsapp_reminders")
+    .update({ delivery_status: "cancelled" })
+    .eq("user_id", userId)
+    .eq("reminder_type", "weekly_summary")
+    .eq("delivery_status", "scheduled");
   if (error) throw new Error(error.message);
 }

@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { BarChart3, Banknote, Download, Sparkles, Trophy, TrendingUp } from "lucide-react";
+import { BarChart3, Banknote, Download, Printer, Repeat, Sparkles, Trophy, TrendingUp, Users } from "lucide-react";
 import { FaWhatsapp } from "react-icons/fa6";
 import { AreaGlow, GradientBars } from "@/components/charts/charts";
 import { BrandName } from "@/components/ui/BrandIcon";
@@ -12,6 +12,7 @@ import { useStore } from "@/store/store";
 import { computeInsights, insightsCsv, presetRange, type Preset } from "@/store/insights";
 import { useExtras } from "@/lib/workspaceExtras";
 import { buildWeeklyDigest } from "@/lib/digest";
+import { printTaxSummaryPdf } from "@/lib/taxReport";
 import { digestWhatsAppMessage, openWhatsApp } from "@/lib/whatsapp";
 import { downloadFile, toCsv } from "@/lib/csv";
 import { money } from "@/lib/utils";
@@ -60,6 +61,7 @@ export default function Insights() {
           <Button size="sm" onClick={() => exportReport("monthly")}><Download className="h-4 w-4" />Monthly</Button>
           <Button size="sm" onClick={() => exportReport("marketplaces")}><Download className="h-4 w-4" />Marketplaces</Button>
           <Button size="sm" onClick={exportTransactions}><Download className="h-4 w-4" />Transactions</Button>
+          <Button size="sm" onClick={() => { if (!printTaxSummaryPdf(data, extras, new Date().getFullYear())) toast.error("Allow popups to print PDF"); }}><Printer className="h-4 w-4" />Tax PDF</Button>
         </div>
       </div>
       {preset === "custom" && (
@@ -100,15 +102,49 @@ export default function Insights() {
           <BarList title="Subscriptions by category (monthly)" items={ins.subByCategory} currency={c} empty="No active subscriptions" />
         </div>
 
-        <Section title="Marketplace breakdown">
-          {ins.marketplaces.length === 0 ? <EmptyState icon={BarChart3} title="No orders in this period" /> : (
-            <div className="overflow-x-auto"><table className="w-full min-w-[520px] text-left text-sm">
-              <thead className="text-xs text-subtle"><tr>{["Marketplace", "Orders", "Gross", "Fees", "Net", "Fee %"].map((h, i) => <th key={h} className={"pb-2 font-medium " + (i ? "pl-4 text-right" : "")}>{h}</th>)}</tr></thead>
-              <tbody className="divide-y">{ins.marketplaces.map((m) => (
-                <tr key={m.name}><td className="py-2.5 font-medium"><BrandName name={m.name} size={24} /></td><td className="pl-4 text-right">{m.orders}</td><td className="pl-4 text-right">{money(m.gross, c)}</td>
-                  <td className="pl-4 text-right text-warn">{money(m.fees, c)}</td><td className="pl-4 text-right font-medium">{money(m.net, c)}</td><td className="pl-4 text-right">{m.feePct.toFixed(1)}%</td></tr>))}</tbody>
-            </table></div>)}
-        </Section>
+        <div className="grid gap-4 lg:grid-cols-3">
+          <Section title="Client insights" className="lg:col-span-1">
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-3">
+                <div className="rounded-xl border bg-muted/30 p-3">
+                  <p className="flex items-center gap-1.5 text-xs text-subtle"><Repeat className="h-3.5 w-3.5 text-primary" />Repeat-client rate</p>
+                  <p className="mt-1 font-display text-2xl font-bold text-primary">{ins.clientInsights.repeatRate.toFixed(0)}%</p>
+                  <p className="text-[11px] text-subtle">{ins.clientInsights.repeatClients} of {ins.clientInsights.totalOrderClients} client(s)</p>
+                </div>
+                <div className="rounded-xl border bg-muted/30 p-3">
+                  <p className="flex items-center gap-1.5 text-xs text-subtle"><Users className="h-3.5 w-3.5 text-success" />Top client</p>
+                  <p className="mt-1 truncate font-display text-base font-bold">{ins.clientInsights.topClients[0]?.name ?? "—"}</p>
+                  <p className="text-[11px] text-subtle">{ins.clientInsights.topClients[0] ? money(ins.clientInsights.topClients[0].net, c) : "No orders"}</p>
+                </div>
+              </div>
+              {ins.clientInsights.topClients.length === 0 ? (
+                <EmptyState icon={Users} title="No client orders yet" />
+              ) : (
+                <ul className="divide-y text-sm">
+                  {ins.clientInsights.topClients.map((cl) => (
+                    <li key={cl.name} className="flex items-center justify-between gap-2 py-2">
+                      <div className="min-w-0">
+                        <p className="truncate font-medium">{cl.name}</p>
+                        <p className="text-xs text-subtle">{cl.orders} order{cl.orders === 1 ? "" : "s"} · {cl.sharePct.toFixed(0)}% of net</p>
+                      </div>
+                      <span className="shrink-0 font-semibold text-success">{money(cl.net, c)}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </Section>
+
+          <Section title="Marketplace AOV & fee impact" className="lg:col-span-2">
+            {ins.marketplaces.length === 0 ? <EmptyState icon={BarChart3} title="No orders in this period" /> : (
+              <div className="overflow-x-auto"><table className="w-full min-w-[600px] text-left text-sm">
+                <thead className="text-xs text-subtle"><tr>{["Marketplace", "Orders", "Avg Order (AOV)", "Gross", "Fee Impact", "Net"].map((h, i) => <th key={h} className={"pb-2 font-medium " + (i ? "pl-4 text-right" : "")}>{h}</th>)}</tr></thead>
+                <tbody className="divide-y">{ins.marketplaces.map((m) => (
+                  <tr key={m.name}><td className="py-2.5 font-medium"><BrandName name={m.name} size={24} /></td><td className="pl-4 text-right">{m.orders}</td><td className="pl-4 text-right font-medium">{money(m.aov, c)}</td><td className="pl-4 text-right">{money(m.gross, c)}</td>
+                    <td className="pl-4 text-right text-warn">−{money(m.fees, c)} <span className="text-xs">({m.feePct.toFixed(1)}%)</span></td><td className="pl-4 text-right font-medium text-success">{money(m.net, c)}</td></tr>))}</tbody>
+              </table></div>)}
+          </Section>
+        </div>
 
         <Section title="Monthly summary">
           <div className="overflow-x-auto"><table className="w-full min-w-[520px] text-left text-sm">
