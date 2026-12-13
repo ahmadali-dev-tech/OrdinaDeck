@@ -11,6 +11,7 @@ import { Badge, Button, Card, EmptyState, Input, Segmented, ctl } from "@/compon
 import { AreaGlow, Donut, ForecastChart, GradientBars, Gauge } from "@/components/charts/charts";
 import { BrandName } from "@/components/ui/BrandIcon";
 import { Section, Stat } from "@/components/dashboard/widgets";
+import { WeeklySummary } from "@/components/dashboard/WeeklySummary";
 import { useStore } from "@/store/store";
 import { compute, type Period } from "@/store/metrics";
 import { convertAmount } from "@/lib/currency";
@@ -367,6 +368,8 @@ export default function Dashboard() {
       {!data.settings.name && (
         <NamePrompt onSave={(n) => { setSettings({ name: n }); toast.success("Welcome, " + n); }} />
       )}
+
+      <WeeklySummary />
 
       {showOnboarding && (
         <Card className="p-4 sm:p-5 border-primary/25 bg-primary-soft/25">

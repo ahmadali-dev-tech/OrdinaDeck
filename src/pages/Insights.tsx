@@ -114,9 +114,18 @@ export default function Insights() {
                 <div className="rounded-xl border bg-muted/30 p-3">
                   <p className="flex items-center gap-1.5 text-xs text-subtle"><Users className="h-3.5 w-3.5 text-success" />Top client</p>
                   <p className="mt-1 truncate font-display text-base font-bold">{ins.clientInsights.topClients[0]?.name ?? "—"}</p>
-                  <p className="text-[11px] text-subtle">{ins.clientInsights.topClients[0] ? money(ins.clientInsights.topClients[0].net, c) : "No orders"}</p>
+                  <p className="text-[11px] text-subtle">
+                    {ins.clientInsights.topClients[0]
+                      ? `${money(ins.clientInsights.topClients[0].net, c)} (${ins.clientInsights.topShare.toFixed(0)}% share)`
+                      : "No orders"}
+                  </p>
                 </div>
               </div>
+              {ins.clientInsights.dormantClients > 0 && (
+                <p className="rounded-lg border border-warn/30 bg-warn/10 px-3 py-2 text-xs text-warn">
+                  {ins.clientInsights.dormantClients} repeat client{ins.clientInsights.dormantClients === 1 ? " hasn't" : "s haven't"} ordered in 60+ days — good time for a check-in.
+                </p>
+              )}
               {ins.clientInsights.topClients.length === 0 ? (
                 <EmptyState icon={Users} title="No client orders yet" />
               ) : (
