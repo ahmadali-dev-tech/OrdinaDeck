@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { useStore } from "@/store/store";
 import { useExtras } from "@/lib/workspaceExtras";
 import { calcFee } from "@/lib/fees";
-import { buildWeeklyDigest, isInvoiceOverdue } from "@/lib/digest";
+import { buildWeeklyDigest, isDeliveryOverdue, isInvoiceOverdue } from "@/lib/digest";
 import { sendEmail } from "@/lib/email";
 import { cloudEnabled } from "@/lib/supabase";
 import { digestWhatsAppMessage, openWhatsApp, orderWhatsAppMessage } from "@/lib/whatsapp";
@@ -15,6 +15,7 @@ import { collectDueRetainerOrders } from "@/lib/retainerCatchUp";
 import { afterFailure, retryDecision, type RetryState } from "@/lib/digestRetry";
 
 const INVOICE_REM_KEY = "ordinadeck:inv-reminded:v1";
+const DELIVERY_REM_KEY = "ordinadeck:deliv-reminded:v1";
 const RETAINER_PROC_KEY = "ordinadeck:retainer-processed:v1";
 const MONDAY_DIGEST_KEY = "ordinadeck:monday-digest:v1";
 const MONDAY_RETRY_KEY = "ordinadeck:monday-digest-retry:v1";
@@ -191,6 +192,56 @@ export function useReminders() {
       } else if (Object.keys(rawDaily).length !== Object.keys(dailyMap).length) {
         // Persist pruned map even when no new reminders fired
         safeSetMap(INVOICE_REM_KEY, dailyMap);
+      }
+
+      // 3b. Order delivery due-date & overdue reminders (includes paid orders that are not completed yet)
+      const rawDeliv = safeGetMap(DELIVERY_REM_KEY);
+      const delivMap: Record<string, string> = {};
+      for (const [k, v] of Object.entries(rawDeliv)) {
+        if (v === today) delivMap[k] = v;
+      }
+
+      const invoiceNotifiedIds = new Set(dueItems.map((d) => d.order.id));
+      const delivItems: { order: Order; overdue: boolean }[] = [];
+      for (const o of dataRef.current.orders) {
+        if (o.delivery === "completed" || o.delivery === "cancelled" || !o.dueDate) continue;
+        const dueToday = o.dueDate === today;
+        const overdue = isDeliveryOverdue(o);
+        if (!dueToday && !overdue) continue;
+        if (delivMap[o.id] === today) continue;
+        delivMap[o.id] = today;
+        if (invoiceNotifiedIds.has(o.id)) continue;
+        delivItems.push({ order: o, overdue });
+      }
+
+      if (delivItems.length > 0) {
+        safeSetMap(DELIVERY_REM_KEY, delivMap);
+        if (!played) { playNotificationSound(); played = true; }
+        if (delivItems.length > 3) {
+          const overdueCnt = delivItems.filter((d) => d.overdue).length;
+          const dueTodayCnt = delivItems.length - overdueCnt;
+          const msg = `${delivItems.length} orders need delivery attention (${overdueCnt} overdue, ${dueTodayCnt} due today)`;
+          toast.warning(msg, { duration: 14000 });
+          if ("Notification" in window && Notification.permission === "granted") {
+            new Notification("OrdinaDeck Order Deadlines", { body: msg });
+          }
+        } else {
+          for (const { order: o, overdue } of delivItems) {
+            toast.warning(
+              overdue
+                ? `Order delivery overdue: ${o.title}${o.client ? ` (${o.client})` : ""}`
+                : `Order due today: ${o.title}${o.client ? ` (${o.client})` : ""}`,
+              { duration: 14000 },
+            );
+            if ("Notification" in window && Notification.permission === "granted") {
+              new Notification(overdue ? "Order delivery overdue" : "Order due today", {
+                body: `${o.title}${o.client ? ` — ${o.client}` : ""}`,
+              });
+            }
+          }
+        }
+      } else if (Object.keys(rawDeliv).length !== Object.keys(delivMap).length) {
+        safeSetMap(DELIVERY_REM_KEY, delivMap);
       }
 
       // 4. Monday Weekly AI Summary (only when a configured channel is enabled)

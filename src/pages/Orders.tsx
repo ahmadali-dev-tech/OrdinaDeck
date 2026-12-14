@@ -24,10 +24,10 @@ import { money, cn } from "@/lib/utils";
 import type { Delivery, Order } from "@/store/types";
 import { Field, sel, ta } from "@/components/ui/form";
 
-type OrderTab = "all" | Delivery | "overdue";
+type OrderTab = "all" | Delivery | "overdue" | "delivery_overdue";
 const TABS: { id: OrderTab; label: string }[] = [
   { id: "all", label: "All" }, { id: "active", label: "Active" }, { id: "pending", label: "Pending" },
-  { id: "completed", label: "Completed" }, { id: "overdue", label: "Overdue Invoices" }, { id: "cancelled", label: "Cancelled" },
+  { id: "completed", label: "Completed" }, { id: "overdue", label: "Overdue Invoices" }, { id: "delivery_overdue", label: "Overdue Delivery" }, { id: "cancelled", label: "Cancelled" },
 ];
 type SortKey = "title" | "gross" | "net" | "dueDate" | "orderDate";
 const PAGE = 10;
@@ -42,7 +42,7 @@ export default function Orders() {
   const [msAmt, setMsAmt] = useState("");
   const [msRecordInc, setMsRecordInc] = useState(true);
   const [params, setParams] = useSearchParams();
-  const [tab, setTab] = useState<OrderTab>(() => (params.get("tab") === "overdue" ? "overdue" : "all"));
+  const [tab, setTab] = useState<OrderTab>(() => { const t = params.get("tab"); return t === "overdue" || t === "delivery_overdue" ? t : "all"; });
   const [q, setQ] = useState(""); const [mp, setMp] = useState(""); const [pay, setPay] = useState("");
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "orderDate", dir: -1 });
   const [page, setPage] = useState(0);
@@ -73,14 +73,15 @@ export default function Orders() {
       setPrefillClient(params.get("client") ?? "");
       setForm("new");
       setParams({}, { replace: true });
-    } else if (params.get("tab") === "overdue") {
-      setTab("overdue");
+    } else if (params.get("tab") === "overdue" || params.get("tab") === "delivery_overdue") {
+      setTab(params.get("tab") as OrderTab);
       setParams({}, { replace: true });
     }
   }, [params, setParams]);
   useEffect(() => setPage(0), [tab, q, mp, pay]);
 
   const overdueInvoices = useMemo(() => data.orders.filter((o) => isInvoiceOverdue(o)), [data.orders]);
+  const overdueDeliveries = useMemo(() => data.orders.filter((o) => isDeliveryOverdue(o)), [data.orders]);
 
   const counts = useMemo(
     () =>
@@ -91,10 +92,12 @@ export default function Orders() {
             ? data.orders.length
             : t.id === "overdue"
               ? overdueInvoices.length
-              : data.orders.filter((o) => o.delivery === t.id).length,
+              : t.id === "delivery_overdue"
+                ? overdueDeliveries.length
+                : data.orders.filter((o) => o.delivery === t.id).length,
         ]),
       ),
-    [data.orders, overdueInvoices.length],
+    [data.orders, overdueInvoices.length, overdueDeliveries.length],
   );
 
   const rows = useMemo(() => {
@@ -102,7 +105,7 @@ export default function Orders() {
     return data.orders
       .filter(
         (o) =>
-          (tab === "all" || (tab === "overdue" ? isInvoiceOverdue(o) : o.delivery === tab)) &&
+          (tab === "all" || (tab === "overdue" ? isInvoiceOverdue(o) : tab === "delivery_overdue" ? isDeliveryOverdue(o) : o.delivery === tab)) &&
           (!mp || o.marketplace === mp) &&
           (!pay || o.payment === pay) &&
           (!s || o.title.toLowerCase().includes(s) || o.client.toLowerCase().includes(s) || o.marketplace.toLowerCase().includes(s)),
@@ -252,6 +255,16 @@ export default function Orders() {
         </div>
       )}
 
+      {overdueDeliveries.length > 0 && tab !== "delivery_overdue" && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-warn/35 bg-warn/10 px-4 py-3 text-sm">
+          <div className="flex items-center gap-2 text-warn">
+            <AlertTriangle className="h-4 w-4 shrink-0" />
+            <span className="font-medium">{overdueDeliveries.length} overdue order{overdueDeliveries.length === 1 ? "" : "s"} past due date (not completed)</span>
+          </div>
+          <Button size="sm" onClick={() => setTab("delivery_overdue")}>View overdue orders</Button>
+        </div>
+      )}
+
       <Card>
         <div className="flex flex-wrap items-center gap-2 border-b p-3">
           <div className="flex gap-1 overflow-x-auto" role="tablist">
@@ -259,7 +272,7 @@ export default function Orders() {
               <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}
                 className={cn(
                   "whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-medium",
-                  tab === t.id ? "bg-primary-soft text-primary" : t.id === "overdue" && counts[t.id] > 0 ? "text-danger hover:bg-danger/10" : "text-subtle hover:bg-muted",
+                  tab === t.id ? "bg-primary-soft text-primary" : (t.id === "overdue" || t.id === "delivery_overdue") && counts[t.id] > 0 ? "text-danger hover:bg-danger/10" : "text-subtle hover:bg-muted",
                 )}>
                 {t.label} <span className="opacity-70">{counts[t.id]}</span>
               </button>
