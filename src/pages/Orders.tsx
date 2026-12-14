@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { format, parseISO } from "date-fns";
 import { toast } from "sonner";
-import { AlertTriangle, ArrowDown, ArrowUp, Briefcase, ChevronLeft, ChevronRight, Clock, Copy, DollarSign, ExternalLink, FileText, Mail, Pencil, Play, Plus, Search, Sparkles, Square, Trash2 } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowUp, Briefcase, ChevronLeft, ChevronRight, Clock, Copy, DollarSign, ExternalLink, FileText, Mail, Pencil, Play, Plus, Search, Sparkles, Square, Trash2, X } from "lucide-react";
 import { Badge, Button, Card, EmptyState, Input, Checkbox, Segmented } from "@/components/ui/primitives";
 import { Modal } from "@/components/ui/dialog";
 import { SendEmailModal } from "@/components/ui/SendEmailModal";
@@ -34,6 +34,11 @@ const PAGE = 10;
 const tone = (s: string) => (["completed", "paid"].includes(s) ? "success" : ["cancelled", "unpaid", "overdue"].includes(s) ? "danger" : s === "active" ? "primary" : "warn") as "success" | "danger" | "primary" | "warn";
 const fmt = (d?: string) => (d ? format(parseISO(d), "MMM d, yyyy") : "—");
 const isOverdue = isDeliveryOverdue;
+const INV_BANNER_KEY = "ordinadeck:dismiss-inv-banner:v1";
+const DELIV_BANNER_KEY = "ordinadeck:dismiss-deliv-banner:v1";
+const bannerStamp = (count: number) => `${format(new Date(), "yyyy-MM-dd")}:${count}`;
+const readBannerStamp = (key: string) => { try { return localStorage.getItem(key) || ""; } catch { return ""; } };
+const writeBannerStamp = (key: string, stamp: string) => { try { localStorage.setItem(key, stamp); } catch { /* ignore */ } };
 
 export default function Orders() {
   const { data, add, update, remove } = useStore();
@@ -82,6 +87,10 @@ export default function Orders() {
 
   const overdueInvoices = useMemo(() => data.orders.filter((o) => isInvoiceOverdue(o)), [data.orders]);
   const overdueDeliveries = useMemo(() => data.orders.filter((o) => isDeliveryOverdue(o)), [data.orders]);
+  const [invDismissedStamp, setInvDismissedStamp] = useState(() => readBannerStamp(INV_BANNER_KEY));
+  const [delivDismissedStamp, setDelivDismissedStamp] = useState(() => readBannerStamp(DELIV_BANNER_KEY));
+  const showInvBanner = overdueInvoices.length > 0 && tab !== "overdue" && invDismissedStamp !== bannerStamp(overdueInvoices.length);
+  const showDelivBanner = overdueDeliveries.length > 0 && tab !== "delivery_overdue" && delivDismissedStamp !== bannerStamp(overdueDeliveries.length);
 
   const counts = useMemo(
     () =>
@@ -245,23 +254,51 @@ export default function Orders() {
         ))}
       </div>
 
-      {overdueInvoices.length > 0 && tab !== "overdue" && (
+      {showInvBanner && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-danger/30 bg-danger/5 px-4 py-3 text-sm">
           <div className="flex items-center gap-2 text-danger">
             <AlertTriangle className="h-4 w-4 shrink-0" />
             <span className="font-medium">{overdueInvoices.length} overdue invoice{overdueInvoices.length === 1 ? "" : "s"} awaiting payment</span>
           </div>
-          <Button size="sm" onClick={() => setTab("overdue")}>View overdue list</Button>
+          <div className="flex items-center gap-1.5">
+            <Button size="sm" onClick={() => setTab("overdue")}>View overdue list</Button>
+            <Button
+              size="icon"
+              variant="ghost"
+              aria-label="Dismiss overdue invoice banner for today"
+              onClick={() => {
+                const s = bannerStamp(overdueInvoices.length);
+                writeBannerStamp(INV_BANNER_KEY, s);
+                setInvDismissedStamp(s);
+              }}
+            >
+              <X className="h-4 w-4" />
+            </Button>
+          </div>
         </div>
       )}
 
-      {overdueDeliveries.length > 0 && tab !== "delivery_overdue" && (
+      {showDelivBanner && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-warn/35 bg-warn/10 px-4 py-3 text-sm">
           <div className="flex items-center gap-2 text-warn">
             <AlertTriangle className="h-4 w-4 shrink-0" />
             <span className="font-medium">{overdueDeliveries.length} overdue order{overdueDeliveries.length === 1 ? "" : "s"} past due date (not completed)</span>
           </div>
-          <Button size="sm" onClick={() => setTab("delivery_overdue")}>View overdue orders</Button>
+          <div className="flex items-center gap-1.5">
+            <Button size="sm" onClick={() => setTab("delivery_overdue")}>View overdue orders</Button>
+            <Button
+              size="icon"
+              variant="ghost"
+              aria-label="Dismiss overdue order banner for today"
+              onClick={() => {
+                const s = bannerStamp(overdueDeliveries.length);
+                writeBannerStamp(DELIV_BANNER_KEY, s);
+                setDelivDismissedStamp(s);
+              }}
+            >
+              <X className="h-4 w-4" />
+            </Button>
+          </div>
         </div>
       )}
 
