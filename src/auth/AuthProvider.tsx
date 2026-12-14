@@ -77,11 +77,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     enabled: cloudEnabled, loading, session, userId: session?.user.id ?? null, email: session?.user.email ?? null, recovery,
     signIn: async (email, password) => { fail((await supabase!.auth.signInWithPassword({ email, password })).error); void registerCurrentDevice(true); },
     signUp: async (email, password, name) => {
-      const { data, error } = await supabase!.auth.signUp({ email, password, options: { data: { display_name: name.trim() }, emailRedirectTo: window.location.origin } });
+      const redirectTo = (import.meta.env.VITE_SITE_URL as string | undefined)?.trim().replace(/\/+$/, "") || window.location.origin;
+      const { data, error } = await supabase!.auth.signUp({ email, password, options: { data: { display_name: name.trim() }, emailRedirectTo: redirectTo } });
       fail(error); return { needsConfirmation: !data.session };
     },
     signOut: async () => { fail((await supabase!.auth.signOut()).error); },
-    resetPassword: async (email) => fail((await supabase!.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin })).error),
+    resetPassword: async (email) => {
+      const redirectTo = (import.meta.env.VITE_SITE_URL as string | undefined)?.trim().replace(/\/+$/, "") || window.location.origin;
+      return fail((await supabase!.auth.resetPasswordForEmail(email, { redirectTo })).error);
+    },
     updatePassword: async (password) => { fail((await supabase!.auth.updateUser({ password })).error); setRecovery(false); },
   }), [loading, session, recovery]);
   return <AuthCtx.Provider value={value}>{children}</AuthCtx.Provider>;
