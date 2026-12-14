@@ -10,6 +10,7 @@ import { compute } from "@/store/metrics";
 import { formatDuration, useExtras } from "@/lib/workspaceExtras";
 import { useAuth } from "@/auth/AuthProvider";
 import { differenceInCalendarDays, format, parseISO } from "date-fns";
+import { isInvoiceOverdue } from "@/lib/digest";
 import { toast } from "sonner";
 
 const item = "flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-sm outline-none data-[highlighted]:bg-primary-soft data-[highlighted]:text-primary";
@@ -74,8 +75,13 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
   const alerts = useMemo(() => {
     const m = compute(data, "month", new Date(), { useConversion: extras.useConversion, exchangeRates: extras.exchangeRates });
     return [
-      ...m.overdueTasks.map((t) => ({ id: t.id, text: `Task overdue: ${t.title}`, to: "/tasks" })),
-      ...data.subscriptions.filter((s) => s.status === "active" && differenceInCalendarDays(parseISO(s.nextBilling), new Date()) <= (s.reminderDays ?? 3)).map((s) => ({ id: s.id, text: differenceInCalendarDays(parseISO(s.nextBilling), new Date()) < 0 ? `${s.name} renewal is overdue` : `${s.name} renews ${format(parseISO(s.nextBilling), "MMM d")}`, to: "/subscriptions" })),
+      ...data.orders.filter((o) => isInvoiceOverdue(o)).map((o) => ({
+        id: `inv-${o.id}`,
+        text: `Invoice overdue: ${o.title}${o.client ? ` (${o.client})` : ""}`,
+        to: "/orders?tab=overdue",
+      })),
+      ...m.overdueTasks.map((t) => ({ id: `task-${t.id}`, text: `Task overdue: ${t.title}`, to: "/tasks" })),
+      ...data.subscriptions.filter((s) => s.status === "active" && differenceInCalendarDays(parseISO(s.nextBilling), new Date()) <= (s.reminderDays ?? 3)).map((s) => ({ id: `sub-${s.id}`, text: differenceInCalendarDays(parseISO(s.nextBilling), new Date()) < 0 ? `${s.name} renewal is overdue` : `${s.name} renews ${format(parseISO(s.nextBilling), "MMM d")}`, to: "/subscriptions" })),
     ];
   }, [data, extras.useConversion, extras.exchangeRates]);
 
