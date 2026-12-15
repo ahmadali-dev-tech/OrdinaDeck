@@ -36,9 +36,9 @@ export default function SharedView() {
       return;
     }
     let active = true;
-    void supabase
-      .rpc("get_shared_quote", { p_token: qt })
-      .then(({ data, error }) => {
+    void (async () => {
+      try {
+        const { data, error } = await supabase!.rpc("get_shared_quote", { p_token: qt });
         if (!active) return;
         const res = data as Record<string, unknown> | null;
         if (!error && res && res.found) {
@@ -66,8 +66,10 @@ export default function SharedView() {
             setAcceptedState({ orderId: res.orderId ? String(res.orderId) : undefined, already: true });
           }
         }
-      })
-      .finally(() => { if (active) setLoadingRemote(false); });
+      } finally {
+        if (active) setLoadingRemote(false);
+      }
+    })();
     return () => { active = false; };
   }, [qt]);
 
