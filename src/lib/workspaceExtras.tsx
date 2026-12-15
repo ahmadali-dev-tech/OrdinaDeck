@@ -132,6 +132,9 @@ const DEFAULT_EXTRAS: WorkspaceExtras = {
   taxRatePct: 0,
   useConversion: true,
   exchangeRates: defaultRatesForBase("USD"),
+  withdrawalFeePct: 0,
+  withdrawalFixedFee: 0,
+  fxSpreadPct: 0,
   monthlyRevenueGoal: 0,
   monthlyHoursGoal: 0,
   whatsappPhone: "",
@@ -180,6 +183,7 @@ interface ExtrasCtx {
   setTaxRate: (pct: number) => void;
   setUseConversion: (v: boolean) => void;
   setExchangeRate: (currency: string, rateToBase: number) => void;
+  setBankDeductions: (patch: { withdrawalFeePct?: number; withdrawalFixedFee?: number; fxSpreadPct?: number }) => void;
   resetRates: (baseCurrency: string) => void;
   setGoals: (revenueGoal: number, hoursGoal: number) => void;
   setWhatsAppSettings: (patch: { whatsappPhone?: string; telegramChatId?: string; telegramEnabled?: boolean; whatsappTaskReminders?: boolean; whatsappRenewalAlerts?: boolean; whatsappWeeklyDigest?: boolean }) => void;
@@ -450,6 +454,14 @@ export function ExtrasProvider({ children }: { children: ReactNode }) {
       setUseConversion: (v) => {
         setExtras((s) => ({ ...s, useConversion: v }));
         syncPrefs({ use_conversion: v });
+      },
+      setBankDeductions: (patch) => {
+        setExtras((s) => ({
+          ...s,
+          ...(patch.withdrawalFeePct !== undefined ? { withdrawalFeePct: Math.max(0, Math.min(100, Number(patch.withdrawalFeePct) || 0)) } : {}),
+          ...(patch.withdrawalFixedFee !== undefined ? { withdrawalFixedFee: Math.max(0, Number(patch.withdrawalFixedFee) || 0) } : {}),
+          ...(patch.fxSpreadPct !== undefined ? { fxSpreadPct: Math.max(0, Math.min(50, Number(patch.fxSpreadPct) || 0)) } : {}),
+        }));
       },
       setExchangeRate: (currency, rateToBase) => {
         const nextRates = { ...extrasRef.current.exchangeRates, [currency]: rateToBase };
