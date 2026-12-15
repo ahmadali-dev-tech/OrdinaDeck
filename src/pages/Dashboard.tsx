@@ -14,7 +14,7 @@ import { Section, Stat } from "@/components/dashboard/widgets";
 import { WeeklySummary } from "@/components/dashboard/WeeklySummary";
 import { useStore } from "@/store/store";
 import { compute, type Period } from "@/store/metrics";
-import { convertAmount } from "@/lib/currency";
+import { calcBankTakeHome, convertAmount } from "@/lib/currency";
 import { useExtras } from "@/lib/workspaceExtras";
 import { money, cn } from "@/lib/utils";
 import { sampleData } from "@/lib/sample";
@@ -307,11 +307,38 @@ export default function Dashboard() {
           <Section title="Recent orders" action={<Link to="/orders" className="rounded-full bg-primary-soft px-3 py-1 text-xs font-semibold text-primary transition hover:bg-primary/15">View all</Link>}>
             {m.recentOrders.length === 0 ? <EmptyState icon={Briefcase} title="No orders yet" hint="Orders you create will appear here with fee and net earnings." /> : (
               <div className="overflow-x-auto"><table className="w-full text-left text-sm">
-                <thead className="text-xs text-subtle"><tr>{["Order", "Client", "Platform", "Net", "Due", "Status", "Payment"].map((h) => <th key={h} className="pb-2 pr-4 font-medium">{h}</th>)}</tr></thead>
-                <tbody className="divide-y">{m.recentOrders.map((o) => (
-                  <tr key={o.id}><td className="py-2 pr-4 font-medium">{o.title}</td><td className="pr-4">{o.client}</td><td className="pr-4"><BrandName name={o.marketplace} size={22} /></td>
-                    <td className="pr-4">{money(o.net, o.currency)}</td><td className="pr-4">{o.dueDate ? format(parseISO(o.dueDate), "MMM d") : "—"}</td>
-                    <td className="pr-4"><Badge tone={tone(o.delivery)}>{o.delivery}</Badge></td><td><Badge tone={tone(o.payment)}>{o.payment}</Badge></td></tr>))}</tbody>
+                <thead className="text-xs text-subtle"><tr>{["Order", "Client", "Platform", "Deductions & Net", "Local Payout", "Due", "Status", "Payment"].map((h) => <th key={h} className="pb-2 pr-4 font-medium">{h}</th>)}</tr></thead>
+                <tbody className="divide-y">{m.recentOrders.map((o) => {
+                  const th = calcBankTakeHome(o.net, o.currency, c, extras.exchangeRates, {
+                    withdrawalFeePct: extras.withdrawalFeePct,
+                    withdrawalFixedFee: extras.withdrawalFixedFee,
+                    fxSpreadPct: extras.fxSpreadPct,
+                  });
+                  return (
+                    <tr key={o.id}>
+                      <td className="py-2 pr-4 font-medium">{o.title}</td>
+                      <td className="pr-4">{o.client}</td>
+                      <td className="pr-4"><BrandName name={o.marketplace} size={22} /></td>
+                      <td className="pr-4">
+                        <div className="font-medium">{money(o.net, o.currency)}</div>
+                        <div className="text-[11px] text-subtle">
+                          Gross {money(o.gross, o.currency)}
+                          {o.fee > 0 ? ` · Fee −${money(o.fee, o.currency)} (${o.feePct}%)` : " · 0% platform fee"}
+                        </div>
+                      </td>
+                      <td className="pr-4">
+                        <div className="font-semibold text-success">{money(th.bankAmount, c)}</div>
+                        <div className="text-[11px] text-subtle">
+                          {th.withdrawalFee > 0 ? `−${money(th.withdrawalFee, o.currency)} payout` : "0 payout fee"}
+                          {o.currency !== c ? ` · FX ${th.effectiveFxRate}${extras.fxSpreadPct > 0 ? ` (−${extras.fxSpreadPct}% cut)` : ""}` : ""}
+                        </div>
+                      </td>
+                      <td className="pr-4">{o.dueDate ? format(parseISO(o.dueDate), "MMM d") : "—"}</td>
+                      <td className="pr-4"><Badge tone={tone(o.delivery)}>{o.delivery}</Badge></td>
+                      <td><Badge tone={tone(o.payment)}>{o.payment}</Badge></td>
+                    </tr>
+                  );
+                })}</tbody>
               </table></div>
             )}
           </Section>

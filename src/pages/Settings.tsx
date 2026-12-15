@@ -26,7 +26,7 @@ import { getSoundChoice, isSoundEnabled, playNotificationSound, setSoundChoice, 
 import { clearCachedDataIfSynced } from "@/store/offlineDb";
 import { EXPORTS, exportBackup, exportCollection } from "@/lib/exportData";
 import { importBackupIntoStore, parseBackupJson } from "@/lib/importData";
-import { fetchLiveRates } from "@/lib/currency";
+import { calcBankTakeHome, fetchLiveRates } from "@/lib/currency";
 import { WhatsAppAgentSection } from "@/components/settings/WhatsAppAgentSection";
 import { cancelMondayWeeklySummary, scheduleMondayWeeklySummary } from "@/lib/whatsappAgent";
 import { AvatarCropModal } from "@/components/settings/AvatarCropModal";
@@ -686,7 +686,7 @@ function ExportSection() {
 export default function Settings() {
   const auth = useAuth();
   const { data, setSettings, pendingCount } = useStore();
-  const { extras, setTaxRate, setUseConversion, setExchangeRate, resetRates, setGoals, setWhatsAppSettings, setEmailSettings, setAvatarUrl } = useExtras();
+  const { extras, setTaxRate, setUseConversion, setExchangeRate, setBankDeductions, resetRates, setGoals, setWhatsAppSettings, setEmailSettings, setAvatarUrl } = useExtras();
   const [testingEmail, setTestingEmail] = useState(false);
   const avatarInputRef = useRef<HTMLInputElement>(null);
   const [savingAvatar, setSavingAvatar] = useState(false);
@@ -1234,6 +1234,69 @@ export default function Settings() {
                   </div>
                 </div>
               )}
+              <div className="mt-3 space-y-2.5 border-t border-border/60 pt-3">
+                <div>
+                  <p className="text-xs font-semibold">Bank take-home deductions (withdrawal &amp; FX spread)</p>
+                  <p className="text-[11px] text-subtle">
+                    Estimate what actually lands in your local {data.settings.currency} bank account after payout fees and bank FX margin.
+                  </p>
+                </div>
+                <div className="grid gap-2 sm:grid-cols-3">
+                  <label className="space-y-1 text-xs">
+                    <span className="text-subtle">Withdrawal fee (%)</span>
+                    <Input
+                      type="number"
+                      min={0}
+                      max={100}
+                      step="0.1"
+                      className="h-8 bg-surface text-xs"
+                      value={extras.withdrawalFeePct || ""}
+                      placeholder="e.g. 2"
+                      onChange={(e) => setBankDeductions({ withdrawalFeePct: Number(e.target.value) || 0 })}
+                    />
+                  </label>
+                  <label className="space-y-1 text-xs">
+                    <span className="text-subtle">Fixed payout fee</span>
+                    <Input
+                      type="number"
+                      min={0}
+                      step="0.1"
+                      className="h-8 bg-surface text-xs"
+                      value={extras.withdrawalFixedFee || ""}
+                      placeholder="e.g. 1.5"
+                      onChange={(e) => setBankDeductions({ withdrawalFixedFee: Number(e.target.value) || 0 })}
+                    />
+                  </label>
+                  <label className="space-y-1 text-xs">
+                    <span className="text-subtle">FX spread / margin (%)</span>
+                    <Input
+                      type="number"
+                      min={0}
+                      max={50}
+                      step="0.1"
+                      className="h-8 bg-surface text-xs"
+                      value={extras.fxSpreadPct || ""}
+                      placeholder="e.g. 2"
+                      onChange={(e) => setBankDeductions({ fxSpreadPct: Number(e.target.value) || 0 })}
+                    />
+                  </label>
+                </div>
+                {(() => {
+                  const sampleCur = data.settings.currency === "USD" ? "EUR" : "USD";
+                  const sample = calcBankTakeHome(100, sampleCur, data.settings.currency, extras.exchangeRates, {
+                    withdrawalFeePct: extras.withdrawalFeePct,
+                    withdrawalFixedFee: extras.withdrawalFixedFee,
+                    fxSpreadPct: extras.fxSpreadPct,
+                  });
+                  return (
+                    <p className="text-[11px] text-subtle">
+                      Preview: <span className="font-semibold text-fg">{money(100, sampleCur)}</span> platform net →{" "}
+                      <span className="font-semibold text-success">{money(sample.bankAmount, data.settings.currency)}</span> in bank
+                      {sampleCur !== data.settings.currency ? ` (effective rate: ${sample.effectiveFxRate})` : ""}
+                    </p>
+                  );
+                })()}
+              </div>
             </div>
 
             {/* Goals & Tax Group */}

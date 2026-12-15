@@ -18,7 +18,7 @@ import { toastUndoDelete } from "@/lib/undo";
 import { draftFollowUpWithAI, fallbackFollowUpDraft, type FollowUpTone } from "@/ai/api";
 import { useStore } from "@/store/store";
 import { calcFee } from "@/lib/fees";
-import { convertAmount } from "@/lib/currency";
+import { calcBankTakeHome, convertAmount } from "@/lib/currency";
 import { formatDuration, useExtras } from "@/lib/workspaceExtras";
 import { money, cn } from "@/lib/utils";
 import type { Delivery, Order } from "@/store/types";
@@ -127,7 +127,14 @@ export default function Orders() {
 
   const live = rows.filter((o) => o.delivery !== "cancelled" && (extras.useConversion || o.currency === base));
   const val = (amt: number, cur: string) => extras.useConversion ? convertAmount(amt, cur, base, extras.exchangeRates) : amt;
-  const tot = live.reduce((a, o) => ({ gross: a.gross + val(o.gross, o.currency), fee: a.fee + val(o.fee, o.currency), net: a.net + val(o.net, o.currency) }), { gross: 0, fee: 0, net: 0 });
+  const tot = live.reduce((a, o) => {
+    const th = calcBankTakeHome(o.net, o.currency, base, extras.exchangeRates, {
+      withdrawalFeePct: extras.withdrawalFeePct,
+      withdrawalFixedFee: extras.withdrawalFixedFee,
+      fxSpreadPct: extras.fxSpreadPct,
+    });
+    return { gross: a.gross + val(o.gross, o.currency), fee: a.fee + val(o.fee, o.currency), net: a.net + val(o.net, o.currency), bank: a.bank + th.bankAmount };
+  }, { gross: 0, fee: 0, net: 0, bank: 0 });
   const pages = Math.max(1, Math.ceil(rows.length / PAGE));
   const view = data.orders.find((o) => o.id === viewId) ?? null;
   const filtered = !!(q || mp || pay);
@@ -248,8 +255,8 @@ export default function Orders() {
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-3">
-        {[["Gross revenue", tot.gross, ""], ["Platform commission", tot.fee, "text-danger"], ["Net revenue", tot.net, "text-success"]].map(([l, v, c]) => (
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {[["Gross revenue", tot.gross, ""], ["Platform commission", tot.fee, "text-danger"], ["Net revenue", tot.net, "text-success"], ["Est. bank take-home", tot.bank, "text-primary"]].map(([l, v, c]) => (
           <Card key={l as string} className="p-4"><p className="text-xs text-subtle">{l} <span className="opacity-70">({base}, excl. cancelled)</span></p><p className={"mt-1 text-xl font-semibold " + c}>{money(v as number, base)}</p></Card>
         ))}
       </div>
@@ -338,7 +345,21 @@ export default function Orders() {
                 <tr key={o.id} tabIndex={0} onClick={() => setViewId(o.id)} onKeyDown={(e) => e.key === "Enter" && setViewId(o.id)} className="cursor-pointer hover:bg-muted/50">
                   <td className="py-2.5 pr-4"><p className="font-medium">{o.title}</p><p className="text-xs text-subtle">{o.client || "—"}</p></td>
                   <td className="pr-4">{o.marketplace}</td><td className="pr-4">{money(o.gross, o.currency)}</td>
-                  <td className="pr-4 text-subtle">{money(o.fee, o.currency)} <span className="text-xs">({o.feePct}%)</span></td><td className="pr-4 font-medium">{money(o.net, o.currency)}</td>
+                  <td className="pr-4 text-subtle">{money(o.fee, o.currency)} <span className="text-xs">({o.feePct}%)</span></td><td className="pr-4 font-medium">
+                    <div>{money(o.net, o.currency)}</div>
+                    {(o.currency !== base || extras.withdrawalFeePct > 0 || extras.withdrawalFixedFee > 0 || extras.fxSpreadPct > 0) && (() => {
+                      const th = calcBankTakeHome(o.net, o.currency, base, extras.exchangeRates, {
+                        withdrawalFeePct: extras.withdrawalFeePct,
+                        withdrawalFixedFee: extras.withdrawalFixedFee,
+                        fxSpreadPct: extras.fxSpreadPct,
+                      });
+                      return (
+                        <div className="text-[11px] font-semibold text-success" title={`After ${extras.withdrawalFeePct}% + ${extras.withdrawalFixedFee} withdrawal & ${extras.fxSpreadPct}% FX spread (rate ${th.effectiveFxRate})`}>
+                          ≈ {money(th.bankAmount, base)} bank
+                        </div>
+                      );
+                    })()}
+                  </td>
                   <td className={"pr-4 " + (isOverdue(o) || invOverdue ? "font-medium text-danger" : "")}>{fmt(o.dueDate)}</td>
                   <td className="pr-4"><Badge tone={tone(o.delivery)}>{o.delivery}</Badge></td>
                   <td><Badge tone={tone(invOverdue ? "overdue" : o.payment)}>{invOverdue ? "overdue" : o.payment}</Badge></td>

@@ -87,6 +87,9 @@ export interface WorkspaceExtras {
   taxRatePct: number;
   useConversion: boolean;
   exchangeRates: Record<string, number>;
+  withdrawalFeePct: number;
+  withdrawalFixedFee: number;
+  fxSpreadPct: number;
   monthlyRevenueGoal: number;
   monthlyHoursGoal: number;
   whatsappPhone: string;
