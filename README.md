@@ -1,8 +1,8 @@
 # OrdinaDeck
 
-**OrdinaDeck** is an AI-powered freelance business workspace that brings orders, quotes, clients, tasks, time tracking, income, expenses, subscriptions, analytics, and two-way Telegram/WhatsApp automation into a single offline-first web app.
+**OrdinaDeck** is an AI-powered freelance business workspace that brings orders, quotes, client portals, tasks, time tracking, income, retainers, expenses, subscriptions, tax & payout analytics, and Telegram/WhatsApp automation into a single offline-first web app.
 
-Whether you work on Fiverr, Upwork, Freelancer.com, PeoplePerHour, or with direct clients, OrdinaDeck lets you manage your entire freelance business from the web app, by voice, or directly from Telegram.
+Whether you work on Fiverr, Upwork, Freelancer.com, PeoplePerHour, or with direct clients, OrdinaDeck lets you manage your entire freelance business from the web app, by voice, or directly from Telegram & WhatsApp.
 
 ---
 
@@ -11,21 +11,21 @@ Whether you work on Fiverr, Upwork, Freelancer.com, PeoplePerHour, or with direc
 1. [Who OrdinaDeck Is For](#who-ordinadeck-is-for)
 2. [Key Highlights](#key-highlights)
 3. [Complete User Guide](#complete-user-guide)
-   - [Dashboard](#1-dashboard)
+   - [Dashboard, Forecast & Bank Take-Home](#1-dashboard-forecast--bank-take-home)
    - [AI Assistant & Voice Commands](#2-ai-assistant--voice-commands)
-   - [Orders, Milestones & Invoice PDF](#3-orders-milestones--invoice-pdf)
-   - [Quotes & Proposals](#4-quotes--proposals)
+   - [Orders, Overdue Tracking, Time Billing & Client Portal](#3-orders-overdue-tracking-time-billing--client-portal)
+   - [Quotes & Client Acceptance Portal](#4-quotes--client-acceptance-portal)
    - [Clients CRM](#5-clients-crm)
    - [Tasks & Time Tracking](#6-tasks--time-tracking)
    - [Calendar](#7-calendar)
    - [Notes](#8-notes)
-   - [Income & Recurring Retainers](#9-income--recurring-retainers)
-   - [Expenses & Receipts](#10-expenses--receipts)
+   - [Income & Recurring Auto-Retainers](#9-income--recurring-auto-retainers)
+   - [Expenses & AI Receipt Scanner](#10-expenses--ai-receipt-scanner)
    - [Subscriptions](#11-subscriptions)
-   - [Insights & Weekly Digest](#12-insights--weekly-digest)
-   - [Command Palette](#13-command-palette-k--ctrlk)
+   - [Insights, Client Analytics, Tax PDF & Weekly Digest](#12-insights-client-analytics-tax-pdf--weekly-digest)
+   - [Command Palette, Shortcuts & Undo](#13-command-palette-shortcuts--undo)
    - [Telegram Bot Integration (`@OrdinaDeck_bot`)](#14-telegram-bot-integration-ordinadeck_bot)
-   - [WhatsApp Integration](#15-whatsapp-integration)
+   - [WhatsApp & Email Notifications](#15-whatsapp--email-notifications)
    - [Settings, Security & Logged-in Devices](#16-settings-security--logged-in-devices)
 4. [Offline-First Sync & Privacy](#offline-first-sync--privacy)
 5. [Tech Stack & Project Structure](#tech-stack--project-structure)
@@ -36,10 +36,11 @@ Whether you work on Fiverr, Upwork, Freelancer.com, PeoplePerHour, or with direc
 ## Who OrdinaDeck Is For
 
 OrdinaDeck is built for solo freelancers, agencies, and independent consultants who want:
-- One place to track client orders, platform fees, net payouts, invoices, and retainers.
+- One place to track client orders, platform fees, withdrawal fees, FX spreads, and exact **local bank take-home payouts** (e.g., USD → PKR).
+- Shareable client portals for **invoices/orders** and **1-click quote acceptance** that auto-creates active orders.
 - Fast natural-language and voice logging (supporting **English, Urdu, Roman Urdu, and Hinglish**).
-- Multi-currency totals with customizable exchange rates and tax set-aside estimates.
-- Remote business control and automated reminders via **Telegram** without opening the browser.
+- Multi-currency totals with live FX rates, per-payment tax reserve tracking, and annual Tax Summary PDFs.
+- Remote business control and automated reminders via **Telegram** and **WhatsApp**.
 - Full data ownership with offline IndexedDB caching, Supabase Row Level Security (RLS), and one-click CSV/JSON exports.
 
 ---
@@ -47,22 +48,24 @@ OrdinaDeck is built for solo freelancers, agencies, and independent consultants 
 ## Key Highlights
 
 - **15+ Integrated Modules:** Dashboard, AI Assistant, Orders, Quotes, Clients, Tasks, Calendar, Notes, Income, Expenses, Subscriptions, Insights, Settings, Help, and Command Palette.
-- **Two-Way Telegram Bot (`@OrdinaDeck_bot`):** Log income/expenses/orders/tasks, ask live questions about your monthly numbers, and receive daily due-task & renewal alerts.
-- **Multi-Currency & Fee Calculator:** Auto-calculates marketplace commissions (Fiverr, Upwork, Direct, etc.) and converts foreign currencies into your base currency.
-- **Account & Device Security:** 2-step password verification, live strength meter, active device & location tracking, per-device remote logout, and instant Telegram alerts on new-device logins.
-- **Audio Reminders & Mobile UX:** Built-in notification chime tones (`Tone 1` / `Tone 2`), shareable client invoice links (`/share`), live FX rate sync, JSON backup restore, and a mobile bottom navigation bar.
+- **True Bank Take-Home Calculator:** Factors in marketplace commissions, withdrawal %/fixed fees, and bank FX spread to show exact local-currency payouts per order in **Recent orders** and **Orders**.
+- **Quote Portal with 1-Click Client Acceptance:** Share a quote link (`/share?qt=...`); when your client clicks **Accept & Start Order**, OrdinaDeck creates an active order and notifies you in real time.
+- **AI Receipt Scanner & Smart Follow-Ups:** Upload a receipt photo to auto-extract amount, date, category, and method via Gemini Vision, or generate polite/firm payment follow-up drafts.
+- **Recurring Auto-Retainers:** Automatically creates due retainer orders & invoices across missed periods with database-level duplicate protection.
+- **Two-Way Telegram Bot (`@OrdinaDeck_bot`) & WhatsApp Agent:** Log records, query live business numbers, and receive due-task, renewal, and Monday weekly digests.
 - **PWA & Offline-First:** Works offline via IndexedDB (`Dexie`) and automatically syncs when reconnected.
 
 ---
 
 ## Complete User Guide
 
-### 1. Dashboard
+### 1. Dashboard, Forecast & Bank Take-Home
 Your daily command center at `/`:
-- **KPI Overview:** Live net earnings, expenses, profit, outstanding payments, active orders, and open tasks converted into your base currency.
-- **Monthly Revenue & Hours Goals:** Visual progress bars and daily pace tracking based on targets configured in Settings.
-- **Tax Set-Aside Estimator:** Automatically calculates estimated tax reserve from your net profit using your configured tax rate.
-- **Visual Charts:** Interactive revenue vs. expense trends powered by Recharts.
+- **Weekly Summary Card:** Dismissible weekly snapshot showing last 7 days' revenue, expenses, profit, tracked hours, and overdue count with 1-click **AI summary** and **WhatsApp** buttons.
+- **Onboarding Checklist:** Guided setup checklist for new users (profile, first order, goal, Telegram).
+- **KPI Overview & Profit Forecast:** Live net earnings, expenses, profit, outstanding payments, plus a **Month-End Profit Forecast** chart against your monthly revenue target.
+- **Recent Orders with Local Payout:** Shows **Deductions & Net** (Gross, Platform Fee, Net) and **Local Payout** (final bank take-home in your base currency after withdrawal fees and FX spread).
+- **Customizable Widgets:** Click **Customize widgets** to drag/reorder or hide dashboard sections.
 
 ### 2. AI Assistant & Voice Commands
 Available at `/assistant` (and via voice microphone):
@@ -71,19 +74,19 @@ Available at `/assistant` (and via voice microphone):
 - **Multilingual Voice Recognition:** Supports **English, Urdu (اردو), Roman Urdu, and Hinglish** (configurable in Settings → Preferences).
 - **Live Business Queries:** Ask *"How is my business this month?"* or *"What are my active orders?"* and the app computes real totals from your stored records.
 
-### 3. Orders, Milestones & Invoice PDF
+### 3. Orders, Overdue Tracking, Time Billing & Client Portal
 Available at `/orders`:
-- **Marketplace Fee Calculator:** Select a platform (e.g., Fiverr, Upwork, Direct) and enter the gross amount—OrdinaDeck automatically computes platform fees and your net payout.
-- **Partial Payments & Milestones:** Split large projects into milestones, track paid vs. remaining balance, and update delivery/payment statuses (`pending`, `active`, `completed`, `cancelled` / `unpaid`, `partial`, `paid`).
-- **Invoice PDF & Shareable Client Links:** Open any order's invoice modal to print/save a branded PDF or click **Copy share link** to share a read-only `/share` invoice URL with clients.
-- **File & Receipt Attachments:** Attach briefs, contracts, or deliverables directly to orders (stored in Supabase Storage `attachments` bucket when cloud sync is enabled).
-- **Instant WhatsApp Update:** Send a pre-filled order status message to the client via `wa.me`.
+- **Marketplace Fee & Bank Take-Home:** Automatically computes platform fees, net payout, and estimated local bank take-home (`≈ PKR ... bank`), plus an **Est. bank take-home** summary card.
+- **Overdue Invoices & Overdue Delivery Tabs:** Separate tabs and dismissible daily warning banners for unpaid overdue invoices (`Overdue Invoices`) and past-due incomplete orders (`Overdue Delivery`), synced with the Topbar Notifications Bell.
+- **Time Tracking → Direct Billing:** Bill tracked task/order hours at your hourly rate straight into an order or invoice.
+- **AI Follow-Up Drafts:** Generate friendly, firm, or final payment reminder drafts on unpaid/overdue orders.
+- **Partial Payments, Invoice PDF & Client Portal:** Track milestones/partial payments, export branded PDFs, and share read-only `/share` portal links showing order progress, payment balance, and files.
 
-### 4. Quotes & Proposals
+### 4. Quotes & Client Acceptance Portal
 Available at `/quotes`:
-- Draft client proposals with scope, line items/amount, currency, and expiry/follow-up dates.
-- Track quote status (`draft`, `sent`, `accepted`, `declined`).
-- **1-Click Convert to Order:** Turn an accepted quote directly into an active Order without re-typing client details.
+- Draft client proposals with scope, amount, currency, fee %, and validity date.
+- **Shareable Quote Portal Link:** Every quote gets a unique `shareToken` link (`/share?qt=...`). Copy it directly from the table, preview modal, or creation toast, or send it via **WhatsApp**.
+- **Client 1-Click Accept & Auto-Order:** When the client clicks **Accept & Start Order** on the shared page, the quote is marked `converted`, an **Active Order** is created automatically (via `accept_shared_quote` RPC in cloud mode or local storage fallback), and you receive an instant sound/toast/browser/Bell notification.
 
 ### 5. Clients CRM
 Available at `/clients`:
@@ -93,8 +96,7 @@ Available at `/clients`:
 ### 6. Tasks & Time Tracking
 Available at `/tasks`:
 - Organize work and personal tasks with priority (`low`, `medium`, `high`), due dates, reminders, categories, and event types.
-- **Time Tracking & Effective Hourly Rate:** Log hours spent on tasks/projects to calculate your true effective hourly rate in Insights.
-- Attach files and filter by open, overdue, or completed tasks.
+- **Time Tracking & Effective Hourly Rate:** Start/stop live timers (visible in the Topbar) to calculate your true effective hourly rate in Insights and bill hours directly.
 
 ### 7. Calendar
 Available at `/calendar`:
@@ -104,31 +106,31 @@ Available at `/calendar`:
 Available at `/notes`:
 - Capture client briefs, meeting notes, and project checklists with category filtering, search, and file attachments.
 
-### 9. Income & Recurring Retainers
+### 9. Income & Recurring Auto-Retainers
 Available at `/income`:
 - Log incoming payments with amount, currency, payer/source, marketplace, category, and payment date.
-- **Order Linking:** Completed/paid orders link cleanly to income transactions (`orders_income_fk`) without duplicating revenue.
-- **Recurring Retainers:** Manage monthly client retainers and generate recurring income entries quickly.
+- **Recurring Auto-Retainers:** Enable `autoCreateOrder` on active retainers to automatically generate due orders & invoices (including missed-period catch-up) with database-level idempotency (`orders_retainer_due_uidx`).
 
-### 10. Expenses & Receipts
+### 10. Expenses & AI Receipt Scanner
 Available at `/expenses`:
-- Record business expenses by category (Software, Hardware, Marketing, etc.), payment method, date, and recurring flag.
-- Upload receipt images/PDFs as attachments for tax time.
+- Record business expenses by category, payment method, date, and recurring flag.
+- **AI Receipt Scanner:** Upload a receipt photo (automatically resized/compressed client-side) to auto-fill amount, currency, category, date, and payment method via Gemini Vision, plus an offline regex parser fallback (`parseReceipt`).
 
 ### 11. Subscriptions
 Available at `/subscriptions`:
 - Track recurring tools (Figma, Adobe, Hosting, AI tools) with billing cycles (`weekly`, `monthly`, `quarterly`, `yearly`), next billing date, and active/cancelled status.
 - Triggers renewal alerts 3 days before billing.
 
-### 12. Insights & Weekly Digest
+### 12. Insights, Client Analytics, Tax PDF & Weekly Digest
 Available at `/insights`:
-- Deep breakdown of revenue, expenses, net profit, marketplace performance, effective hourly rate, and estimated tax reserve.
-- **AI Weekly Business Digest:** Generates a concise summary of weekly revenue, completed orders, open tasks, and upcoming renewals.
+- **Revenue, Profit & Marketplace AOV:** Deep breakdown of revenue, expenses, net profit, platform fee impact, and average order value per marketplace.
+- **Client Insights:** Top clients, repeat-client rate, top-client concentration (`topShare`), and dormant repeat-client alerts (60+ days inactive).
+- **Tax Reserve & Annual Tax PDF:** View per-payment/profit tax set-asides and print a clean annual **Tax Summary PDF**.
+- **Weekly Digest:** Generate an AI weekly summary or send it on WhatsApp/Email.
 
-### 13. Command Palette (`⌘K` / `Ctrl+K`)
-Press `⌘K` (Mac), `Ctrl+K` (Windows/Linux), or `/` anywhere in the app to:
-- Jump directly to any page.
-- Search across orders, clients, tasks, notes, and quotes instantly.
+### 13. Command Palette, Shortcuts & Undo
+- Press `⌘K` (Mac), `Ctrl+K` (Windows/Linux), or `/` anywhere to open the Command Palette, jump between pages, or search records.
+- **Undo Delete Toast:** Deleting records shows an **Undo** toast to restore accidental deletions immediately.
 
 ### 14. Telegram Bot Integration (`@OrdinaDeck_bot`)
 Control OrdinaDeck and receive alerts directly on Telegram:
@@ -136,31 +138,17 @@ Control OrdinaDeck and receive alerts directly on Telegram:
 2. Tap **Start** (or send `/start`) to receive **Your Telegram Chat ID**.
 3. Paste that ID into **Settings → Telegram & Alerts → Telegram Chat ID** and keep **Active** checked.
 
-**What you can do from Telegram:**
-- **Log Records in Natural Language:** *"Received $500 from Upwork for website"*, *"Renewed Figma for $15"*, *"New Fiverr order for $250 due Friday"*
-- **Quick Commands:** `/summary` (active orders & open tasks), `/add <task>` (create a task immediately)
-- **Live Q&A:** Ask *"What income did I receive this month?"* or *"Show my expenses"*—Gemini reads your live Supabase records and answers accurately.
-- **Automated Reminders & Security Alerts:** Daily notifications for due/overdue tasks, 3-day subscription renewals, Monday weekly revenue digests, and instant **New Device Login** security alerts.
-
-### 15. WhatsApp Integration
-- **Instant `wa.me` Actions:** Send quick payment reminders or order updates to clients or test messages to your own number from Settings.
-- **Automated Alerts (Optional):** Supports CallMeBot (when slots are open) and Meta WhatsApp Cloud API via `whatsapp-reminders` and `whatsapp-webhook`.
+### 15. WhatsApp & Email Notifications
+- **Instant `wa.me` & WhatsApp Agent:** Send order/invoice/quote links to clients via `wa.me`, or connect your personal WhatsApp AI Agent for scheduled reminders and Monday weekly summaries.
+- **Email Notifications (EmailJS / Resend):** Configurable task, renewal, and Monday weekly digest emails with automatic retry backoff (`digestRetry.ts`).
 
 ### 16. Settings, Security & Logged-in Devices
 Available at `/settings`:
-- **Profile & Account:**
-  - Read-only **Display name** synced from your signup profile with an **Edit → Save / Cancel** flow.
-  - Verified **Sign-in email** with one-click copy.
-- **Password & Security (2-Step Verification):**
-  - Locked overview by default showing protection status and last updated date.
-  - **Step 1:** Verify your **Current password** against Supabase (with 5-attempt rate-limit cooldown).
-  - **Step 2:** Set **New password** + **Confirm password** with live 4-bar strength meter, 5-point checklist, and option to **Sign out all other devices**.
-- **Logged-in Devices & Location:**
-  - View every browser/device logged into your account with **device name**, **city/country location**, masked **IP**, and **login timestamp**.
-  - Click **Log out** on any individual device (or **Log out other**) to revoke its session remotely in real time.
-- **Workspace Preferences:** Base currency, multi-currency conversion with one-click **Fetch live rates**, monthly revenue/hours goals, tax rate presets (`0%–30%`), Light/Dark theme, voice language, and **Notification Sound** alerts (`Tone 1 (Chime)` / `Tone 2 (Pop)` with live preview).
-- **Marketplace Fee Presets:** Add, edit, or remove default platform commission rates.
-- **Data, Export, Restore & Privacy:** Export individual tables as **CSV**, download a **Full JSON Backup**, or click **Restore JSON** to import records back into your workspace.
+- **Profile & Avatar:** Edit display name and upload/crop your profile avatar.
+- **Password & Security (2-Step Verification):** Verify current password before updating, with strength meter and remote sign-out for other devices.
+- **Logged-in Devices & Location:** View active sessions and revoke any device remotely.
+- **Currency & Bank Take-Home Deductions:** Configure base currency, live FX rates, withdrawal fee %, fixed payout fee, and FX spread %.
+- **Data Export & Restore:** Export CSVs, download a full JSON backup, or restore from JSON.
 
 ---
 
@@ -168,7 +156,7 @@ Available at `/settings`:
 
 - **Local Mode:** Works immediately without an account—all data stays in your browser's IndexedDB.
 - **Cloud Mode (Supabase):** Records are cached locally for instant speed and offline resilience, then synced automatically when online.
-- **Row Level Security (RLS):** Every table (`orders`, `income_transactions`, `expense_transactions`, `tasks`, `subscriptions`, `notes`, `clients`, `quotes`, `user_preferences`, `user_sessions`) enforces strict `user_id = auth.uid()` policies.
+- **Row Level Security (RLS):** Every table enforces strict `user_id = auth.uid()` policies. Shared quote portals use scoped `SECURITY DEFINER` RPCs (`get_shared_quote`, `accept_shared_quote`) so unauthenticated clients only see/accept the specific shared quote.
 - **Server-Side AI Keys:** `GEMINI_API_KEY` stays strictly in Supabase Secrets / server environment and never reaches the browser.
 
 ---
@@ -183,15 +171,16 @@ Available at `/settings`:
 ```text
 OrdinaDeck/
 ├── src/
-│   ├── ai/                  # AI client, query engine, record parser
-│   ├── auth/                # AuthProvider & remote session revocation listener
-│   ├── components/          # Layout (AppShell, Sidebar, Topbar, CommandPalette), orders, UI
-│   ├── lib/                 # Currency (live FX), digest, deviceSessions, sound, shareLink, importData, WhatsApp, voice, CSV/JSON export
+│   ├── ai/                  # AI client, receipt scanner, follow-up drafter, query engine
+│   ├── auth/                # AuthProvider (with VITE_SITE_URL redirect) & session listener
+│   ├── components/          # Layout (AppShell, Topbar, CommandPalette), Dashboard WeeklySummary, charts, forms, orders
+│   ├── lib/                 # Currency & bank take-home, digest, digestRetry, retainerCatchUp, shareLink, taxReport, undo, WhatsApp, voice
 │   ├── pages/               # Dashboard, Orders, Quotes, Clients, Tasks, Calendar, Notes, Income, Expenses, Subscriptions, Insights, Settings, Help, SharedView
-│   └── store/               # Offline-first store, Dexie DB, Supabase remote sync
+│   └── store/               # Offline-first store, Dexie DB, Supabase remote sync, syncErrors
 ├── supabase/
-│   ├── migrations/          # SQL schema, RLS policies, storage bucket, user_sessions
-│   └── functions/           # ai-command, telegram-webhook, whatsapp-reminders, whatsapp-webhook, device-session
+│   ├── migrations/          # SQL schema, RLS policies, retainers, quote portal RPCs
+│   └── functions/           # ai-command, telegram-webhook, whatsapp-reminders, whatsapp-webhook, process-scheduled-reminders, device-session, etc.
+├── tests/                   # Node/tsx test suite (42 tests across AI, sync, retainers, digest retry, receipts, currency)
 ├── server/dev.mjs           # Local AI dev proxy
 └── wrangler.jsonc / vercel.json
 ```
@@ -209,8 +198,11 @@ Fill `.env.local`:
 ```env
 VITE_SUPABASE_URL=https://YOUR_PROJECT.supabase.co
 VITE_SUPABASE_ANON_KEY=your-anon-key
+# Live site URL for signup verification & password reset links:
+VITE_SITE_URL=https://your-live-domain.com
+
 GEMINI_API_KEY=your-gemini-api-key
-GEMINI_MODEL=gemini-3.5-flash-lite
+GEMINI_MODEL=gemini-2.5-flash-lite
 SUPABASE_URL=https://YOUR_PROJECT.supabase.co
 SUPABASE_ANON_KEY=your-anon-key
 ```
@@ -229,12 +221,20 @@ Run all SQL files in `supabase/migrations/` in order (via `supabase db push` or 
 5. `20261206000000_whatsapp_integration.sql`
 6. `20261207000000_callmebot_and_telegram.sql`
 7. `20261208000000_user_sessions.sql`
+8. `20261209000000_whatsapp_ai_agent.sql`
+9. `20261210000000_remove_callmebot.sql`
+10. `20261211000000_profile_avatar.sql`
+11. `20261212000000_resend_email_preferences.sql`
+12. `20261213000000_retainer_auto_order.sql`
+13. `20261215000000_quote_portal_accept.sql`
+
+> **Auth Redirect URLs:** In **Supabase Dashboard → Authentication → URL Configuration**, set **Site URL** to your live domain (`https://your-live-domain.com`) and add `https://your-live-domain.com/**` under **Redirect URLs** so signup verification emails never fall back to `localhost`.
 
 ### 3. Configure Supabase Secrets & Deploy Edge Functions
 ```bash
 supabase secrets set \
   GEMINI_API_KEY="your-gemini-api-key" \
-  GEMINI_MODEL="gemini-3.5-flash-lite" \
+  GEMINI_MODEL="gemini-2.5-flash-lite" \
   TELEGRAM_BOT_TOKEN="your-telegram-bot-token" \
   SERVICE_ROLE_KEY="your-supabase-service-role-key" \
   CRON_SECRET="your-cron-secret"
@@ -246,14 +246,16 @@ supabase functions deploy device-session
 supabase functions deploy telegram-webhook --no-verify-jwt
 supabase functions deploy whatsapp-reminders --no-verify-jwt
 supabase functions deploy whatsapp-webhook --no-verify-jwt
+supabase functions deploy process-scheduled-reminders --no-verify-jwt
 ```
 Set your Telegram webhook URL (once):
 ```bash
 curl "https://api.telegram.org/bot<TELEGRAM_BOT_TOKEN>/setWebhook?url=https://<PROJECT_REF>.supabase.co/functions/v1/telegram-webhook"
 ```
 
-### 4. Build & Deploy Frontend
+### 4. Test, Build & Deploy Frontend
 ```bash
+npm test
 npm run build
 ```
-Deploy `dist/` to **Cloudflare Workers** (`wrangler.jsonc`), **Vercel** (`vercel.json`), or **Netlify** with `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` configured in your hosting environment. Production builds automatically route AI requests to `${VITE_SUPABASE_URL}/functions/v1/ai-command`.
+Deploy `dist/` to **Vercel** (`vercel.json`) or **Cloudflare Workers** (`wrangler.jsonc`) with `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, and `VITE_SITE_URL` configured in your hosting environment. Production builds automatically route AI requests to `${VITE_SUPABASE_URL}/functions/v1/ai-command`.
