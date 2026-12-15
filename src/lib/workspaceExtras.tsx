@@ -66,6 +66,8 @@ export interface Quote {
   status: QuoteStatus;
   notes: string;
   orderId?: string;
+  shareToken?: string;
+  acceptedAt?: string;
   createdAt: string;
 }
 
@@ -242,7 +244,7 @@ export function ExtrasProvider({ children }: { children: ReactNode }) {
           sb.from("time_logs").select("id, entity_type, entity_id, label, seconds, created_at").order("created_at", { ascending: false }),
           sb.from("retainers").select("id, source, amount, currency, billing_cycle, next_date, category, marketplace, status, auto_create_order").order("next_date"),
           sb.from("order_payments").select("id, order_id, label, amount, paid_date, created_at").order("paid_date", { ascending: false }),
-          sb.from("quotes").select("id, title, client_name, marketplace, scope, gross_amount, currency, fee_pct, valid_until, status, notes, order_id, created_at").order("created_at", { ascending: false }),
+          sb.from("quotes").select("id, title, client_name, marketplace, scope, gross_amount, currency, fee_pct, valid_until, status, notes, order_id, share_token, accepted_at, created_at").order("created_at", { ascending: false }),
           sb.from("attachments").select("id, entity_type, entity_id, file_name, file_size, mime_type, storage_path, created_at").order("created_at", { ascending: false }),
         ]);
         if (!live) return;
@@ -327,8 +329,26 @@ export function ExtrasProvider({ children }: { children: ReactNode }) {
             gross: Number(r.gross_amount), currency: String(r.currency), feePct: Number(r.fee_pct ?? 0),
             validUntil: r.valid_until ? String(r.valid_until) : undefined,
             status: r.status as QuoteStatus, notes: String(r.notes ?? ""),
-            orderId: r.order_id ? String(r.order_id) : undefined, createdAt: String(r.created_at),
+            orderId: r.order_id ? String(r.order_id) : undefined,
+            shareToken: (r as { share_token?: string | null }).share_token ? String((r as { share_token?: string | null }).share_token) : undefined,
+            acceptedAt: (r as { accepted_at?: string | null }).accepted_at ? String((r as { accepted_at?: string | null }).accepted_at) : undefined,
+            createdAt: String(r.created_at),
           }));
+        } else if (quotesRes.error) {
+          const fallbackQuotes = await sb
+            .from("quotes")
+            .select("id, title, client_name, marketplace, scope, gross_amount, currency, fee_pct, valid_until, status, notes, order_id, created_at")
+            .order("created_at", { ascending: false });
+          if (live && !fallbackQuotes.error && fallbackQuotes.data) {
+            next.quotes = fallbackQuotes.data.map((r) => ({
+              id: String(r.id), title: String(r.title), client: String(r.client_name ?? ""),
+              marketplace: String(r.marketplace ?? "Direct"), scope: String(r.scope ?? ""),
+              gross: Number(r.gross_amount), currency: String(r.currency), feePct: Number(r.fee_pct ?? 0),
+              validUntil: r.valid_until ? String(r.valid_until) : undefined,
+              status: r.status as QuoteStatus, notes: String(r.notes ?? ""),
+              orderId: r.order_id ? String(r.order_id) : undefined, createdAt: String(r.created_at),
+            }));
+          }
         }
 
         if (!attachRes.error && attachRes.data) {
@@ -367,7 +387,36 @@ export function ExtrasProvider({ children }: { children: ReactNode }) {
         console.warn("Workspace extras cloud hydration skipped:", e);
       }
     })();
-    return () => { live = false; };
+    const quoteCh = sb
+      .channel(`quotes-live-${userId}`)
+      .on(
+        "postgres_changes",
+        { event: "UPDATE", schema: "public", table: "quotes", filter: `user_id=eq.${userId}` },
+        (payload) => {
+          const r = payload.new as Record<string, unknown> | undefined;
+          if (!r?.id) return;
+          setExtras((s) => ({
+            ...s,
+            quotes: s.quotes.map((q) =>
+              q.id === String(r.id)
+                ? {
+                    ...q,
+                    status: (r.status as QuoteStatus) ?? q.status,
+                    orderId: r.order_id ? String(r.order_id) : q.orderId,
+                    acceptedAt: r.accepted_at ? String(r.accepted_at) : q.acceptedAt,
+                    shareToken: r.share_token ? String(r.share_token) : q.shareToken,
+                  }
+                : q,
+            ),
+          }));
+        },
+      )
+      .subscribe();
+
+    return () => {
+      live = false;
+      void sb.removeChannel(quoteCh);
+    };
   }, [userId]);
 
   const syncPrefs = (patch: Record<string, unknown>) => {
@@ -559,7 +608,10 @@ export function ExtrasProvider({ children }: { children: ReactNode }) {
         }
       },
       addQuote: (q) => {
-        const created: Quote = { ...q, id: uid(), createdAt: new Date().toISOString() };
+        const token = typeof crypto !== "undefined" && crypto.randomUUID
+          ? crypto.randomUUID().replace(/-/g, "")
+          : `${uid()}${uid()}`;
+        const created: Quote = { ...q, id: uid(), shareToken: q.shareToken || token, createdAt: new Date().toISOString() };
         setExtras((s) => ({ ...s, quotes: [created, ...s.quotes] }));
         const uid_ = uidRef.current;
         if (cloudEnabled && supabase && uid_) {
@@ -567,7 +619,8 @@ export function ExtrasProvider({ children }: { children: ReactNode }) {
             id: created.id, user_id: uid_, title: created.title, client_name: created.client,
             marketplace: created.marketplace, scope: created.scope, gross_amount: created.gross,
             currency: created.currency, fee_pct: created.feePct, valid_until: created.validUntil || null,
-            status: created.status, notes: created.notes, order_id: created.orderId || null, created_at: created.createdAt,
+            status: created.status, notes: created.notes, order_id: created.orderId || null,
+            share_token: created.shareToken, created_at: created.createdAt,
           }).then(({ error }) => { if (error) console.warn("Insert quote failed:", error.message); });
         }
         return created;

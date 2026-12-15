@@ -44,7 +44,7 @@ export function orderWhatsAppMessage(order: Order, remaining: number, workspaceN
     .join("\n");
 }
 
-export function quoteWhatsAppMessage(quote: Quote, workspaceName: string): string {
+export function quoteWhatsAppMessage(quote: Quote, workspaceName: string, portalUrl?: string): string {
   const from = workspaceName || "OrdinaDeck";
   const valid = quote.validUntil ? format(parseISO(quote.validUntil), "MMM d, yyyy") : null;
   return [
@@ -54,6 +54,7 @@ export function quoteWhatsAppMessage(quote: Quote, workspaceName: string): strin
     quote.scope ? `\n${quote.scope}\n` : null,
     `• Proposed Total: *${money(quote.gross, quote.currency)}*`,
     valid ? `• Valid until: ${valid}` : null,
+    portalUrl ? `\nReview & accept your order here:\n${portalUrl}` : null,
     ``,
     `Reply here if you'd like me to get started!`,
     `— ${from}`,

@@ -74,7 +74,16 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
 
   const alerts = useMemo(() => {
     const m = compute(data, "month", new Date(), { useConversion: extras.useConversion, exchangeRates: extras.exchangeRates });
+    const nowMs = Date.now();
+    const recentAcceptedQuotes = extras.quotes.filter(
+      (q) => q.acceptedAt && nowMs - new Date(q.acceptedAt).getTime() <= 7 * 86400_000,
+    );
     return [
+      ...recentAcceptedQuotes.map((q) => ({
+        id: `qacc-${q.id}`,
+        text: `Quote accepted: ${q.title}${q.client ? ` (${q.client})` : ""}`,
+        to: "/orders",
+      })),
       ...data.orders.filter((o) => isInvoiceOverdue(o)).map((o) => ({
         id: `inv-${o.id}`,
         text: `Invoice overdue: ${o.title}${o.client ? ` (${o.client})` : ""}`,
@@ -88,7 +97,7 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
       ...m.overdueTasks.map((t) => ({ id: `task-${t.id}`, text: `Task overdue: ${t.title}`, to: "/tasks" })),
       ...data.subscriptions.filter((s) => s.status === "active" && differenceInCalendarDays(parseISO(s.nextBilling), new Date()) <= (s.reminderDays ?? 3)).map((s) => ({ id: `sub-${s.id}`, text: differenceInCalendarDays(parseISO(s.nextBilling), new Date()) < 0 ? `${s.name} renewal is overdue` : `${s.name} renews ${format(parseISO(s.nextBilling), "MMM d")}`, to: "/subscriptions" })),
     ];
-  }, [data, extras.useConversion, extras.exchangeRates]);
+  }, [data, extras.useConversion, extras.exchangeRates, extras.quotes]);
 
   const quick = [
     { to: "/orders?new=1", label: "New order", icon: Briefcase }, { to: "/income?new=1", label: "Add income", icon: TrendingUp },

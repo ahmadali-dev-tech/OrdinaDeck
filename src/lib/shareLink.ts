@@ -25,6 +25,10 @@ export interface ShareDocumentPayload {
   dueDate?: string;
   status: string;
   notes?: string;
+  scope?: string;
+  quoteId?: string;
+  shareToken?: string;
+  acceptedAt?: string;
   // Client Portal extensions
   orderStatus?: string;
   paymentStatus?: string;
@@ -35,6 +39,51 @@ export interface ShareDocumentPayload {
   clientEmail?: string;
   milestones?: ShareMilestone[];
   files?: ShareFileItem[];
+}
+
+export function buildQuoteShareUrl(
+  quote: {
+    id: string;
+    title: string;
+    client: string;
+    marketplace: string;
+    scope: string;
+    gross: number;
+    currency: string;
+    validUntil?: string;
+    status: string;
+    notes: string;
+    shareToken?: string;
+    acceptedAt?: string;
+    createdAt: string;
+  },
+  workspaceName: string,
+): string {
+  const token = quote.shareToken || quote.id;
+  const payload: ShareDocumentPayload = {
+    kind: "quote",
+    number: `QT-${quote.createdAt.slice(0, 7).replace("-", "")}-${quote.id.slice(0, 4).toUpperCase()}`,
+    title: quote.title,
+    client: quote.client || "Client",
+    workspaceName: workspaceName || "OrdinaDeck Workspace",
+    currency: quote.currency,
+    amount: quote.gross,
+    date: quote.createdAt.slice(0, 10),
+    dueDate: quote.validUntil,
+    status: quote.status,
+    notes: quote.notes,
+    scope: quote.scope,
+    marketplace: quote.marketplace,
+    quoteId: quote.id,
+    shareToken: token,
+    acceptedAt: quote.acceptedAt,
+  };
+  const json = JSON.stringify(payload);
+  const bytes = new TextEncoder().encode(json);
+  let bin = "";
+  for (const b of bytes) bin += String.fromCharCode(b);
+  const b64 = btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  return `${window.location.origin}/share?qt=${encodeURIComponent(token)}&d=${b64}`;
 }
 
 export function buildShareUrl(payload: ShareDocumentPayload): string {

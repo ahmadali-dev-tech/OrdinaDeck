@@ -1,6 +1,10 @@
+import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { CheckCircle2, Clock3, FileText, FolderOpen, Paperclip, Printer, ShieldCheck } from "lucide-react";
-import { parseShareParam } from "@/lib/shareLink";
+import { CheckCircle2, Clock3, FileText, FolderOpen, Loader2, Paperclip, Printer, ShieldCheck } from "lucide-react";
+import { toast } from "sonner";
+import { parseShareParam, type ShareDocumentPayload } from "@/lib/shareLink";
+import { cloudEnabled, supabase } from "@/lib/supabase";
+import { calcFee } from "@/lib/fees";
 import { money } from "@/lib/utils";
 import { Button } from "@/components/ui/primitives";
 import { BrandMark } from "@/components/brand/BrandMark";
@@ -19,7 +23,64 @@ const formatBytes = (n: number) => {
 
 export default function SharedView() {
   const [params] = useSearchParams();
-  const doc = parseShareParam(params.get("d"));
+  const qt = params.get("qt");
+  const fallbackDoc = parseShareParam(params.get("d"));
+  const [remoteDoc, setRemoteDoc] = useState<ShareDocumentPayload | null>(null);
+  const [loadingRemote, setLoadingRemote] = useState(() => !!(qt && cloudEnabled && supabase));
+  const [accepting, setAccepting] = useState(false);
+  const [acceptedState, setAcceptedState] = useState<{ orderId?: string; already?: boolean } | null>(null);
+
+  useEffect(() => {
+    if (!qt || !cloudEnabled || !supabase) {
+      setLoadingRemote(false);
+      return;
+    }
+    let active = true;
+    void supabase
+      .rpc("get_shared_quote", { p_token: qt })
+      .then(({ data, error }) => {
+        if (!active) return;
+        const res = data as Record<string, unknown> | null;
+        if (!error && res && res.found) {
+          setRemoteDoc({
+            kind: "quote",
+            number: String(res.number || "QUOTE"),
+            title: String(res.title || "Proposal"),
+            client: String(res.client || "Client"),
+            workspaceName: String(res.workspaceName || "OrdinaDeck Workspace"),
+            currency: String(res.currency || "USD"),
+            amount: Number(res.amount || 0),
+            fee: Number(res.fee || 0),
+            net: Number(res.net || 0),
+            date: String(res.date || ""),
+            dueDate: res.dueDate ? String(res.dueDate) : undefined,
+            status: String(res.status || "sent"),
+            notes: res.notes ? String(res.notes) : undefined,
+            scope: res.scope ? String(res.scope) : undefined,
+            marketplace: res.marketplace ? String(res.marketplace) : undefined,
+            quoteId: res.id ? String(res.id) : undefined,
+            shareToken: res.shareToken ? String(res.shareToken) : qt,
+            acceptedAt: res.acceptedAt ? String(res.acceptedAt) : undefined,
+          });
+          if (res.status === "converted") {
+            setAcceptedState({ orderId: res.orderId ? String(res.orderId) : undefined, already: true });
+          }
+        }
+      })
+      .finally(() => { if (active) setLoadingRemote(false); });
+    return () => { active = false; };
+  }, [qt]);
+
+  const doc = remoteDoc ?? fallbackDoc;
+
+  if (loadingRemote && !doc) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center bg-bg p-6 text-center">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        <p className="mt-3 text-sm text-subtle">Loading quote…</p>
+      </div>
+    );
+  }
 
   if (!doc) {
     return (
@@ -136,6 +197,7 @@ export default function SharedView() {
                     <FileText className="h-4 w-4 text-primary" />
                     {doc.title}
                   </div>
+                  {doc.scope && <p className="mt-1.5 whitespace-pre-wrap text-xs text-fg/90">{doc.scope}</p>}
                   {doc.notes && <p className="mt-1.5 whitespace-pre-wrap text-xs text-subtle">{doc.notes}</p>}
                 </td>
                 <td className="px-4 py-4 text-right font-semibold tabular-nums">
@@ -208,6 +270,103 @@ export default function SharedView() {
             )}
           </div>
         )}
+
+        {isQuote && (() => {
+          const isConverted = !!acceptedState || doc.status === "converted";
+          const isDeclined = doc.status === "declined";
+          const handleAccept = async () => {
+            if (accepting || isConverted || isDeclined) return;
+            setAccepting(true);
+            try {
+              if (qt && cloudEnabled && supabase) {
+                const { data, error } = await supabase.rpc("accept_shared_quote", { p_token: qt });
+                const res = data as { ok?: boolean; error?: string; orderId?: string; alreadyAccepted?: boolean } | null;
+                if (error || !res?.ok) {
+                  throw new Error(error?.message || res?.error || "Could not accept quote.");
+                }
+                setAcceptedState({ orderId: res.orderId, already: res.alreadyAccepted });
+                setRemoteDoc((prev) => (prev ? { ...prev, status: "converted", acceptedAt: new Date().toISOString() } : prev));
+                toast.success("Order accepted and started!");
+              } else {
+                // Local / same-browser fallback mode
+                const nowIso = new Date().toISOString();
+                const orderId = typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `ord-${Date.now()}`;
+                try {
+                  const rawStore = JSON.parse(localStorage.getItem("ordinadeck:v1") || "{}");
+                  const { fee, net } = calcFee(doc.amount, 0);
+                  const newOrder = {
+                    id: orderId,
+                    title: doc.title,
+                    client: doc.client || "Client",
+                    marketplace: doc.marketplace || "Direct",
+                    description: doc.scope || "",
+                    gross: doc.amount,
+                    currency: doc.currency,
+                    feePct: 0,
+                    fee,
+                    net,
+                    orderDate: nowIso.slice(0, 10),
+                    dueDate: doc.dueDate,
+                    delivery: "active",
+                    payment: "unpaid",
+                    notes: doc.notes || `Accepted by client via quote portal (${doc.title})`,
+                    updatedAt: nowIso,
+                  };
+                  if (Array.isArray(rawStore.orders)) {
+                    rawStore.orders = [newOrder, ...rawStore.orders];
+                    localStorage.setItem("ordinadeck:v1", JSON.stringify(rawStore));
+                  }
+                  const rawExtras = JSON.parse(localStorage.getItem("ordinadeck:extras:v1") || "{}");
+                  if (Array.isArray(rawExtras.quotes) && doc.quoteId) {
+                    rawExtras.quotes = rawExtras.quotes.map((q: Record<string, unknown>) =>
+                      q.id === doc.quoteId ? { ...q, status: "converted", orderId, acceptedAt: nowIso } : q,
+                    );
+                    localStorage.setItem("ordinadeck:extras:v1", JSON.stringify(rawExtras));
+                  }
+                } catch {
+                  // ignore storage errors
+                }
+                setAcceptedState({ orderId, already: false });
+                toast.success("Order accepted and started!");
+              }
+            } catch (err) {
+              toast.error((err as Error).message || "Failed to accept quote.");
+            } finally {
+              setAccepting(false);
+            }
+          };
+
+          return (
+            <div className={`rounded-2xl border p-4 sm:p-5 print:hidden ${isConverted ? "border-success/35 bg-success/10" : isDeclined ? "border-danger/30 bg-danger/5" : "border-primary/30 bg-primary-soft/40"}`}>
+              {isConverted ? (
+                <div className="flex items-center gap-3">
+                  <CheckCircle2 className="h-6 w-6 shrink-0 text-success" />
+                  <div>
+                    <p className="text-sm font-bold text-success">Quote Accepted — Order is Active!</p>
+                    <p className="mt-0.5 text-xs text-subtle">
+                      Thank you! Your order has been created and {doc.workspaceName || "the workspace owner"} has been notified.
+                    </p>
+                  </div>
+                </div>
+              ) : isDeclined ? (
+                <p className="text-xs font-medium text-danger">This quote was declined and is no longer active.</p>
+              ) : (
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-bold text-fg">Ready to get started?</p>
+                    <p className="mt-0.5 text-xs text-subtle">
+                      Accept this proposal to immediately activate your order and notify {doc.workspaceName || "the team"}.
+                    </p>
+                  </div>
+                  <Button variant="primary" disabled={accepting} onClick={() => void handleAccept()}>
+                    {accepting ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
+                    {accepting ? "Starting order…" : "Accept & Start Order"}
+                  </Button>
+                </div>
+              )}
+            </div>
+          );
+        })()}
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/70 pt-5 print:hidden">
           <p className="inline-flex items-center gap-1.5 text-xs text-subtle">

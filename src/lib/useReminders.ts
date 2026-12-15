@@ -16,6 +16,7 @@ import { afterFailure, retryDecision, type RetryState } from "@/lib/digestRetry"
 
 const INVOICE_REM_KEY = "ordinadeck:inv-reminded:v1";
 const DELIVERY_REM_KEY = "ordinadeck:deliv-reminded:v1";
+const QUOTE_ACC_KEY = "ordinadeck:quote-accepted-seen:v1";
 const RETAINER_PROC_KEY = "ordinadeck:retainer-processed:v1";
 const MONDAY_DIGEST_KEY = "ordinadeck:monday-digest:v1";
 const MONDAY_RETRY_KEY = "ordinadeck:monday-digest-retry:v1";
@@ -60,7 +61,7 @@ function safeSetItem(key: string, val: string) {
 
 /** Fires task reminders, invoice due-date reminders, idempotent auto-retainer orders, and Monday weekly digests. */
 export function useReminders() {
-  const { data, add, update } = useStore();
+  const { data, add, update, retrySync } = useStore();
   const { extras, updateRetainer } = useExtras();
 
   const dataRef = useRef(data); dataRef.current = data;
@@ -68,6 +69,7 @@ export function useReminders() {
   const addRef = useRef(add); addRef.current = add;
   const updateRef = useRef(update); updateRef.current = update;
   const updateRetainerRef = useRef(updateRetainer); updateRetainerRef.current = updateRetainer;
+  const retrySyncRef = useRef(retrySync); retrySyncRef.current = retrySync;
 
   useEffect(() => {
     const tick = () => {
@@ -300,10 +302,41 @@ export function useReminders() {
           }
         }
       }
+
     };
 
     tick();
     const id = setInterval(tick, 30000);
     return () => clearInterval(id);
   }, []);
+
+  // Instant notification & order hydration when a client accepts a quote via the portal
+  useEffect(() => {
+    const seenQuotes = safeGetMap(QUOTE_ACC_KEY);
+    let quotesSeenChanged = false;
+    let shouldHydrateOrders = false;
+    let played = false;
+    for (const q of extras.quotes) {
+      if (!q.acceptedAt || seenQuotes[q.id] === q.acceptedAt) continue;
+      seenQuotes[q.id] = q.acceptedAt;
+      quotesSeenChanged = true;
+      shouldHydrateOrders = true;
+      if (!played) { playNotificationSound(); played = true; }
+      toast.success(
+        `Quote accepted! "${q.title}"${q.client ? ` (${q.client})` : ""} is now an active order.`,
+        { duration: 15000 },
+      );
+      if ("Notification" in window && Notification.permission === "granted") {
+        new Notification("Quote Accepted — New Active Order", {
+          body: `${q.title}${q.client ? ` (${q.client})` : ""} — ${money(q.gross, q.currency)}`,
+        });
+      }
+    }
+    if (quotesSeenChanged) {
+      safeSetMap(QUOTE_ACC_KEY, Object.fromEntries(Object.entries(seenQuotes).slice(-100)));
+    }
+    if (shouldHydrateOrders) {
+      void retrySyncRef.current();
+    }
+  }, [extras.quotes]);
 }

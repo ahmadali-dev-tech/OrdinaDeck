@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { format, parseISO } from "date-fns";
 import { toast } from "sonner";
-import { ArrowRightCircle, FileCheck2, FileText, MessageCircle, Pencil, Plus, Printer, Search, Trash2 } from "lucide-react";
+import { ArrowRightCircle, FileCheck2, FileText, Link2, MessageCircle, Pencil, Plus, Printer, Search, Trash2 } from "lucide-react";
 import { Badge, Button, Card, EmptyState, Input } from "@/components/ui/primitives";
 import { Modal, modalActions } from "@/components/ui/dialog";
 import { Field, sel, ta } from "@/components/ui/form";
@@ -13,6 +13,7 @@ import { calcFee, CURRENCIES } from "@/lib/fees";
 import { convertAmount } from "@/lib/currency";
 import { money, cn } from "@/lib/utils";
 import { openWhatsApp, quoteWhatsAppMessage } from "@/lib/whatsapp";
+import { buildQuoteShareUrl } from "@/lib/shareLink";
 
 const TONES: Record<QuoteStatus, "muted" | "primary" | "success" | "danger" | "warn"> = {
   draft: "muted",
@@ -116,8 +117,17 @@ export default function Quotes() {
       updateQuote(editing.id, payload);
       toast.success("Quote updated");
     } else {
-      addQuote(payload);
-      toast.success("Quote created");
+      const created = addQuote(payload);
+      const url = buildQuoteShareUrl(created, data.settings.name);
+      toast.success("Quote created with client portal link", {
+        action: {
+          label: "Copy link",
+          onClick: () => {
+            void navigator.clipboard.writeText(url);
+            toast.success("Quote portal link copied");
+          },
+        },
+      });
     }
     setModalOpen(false);
   }
@@ -226,13 +236,19 @@ export default function Quotes() {
                     <td className="pr-4">{item.marketplace}</td>
                     <td className="pr-4 font-medium">{money(item.gross, item.currency)}</td>
                     <td className="pr-4 text-subtle">{item.validUntil ? format(parseISO(item.validUntil), "MMM d, yyyy") : "—"}</td>
-                    <td className="pr-4"><Badge tone={TONES[item.status]}>{item.status}</Badge></td>
+                    <td className="pr-4"><Badge tone={TONES[item.status]}>{item.status}</Badge>{item.acceptedAt && <p className="mt-0.5 text-[10px] text-success">Client accepted</p>}</td>
                     <td className="whitespace-nowrap text-right">
                       {item.status !== "converted" && (
                         <Button variant="ghost" size="sm" className="h-8 text-primary" title="Convert to Order" onClick={() => convertToOrder(item)}>
                           <ArrowRightCircle className="h-3.5 w-3.5" />To Order
                         </Button>
                       )}
+                      <Button variant="ghost" size="iconSm" title="Copy Client Portal Link" aria-label="Copy Client Portal Link" onClick={() => {
+                        const url = buildQuoteShareUrl(item, data.settings.name);
+                        void navigator.clipboard.writeText(url);
+                        if (item.status === "draft") updateQuote(item.id, { status: "sent" });
+                        toast.success("Quote portal link copied!");
+                      }}><Link2 className="h-3.5 w-3.5 text-primary" /></Button>
                       <Button variant="ghost" size="iconSm" title="Export PDF" aria-label="Export PDF" onClick={() => setPreview(item)}><FileText className="h-3.5 w-3.5" /></Button>
                       <Button variant="ghost" size="iconSm" aria-label="Edit" onClick={() => openEdit(item)}><Pencil className="h-3.5 w-3.5" /></Button>
                       <Button variant="ghost" size="iconSm" className="text-danger" aria-label="Delete" onClick={() => { removeQuote(item.id); toast.success("Quote deleted"); }}><Trash2 className="h-3.5 w-3.5" /></Button>
@@ -285,7 +301,18 @@ export default function Quotes() {
             </div>
             <div className="flex justify-end gap-2">
               <Button onClick={() => setPreview(null)}>Close</Button>
-              <Button onClick={() => { const cp = preview.client ? extras.clientProfiles[preview.client.trim().toLowerCase()] : undefined; openWhatsApp(cp?.phone, quoteWhatsAppMessage(preview, data.settings.name)); }}><FaWhatsapp className="h-4 w-4 text-[#25D366]" />Send on WhatsApp</Button>
+              <Button onClick={() => {
+                const url = buildQuoteShareUrl(preview, data.settings.name);
+                void navigator.clipboard.writeText(url);
+                if (preview.status === "draft") updateQuote(preview.id, { status: "sent" });
+                toast.success("Quote portal link copied!");
+              }}><Link2 className="h-4 w-4" />Copy Portal Link</Button>
+              <Button onClick={() => {
+                const cp = preview.client ? extras.clientProfiles[preview.client.trim().toLowerCase()] : undefined;
+                const url = buildQuoteShareUrl(preview, data.settings.name);
+                if (preview.status === "draft") updateQuote(preview.id, { status: "sent" });
+                openWhatsApp(cp?.phone, quoteWhatsAppMessage(preview, data.settings.name, url));
+              }}><FaWhatsapp className="h-4 w-4 text-[#25D366]" />Send on WhatsApp</Button>
               <Button variant="primary" onClick={() => printQuote(preview)}><Printer className="h-4 w-4" />Print / Save PDF</Button>
             </div>
           </div>
