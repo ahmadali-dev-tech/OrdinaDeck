@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { Card, Input, Button, Badge } from "@/components/ui/primitives";
 import { sel } from "@/components/ui/form";
-import { cn } from "@/lib/utils";
+import { cn, money } from "@/lib/utils";
 import { useStore } from "@/store/store";
 import { useExtras } from "@/lib/workspaceExtras";
 import { sendEmail } from "@/lib/email";
