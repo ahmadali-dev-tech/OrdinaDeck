@@ -845,6 +845,11 @@ export default function Settings() {
     document.getElementById(`settings-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
+  useEffect(() => {
+    const id = window.location.hash.replace("#", "");
+    if (id) setTimeout(() => goTo(id), 150);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   const telegramConnected = Boolean(extras.telegramChatId.trim() && extras.telegramEnabled);
   const initial = (data.settings.name || auth.email || "O")[0].toUpperCase();
   const avatarUrl = extras.avatarUrl || (auth.session?.user?.user_metadata?.avatar_url as string | undefined) || "";

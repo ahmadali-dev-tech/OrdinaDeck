@@ -5,6 +5,8 @@ import {
   Bot,
   Briefcase,
   CheckCircle2,
+  Lightbulb,
+  Search,
   CreditCard,
   Loader2,
   Mic,
@@ -21,6 +23,7 @@ import {
 import { Button } from "@/components/ui/primitives";
 import { ProposalCard, QueryCard } from "@/components/ai/Cards";
 import { VoiceButton, VoicePanel } from "@/components/ai/Voice";
+import { AssistantPanel } from "@/components/ai/AssistantPanel";
 import { useVoice } from "@/lib/useVoice";
 import { askAI, buildContext } from "@/ai/api";
 import { commit, normalize, validate } from "@/ai/records";
@@ -102,7 +105,7 @@ export default function Assistant() {
     } else {
       localStorage.setItem(KEY, JSON.stringify(msgs.slice(-40)));
     }
-    end.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    if (msgs.length) end.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [msgs, loaded]); // eslint-disable-line
 
   const send = useCallback(
@@ -213,7 +216,8 @@ export default function Assistant() {
   const lastId = [...msgs].reverse().find((m) => m.role === "assistant")?.id;
 
   return (
-    <div className="relative mx-auto flex h-[calc(100vh-7.5rem)] min-h-[580px] max-w-4xl flex-col overflow-hidden rounded-3xl border border-slate-800/80 bg-[#060b16] text-white shadow-xl">
+    <div className="mx-auto flex h-[calc(100vh-12.25rem)] min-h-0 max-w-7xl gap-4 md:h-[calc(100vh-8rem)]">
+    <div className="relative mx-auto flex h-full min-w-0 max-w-4xl flex-1 flex-col overflow-hidden rounded-3xl border border-slate-800/80 bg-[#060b16] text-white shadow-xl xl:mx-0 xl:max-w-none">
       {/* Ambient radial glows */}
       <div className="pointer-events-none absolute left-1/2 top-1/3 h-80 w-80 -translate-x-1/2 -translate-y-1/2 rounded-full bg-cyan-500/15 blur-3xl" />
       <div className="pointer-events-none absolute -bottom-24 left-1/4 h-64 w-64 rounded-full bg-blue-600/15 blur-3xl" />
@@ -266,7 +270,13 @@ export default function Assistant() {
       )}
 
       {/* Main Content / Chat Stream */}
-      <div className="relative z-10 flex-1 space-y-5 overflow-y-auto p-5 sm:p-7" aria-live="polite">
+      <div
+        className={cn(
+          "relative z-10 min-h-0 flex-1 space-y-5 p-5 sm:p-7",
+          msgs.length ? "overflow-y-auto no-scrollbar" : "overflow-hidden",
+        )}
+        aria-live="polite"
+      >
         {msgs.length === 0 && (
           <div className="flex h-full flex-col justify-between gap-4">
             {/* Greeting */}
@@ -502,6 +512,22 @@ export default function Assistant() {
           <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
             <button
               type="button"
+              onClick={() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true, bubbles: true }))}
+              className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[.04] px-3.5 py-1.5 text-xs font-medium text-slate-200 transition hover:border-cyan-400/40 hover:bg-white/[.09] hover:text-white"
+            >
+              <Search className="h-3.5 w-3.5 text-cyan-300" />
+              Smart Search
+            </button>
+            <button
+              type="button"
+              onClick={() => prefill("Brainstorm ideas for ")}
+              className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[.04] px-3.5 py-1.5 text-xs font-medium text-slate-200 transition hover:border-cyan-400/40 hover:bg-white/[.09] hover:text-white"
+            >
+              <Lightbulb className="h-3.5 w-3.5 text-cyan-300" />
+              Brainstorm
+            </button>
+            <button
+              type="button"
               onClick={() => prefill("Create a new order for ")}
               className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[.04] px-3.5 py-1.5 text-xs font-medium text-slate-200 transition hover:border-cyan-400/40 hover:bg-white/[.09] hover:text-white"
             >
@@ -546,6 +572,8 @@ export default function Assistant() {
           )}
         </div>
       )}
+    </div>
+    <AssistantPanel />
     </div>
   );
 }
