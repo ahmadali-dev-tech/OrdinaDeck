@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { CheckCircle2, Clock3, FileText, FolderOpen, Loader2, Paperclip, Printer, ShieldCheck } from "lucide-react";
+import { CheckCircle2, Clock3, FileSignature, FileText, FolderOpen, Loader2, Paperclip, Printer, ShieldCheck, Star } from "lucide-react";
 import { toast } from "sonner";
 import { parseShareParam, type ShareDocumentPayload } from "@/lib/shareLink";
 import { cloudEnabled, supabase } from "@/lib/supabase";
@@ -29,6 +29,22 @@ export default function SharedView() {
   const [loadingRemote, setLoadingRemote] = useState(() => !!(qt && cloudEnabled && supabase));
   const [accepting, setAccepting] = useState(false);
   const [acceptedState, setAcceptedState] = useState<{ orderId?: string; already?: boolean } | null>(null);
+
+  // Contract e-sign state
+  const [signerName, setSignerName] = useState("");
+  const [signerEmail, setSignerEmail] = useState("");
+  const [agreedTerms, setAgreedTerms] = useState(false);
+  const [hasDrawnSig, setHasDrawnSig] = useState(false);
+  const [signedState, setSignedState] = useState<{ name: string; at: string; sig?: string } | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const drawingRef = useRef(false);
+
+  // Review submission state
+  const [revRating, setRevRating] = useState(5);
+  const [revName, setRevName] = useState("");
+  const [revCompany, setRevCompany] = useState("");
+  const [revQuote, setRevQuote] = useState("");
+  const [revSubmitted, setRevSubmitted] = useState(false);
 
   useEffect(() => {
     if (!qt || !cloudEnabled || !supabase) {
@@ -98,6 +114,8 @@ export default function SharedView() {
 
   const isQuote = doc.kind === "quote";
   const isPortal = doc.kind === "portal";
+  const isContract = doc.kind === "contract";
+  const isReview = doc.kind === "review";
   const payStatus = (doc.paymentStatus || doc.status || "").toLowerCase();
   const payBadgeClass =
     payStatus === "paid"
@@ -117,7 +135,7 @@ export default function SharedView() {
             <BrandMark className="h-9 w-9" />
             <div>
               <p className="text-[11px] font-bold uppercase tracking-[.16em] text-primary">
-                {isPortal ? "Client Portal · Read-Only" : isQuote ? "Proposal / Quote" : "Invoice"}
+                {isPortal ? "Client Portal · Read-Only" : isContract ? "Contract · E-Sign" : isReview ? "Client Feedback" : isQuote ? "Proposal / Quote" : "Invoice"}
               </p>
               <h1 className="text-xl font-bold tracking-tight">{doc.workspaceName || "OrdinaDeck Workspace"}</h1>
             </div>
@@ -272,6 +290,257 @@ export default function SharedView() {
             )}
           </div>
         )}
+
+
+        {isContract && (() => {
+          const isSigned = !!signedState || doc.status === "signed";
+          const signedBy = signedState?.name || doc.signedByName || "Client";
+          const signedAt = signedState?.at || doc.signedAt;
+          const sigImg = signedState?.sig || doc.signedSignatureData;
+
+          const startDraw = (e: React.PointerEvent<HTMLCanvasElement>) => {
+            const c = canvasRef.current;
+            if (!c) return;
+            const ctx = c.getContext("2d");
+            if (!ctx) return;
+            const rect = c.getBoundingClientRect();
+            ctx.lineWidth = 2.2;
+            ctx.lineCap = "round";
+            ctx.strokeStyle = "#0f172a";
+            ctx.beginPath();
+            ctx.moveTo(e.clientX - rect.left, e.clientY - rect.top);
+            drawingRef.current = true;
+            setHasDrawnSig(true);
+          };
+          const moveDraw = (e: React.PointerEvent<HTMLCanvasElement>) => {
+            if (!drawingRef.current) return;
+            const c = canvasRef.current;
+            if (!c) return;
+            const ctx = c.getContext("2d");
+            if (!ctx) return;
+            const rect = c.getBoundingClientRect();
+            ctx.lineTo(e.clientX - rect.left, e.clientY - rect.top);
+            ctx.stroke();
+          };
+          const endDraw = () => { drawingRef.current = false; };
+          const clearSig = () => {
+            const c = canvasRef.current;
+            if (!c) return;
+            const ctx = c.getContext("2d");
+            if (!ctx) return;
+            ctx.clearRect(0, 0, c.width, c.height);
+            setHasDrawnSig(false);
+          };
+
+          const signContract = (e: React.FormEvent) => {
+            e.preventDefault();
+            const cleanName = signerName.trim();
+            if (!cleanName) return toast.error("Please type your full legal name");
+            if (!agreedTerms) return toast.error("Please check the agreement box");
+            const nowIso = new Date().toISOString();
+            const sigData = hasDrawnSig && canvasRef.current ? canvasRef.current.toDataURL("image/png") : undefined;
+
+            const updateExtrasKey = (key: string) => {
+              try {
+                const raw = JSON.parse(localStorage.getItem(key) || "{}");
+                if (Array.isArray(raw.contracts) && doc.contractId) {
+                  raw.contracts = raw.contracts.map((c: Record<string, unknown>) =>
+                    c.id === doc.contractId
+                      ? {
+                          ...c,
+                          status: "signed",
+                          signedByName: cleanName,
+                          signedByEmail: signerEmail.trim() || undefined,
+                          signedSignatureData: sigData,
+                          signedAt: nowIso,
+                        }
+                      : c,
+                  );
+                  localStorage.setItem(key, JSON.stringify(raw));
+                }
+              } catch {
+                // ignore
+              }
+            };
+            updateExtrasKey("ordinadeck:extras:v1");
+            for (let i = 0; i < localStorage.length; i++) {
+              const k = localStorage.key(i);
+              if (k && k.startsWith("ordinadeck:extras:v1:")) updateExtrasKey(k);
+            }
+
+            setSignedState({ name: cleanName, at: nowIso, sig: sigData });
+            toast.success("Agreement signed successfully!");
+          };
+
+          return (
+            <div className="space-y-4">
+              <div className="rounded-2xl border border-border/70 bg-muted/25 p-4 space-y-2 text-xs">
+                {doc.paymentTerms && <p><span className="font-semibold text-fg">Payment terms:</span> <span className="text-subtle">{doc.paymentTerms}</span></p>}
+                {typeof doc.includedRevisions === "number" && <p><span className="font-semibold text-fg">Included revisions:</span> <span className="text-subtle">{doc.includedRevisions} round(s)</span></p>}
+              </div>
+              {doc.contractBody && (
+                <pre className="whitespace-pre-wrap rounded-2xl border border-border/70 bg-muted/20 p-5 font-sans text-xs leading-relaxed text-fg">
+                  {doc.contractBody}
+                </pre>
+              )}
+
+              <div className={`rounded-2xl border p-5 print:hidden ${isSigned ? "border-success/35 bg-success/10" : "border-primary/30 bg-primary-soft/30"}`}>
+                {isSigned ? (
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2 text-success">
+                      <CheckCircle2 className="h-5 w-5 shrink-0" />
+                      <p className="text-sm font-bold">Agreement Signed</p>
+                    </div>
+                    <p className="text-xs text-subtle">
+                      Signed electronically by <strong className="text-fg">{signedBy}</strong>
+                      {signedAt ? ` on ${new Date(signedAt).toLocaleString()}` : ""}.
+                    </p>
+                    {sigImg && <img src={sigImg} alt="Client signature" className="mt-2 max-h-16 rounded-md border bg-white p-1" />}
+                  </div>
+                ) : (
+                  <form onSubmit={signContract} className="space-y-3">
+                    <div className="flex items-center gap-2 text-sm font-bold text-fg">
+                      <FileSignature className="h-4 w-4 text-primary" />
+                      Sign Agreement Electronically
+                    </div>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <input
+                        required
+                        className="h-9 w-full rounded-lg border border-border bg-surface px-3 text-xs outline-none focus:border-primary"
+                        placeholder="Full legal name *"
+                        value={signerName}
+                        onChange={(e) => setSignerName(e.target.value)}
+                      />
+                      <input
+                        type="email"
+                        className="h-9 w-full rounded-lg border border-border bg-surface px-3 text-xs outline-none focus:border-primary"
+                        placeholder="Email (optional)"
+                        value={signerEmail}
+                        onChange={(e) => setSignerEmail(e.target.value)}
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between text-[11px] text-subtle">
+                        <span>Draw signature (optional)</span>
+                        {hasDrawnSig && <button type="button" onClick={clearSig} className="text-primary hover:underline">Clear</button>}
+                      </div>
+                      <canvas
+                        ref={canvasRef}
+                        width={460}
+                        height={110}
+                        onPointerDown={startDraw}
+                        onPointerMove={moveDraw}
+                        onPointerUp={endDraw}
+                        onPointerLeave={endDraw}
+                        className="w-full touch-none rounded-lg border border-border bg-white cursor-crosshair"
+                      />
+                    </div>
+                    <label className="flex items-start gap-2 text-xs text-fg">
+                      <input type="checkbox" checked={agreedTerms} onChange={(e) => setAgreedTerms(e.target.checked)} className="mt-0.5" />
+                      <span>I have read and agree to the scope, payment terms, and revision policy outlined above.</span>
+                    </label>
+                    <Button type="submit" variant="primary" size="sm">
+                      <FileSignature className="h-4 w-4" />Sign Agreement
+                    </Button>
+                  </form>
+                )}
+              </div>
+            </div>
+          );
+        })()}
+
+        {isReview && (() => {
+          const submitReview = (e: React.FormEvent) => {
+            e.preventDefault();
+            if (!revQuote.trim()) return toast.error("Please share a short review");
+            const nowIso = new Date().toISOString();
+            const entry = {
+              id: typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `rev-${Date.now()}`,
+              orderId: doc.orderId,
+              client: revName.trim() || doc.client || "Client",
+              company: revCompany.trim() || doc.clientCompany || undefined,
+              projectTitle: doc.title,
+              rating: revRating,
+              quote: revQuote.trim(),
+              approved: true,
+              createdAt: nowIso,
+            };
+            const saveReviewKey = (key: string) => {
+              try {
+                const raw = JSON.parse(localStorage.getItem(key) || "{}");
+                raw.testimonials = Array.isArray(raw.testimonials) ? [entry, ...raw.testimonials] : [entry];
+                localStorage.setItem(key, JSON.stringify(raw));
+              } catch {
+                // ignore
+              }
+            };
+            saveReviewKey("ordinadeck:extras:v1");
+            for (let i = 0; i < localStorage.length; i++) {
+              const k = localStorage.key(i);
+              if (k && k.startsWith("ordinadeck:extras:v1:")) saveReviewKey(k);
+            }
+            setRevSubmitted(true);
+            toast.success("Thank you for your review!");
+          };
+
+          if (revSubmitted) {
+            return (
+              <div className="rounded-2xl border border-success/35 bg-success/10 p-6 text-center space-y-2">
+                <CheckCircle2 className="mx-auto h-8 w-8 text-success" />
+                <p className="text-base font-bold text-success">Thank you for your feedback!</p>
+                <p className="text-xs text-subtle">Your review for <strong>{doc.title}</strong> has been saved and shared with {doc.workspaceName}.</p>
+              </div>
+            );
+          }
+
+          return (
+            <form onSubmit={submitReview} className="rounded-2xl border border-primary/30 bg-primary-soft/25 p-5 space-y-4">
+              <div>
+                <p className="text-sm font-bold text-fg">How was working on “{doc.title}”?</p>
+                <p className="text-xs text-subtle">Your review may be featured on {doc.workspaceName}’s public portfolio.</p>
+              </div>
+              <div className="flex items-center gap-1.5">
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    onClick={() => setRevRating(n)}
+                    className="p-1 transition-transform hover:scale-110"
+                    aria-label={`Rate ${n} stars`}
+                  >
+                    <Star className={n <= revRating ? "h-7 w-7 fill-amber-400 text-amber-400" : "h-7 w-7 text-border"} />
+                  </button>
+                ))}
+                <span className="ml-2 text-xs font-semibold text-subtle">{revRating} / 5</span>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <input
+                  className="h-9 w-full rounded-lg border border-border bg-surface px-3 text-xs outline-none focus:border-primary"
+                  placeholder={doc.client || "Your name"}
+                  value={revName}
+                  onChange={(e) => setRevName(e.target.value)}
+                />
+                <input
+                  className="h-9 w-full rounded-lg border border-border bg-surface px-3 text-xs outline-none focus:border-primary"
+                  placeholder={doc.clientCompany || "Company (optional)"}
+                  value={revCompany}
+                  onChange={(e) => setRevCompany(e.target.value)}
+                />
+              </div>
+              <textarea
+                required
+                rows={4}
+                className="w-full rounded-lg border border-border bg-surface p-3 text-xs outline-none focus:border-primary"
+                placeholder="Share a few words about the experience and outcome…"
+                value={revQuote}
+                onChange={(e) => setRevQuote(e.target.value)}
+              />
+              <Button type="submit" variant="primary" size="sm">
+                <Star className="h-4 w-4" />Submit Review
+              </Button>
+            </form>
+          );
+        })()}
 
         {isQuote && (() => {
           const isConverted = !!acceptedState || doc.status === "converted";

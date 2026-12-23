@@ -1,0 +1,147 @@
+import { useMemo } from "react";
+import { Award, CheckCircle2, MessageSquareQuote, Star } from "lucide-react";
+import { BrandMark } from "@/components/brand/BrandMark";
+import type { PortfolioSettings, Testimonial } from "@/lib/workspaceExtras";
+
+function readLocalPortfolio(): {
+  workspaceName: string;
+  settings: PortfolioSettings;
+  testimonials: Testimonial[];
+  completedCount: number;
+} {
+  try {
+    const storeRaw = JSON.parse(localStorage.getItem("ordinadeck:v1") || "{}");
+    const workspaceName = storeRaw?.settings?.name || "OrdinaDeck Studio";
+    const completedCount = Array.isArray(storeRaw?.orders)
+      ? storeRaw.orders.filter((o: { delivery?: string }) => o.delivery === "completed").length
+      : 0;
+
+    // Look for user-scoped or default extras key
+    let extrasRaw: Record<string, unknown> = {};
+    const direct = localStorage.getItem("ordinadeck:extras:v1");
+    if (direct) extrasRaw = JSON.parse(direct);
+    if (!Array.isArray(extrasRaw.testimonials)) {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith("ordinadeck:extras:v1:")) {
+          const parsed = JSON.parse(localStorage.getItem(k) || "{}");
+          if (Array.isArray(parsed.testimonials)) {
+            extrasRaw = parsed;
+            break;
+          }
+        }
+      }
+    }
+
+    const testimonials = Array.isArray(extrasRaw.testimonials)
+      ? (extrasRaw.testimonials as Testimonial[]).filter((t) => t.approved)
+      : [];
+    const ps = (extrasRaw.portfolioSettings || {}) as Partial<PortfolioSettings>;
+    return {
+      workspaceName,
+      completedCount,
+      testimonials,
+      settings: {
+        headline: ps.headline || "Client Reviews & Selected Work",
+        bio: ps.bio || "Verified feedback from clients we have partnered with.",
+        publicEnabled: ps.publicEnabled !== false,
+      },
+    };
+  } catch {
+    return {
+      workspaceName: "OrdinaDeck Studio",
+      completedCount: 0,
+      testimonials: [],
+      settings: {
+        headline: "Client Reviews & Selected Work",
+        bio: "Verified feedback from clients we have partnered with.",
+        publicEnabled: true,
+      },
+    };
+  }
+}
+
+export default function Portfolio() {
+  const { workspaceName, settings, testimonials, completedCount } = useMemo(() => readLocalPortfolio(), []);
+
+  const avgRating = testimonials.length > 0
+    ? (testimonials.reduce((s, t) => s + t.rating, 0) / testimonials.length).toFixed(1)
+    : "—";
+
+  return (
+    <div className="min-h-screen bg-bg px-4 py-10 text-fg sm:py-16">
+      <div className="mx-auto max-w-4xl space-y-10">
+        <header className="space-y-4 text-center">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-border bg-surface shadow-sm">
+            <BrandMark className="h-8 w-8" />
+          </div>
+          <p className="text-xs font-bold uppercase tracking-[.18em] text-primary">{workspaceName}</p>
+          <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{settings.headline}</h1>
+          <p className="mx-auto max-w-xl text-sm text-subtle sm:text-base">{settings.bio}</p>
+
+          <div className="mx-auto flex max-w-md flex-wrap items-center justify-center gap-4 pt-2">
+            <div className="flex items-center gap-2 rounded-full border border-border bg-surface px-4 py-2 text-xs font-semibold shadow-sm">
+              <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
+              <span>{avgRating} average rating</span>
+            </div>
+            <div className="flex items-center gap-2 rounded-full border border-border bg-surface px-4 py-2 text-xs font-semibold shadow-sm">
+              <Award className="h-4 w-4 text-primary" />
+              <span>{testimonials.length} verified review{testimonials.length === 1 ? "" : "s"}</span>
+            </div>
+            {completedCount > 0 && (
+              <div className="flex items-center gap-2 rounded-full border border-border bg-surface px-4 py-2 text-xs font-semibold shadow-sm">
+                <CheckCircle2 className="h-4 w-4 text-success" />
+                <span>{completedCount} completed projects</span>
+              </div>
+            )}
+          </div>
+        </header>
+
+        {!settings.publicEnabled ? (
+          <div className="rounded-3xl border border-border bg-surface p-10 text-center text-sm text-subtle">
+            This public portfolio is currently paused by the workspace owner.
+          </div>
+        ) : testimonials.length === 0 ? (
+          <div className="rounded-3xl border border-border bg-surface p-12 text-center">
+            <MessageSquareQuote className="mx-auto h-10 w-10 text-subtle/60" />
+            <h2 className="mt-3 text-base font-semibold">No published reviews yet</h2>
+            <p className="mt-1 text-sm text-subtle">Client testimonials approved in OrdinaDeck will appear here automatically.</p>
+          </div>
+        ) : (
+          <div className="grid gap-4 sm:grid-cols-2">
+            {testimonials.map((t) => (
+              <article key={t.id} className="flex flex-col justify-between rounded-2xl border border-border bg-surface p-6 shadow-sm">
+                <div className="space-y-3">
+                  <div className="flex items-center gap-1" aria-label={`${t.rating} out of 5 stars`}>
+                    {Array.from({ length: 5 }).map((_, i) => (
+                      <Star
+                        key={i}
+                        className={i < t.rating ? "h-4 w-4 fill-amber-400 text-amber-400" : "h-4 w-4 text-border"}
+                      />
+                    ))}
+                  </div>
+                  <p className="text-sm leading-relaxed text-fg">“{t.quote}”</p>
+                </div>
+                <div className="mt-5 flex items-center justify-between border-t border-border/60 pt-3">
+                  <div>
+                    <p className="text-sm font-semibold">{t.client}</p>
+                    <p className="text-xs text-subtle">
+                      {[t.company, t.projectTitle].filter(Boolean).join(" · ")}
+                    </p>
+                  </div>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-success/10 px-2.5 py-0.5 text-[10px] font-semibold text-success">
+                    <CheckCircle2 className="h-3 w-3" />Verified
+                  </span>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+
+        <footer className="pt-6 text-center text-xs text-subtle">
+          Powered by <span className="font-semibold text-fg">OrdinaDeck</span>
+        </footer>
+      </div>
+    </div>
+  );
+}

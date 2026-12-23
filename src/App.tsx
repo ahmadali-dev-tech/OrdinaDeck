@@ -12,7 +12,11 @@ import Auth from "@/pages/Auth";
 const Dashboard = lazy(() => import("@/pages/Dashboard"));
 const Settings = lazy(() => import("@/pages/Settings"));
 const Orders = lazy(() => import("@/pages/Orders"));
+const Leads = lazy(() => import("@/pages/Leads"));
 const Quotes = lazy(() => import("@/pages/Quotes"));
+const Contracts = lazy(() => import("@/pages/Contracts"));
+const Reviews = lazy(() => import("@/pages/Reviews"));
+const Portfolio = lazy(() => import("@/pages/Portfolio"));
 const Clients = lazy(() => import("@/pages/Clients"));
 const Income = lazy(() => import("@/pages/Income"));
 const Expenses = lazy(() => import("@/pages/Expenses"));
@@ -52,6 +56,7 @@ export default function App() {
             <Suspense fallback={<BrandLoader />}>
               <Routes>
                 <Route path="/share" element={<SharedView />} />
+                <Route path="/portfolio" element={<Portfolio />} />
                 <Route path="*" element={
             <Gate>
               <Suspense fallback={<BrandLoader />}>
@@ -59,7 +64,10 @@ export default function App() {
                   <Route element={<AppShell />}>
                     <Route index element={<Dashboard />} />
                     <Route path="orders" element={<Orders />} />
+                    <Route path="leads" element={<Leads />} />
                     <Route path="quotes" element={<Quotes />} />
+                    <Route path="contracts" element={<Contracts />} />
+                    <Route path="reviews" element={<Reviews />} />
                     <Route path="clients" element={<Clients />} />
                     <Route path="income" element={<Income />} />
                     <Route path="expenses" element={<Expenses />} />

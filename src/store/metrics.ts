@@ -10,6 +10,7 @@ export interface MetricsOptions {
   taxRatePct?: number;
   orderPayments?: { orderId: string; amount: number }[];
   timeLogs?: { seconds: number; createdAt: string }[];
+  subcontractorPayouts?: { amount: number; currency: string; paidDate?: string; createdAt: string }[];
 }
 
 export function ranges(period: Period, now = new Date()): { cur: Range; prev: Range } {
@@ -78,6 +79,10 @@ export function compute(data: Data, period: Period, now = new Date(), opts?: Met
   ].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6);
 
   const openTasks = data.tasks.filter((t) => !t.done);
+  const subPayouts = (opts?.subcontractorPayouts ?? []).filter((sp) => convert || sp.currency === cur);
+  const subTotal = subPayouts
+    .filter((sp) => inR(sp.paidDate || sp.createdAt.slice(0, 10), R))
+    .reduce((s, sp) => s + val(sp.amount, sp.currency), 0);
   const profit = earn - spend;
   const taxRatePct = opts?.taxRatePct ?? 0;
   const taxEstimate = profit > 0 && taxRatePct > 0 ? (profit * taxRatePct) / 100 : 0;
@@ -87,7 +92,7 @@ export function compute(data: Data, period: Period, now = new Date(), opts?: Met
   const monthHours = (opts?.timeLogs ?? []).filter((l) => l.createdAt.slice(0, 7) === monthPrefix).reduce((s, l) => s + l.seconds, 0) / 3600;
 
   return {
-    earn, earnP, spend, spendP, profit, profitP: earnP - spendP, taxEstimate, afterTaxProfit: profit - taxEstimate,
+    earn, earnP, spend, spendP, subTotal, profit, netAfterSub: profit - subTotal, profitP: earnP - spendP, taxEstimate, afterTaxProfit: profit - taxEstimate,
     monthEarn, monthHours, outstanding, subMonthly,
     counts: {
       active: data.orders.filter((o) => o.delivery === "active").length,

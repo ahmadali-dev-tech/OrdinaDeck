@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { format, parseISO } from "date-fns";
 import { toast } from "sonner";
-import { AlertTriangle, ArrowDown, ArrowUp, Briefcase, ChevronLeft, ChevronRight, Clock, Copy, DollarSign, ExternalLink, FileText, Mail, Pencil, Play, Plus, Search, Sparkles, Square, Trash2, X } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowUp, Briefcase, ChevronLeft, ChevronRight, Clock, Copy, DollarSign, ExternalLink, FileCheck2, FileText, GitCompareArrows, Mail, Pencil, Play, Plus, Search, Sparkles, Square, Star, Trash2, Users, X } from "lucide-react";
 import { Badge, Button, Card, EmptyState, Input, Checkbox, Segmented } from "@/components/ui/primitives";
 import { Modal } from "@/components/ui/dialog";
 import { SendEmailModal } from "@/components/ui/SendEmailModal";
@@ -12,7 +12,7 @@ import { InvoiceModal } from "@/components/orders/InvoiceModal";
 import { AttachmentSection } from "@/components/ui/attachments";
 import { openWhatsApp, orderWhatsAppMessage } from "@/lib/whatsapp";
 import { orderEmailTemplate } from "@/lib/email";
-import { buildShareUrl } from "@/lib/shareLink";
+import { buildQuoteShareUrl, buildReviewShareUrl, buildShareUrl } from "@/lib/shareLink";
 import { isDeliveryOverdue, isInvoiceOverdue } from "@/lib/digest";
 import { toastUndoDelete } from "@/lib/undo";
 import { draftFollowUpWithAI, fallbackFollowUpDraft, type FollowUpTone } from "@/ai/api";
@@ -42,7 +42,18 @@ const writeBannerStamp = (key: string, stamp: string) => { try { localStorage.se
 
 export default function Orders() {
   const { data, add, update, remove } = useStore();
-  const { extras, startTimer, stopTimer, addTimeLog, addOrderPayment, removeOrderPayment } = useExtras();
+  const {
+    extras, startTimer, stopTimer, addTimeLog, addOrderPayment, removeOrderPayment,
+    addOrderRevision, updateOrderRevision, removeOrderRevision, setOrderScope, addQuote,
+    addSubcontractorPayout, updateSubcontractorPayout, removeSubcontractorPayout,
+  } = useExtras();
+  const [revSummary, setRevSummary] = useState("");
+  const [revBy, setRevBy] = useState("");
+  const [subName, setSubName] = useState("");
+  const [subRole, setSubRole] = useState("");
+  const [subMode, setSubMode] = useState<"fixed" | "pct">("fixed");
+  const [subValue, setSubValue] = useState("");
+  const [subRecordExp, setSubRecordExp] = useState(true);
   const [msLabel, setMsLabel] = useState("");
   const [msAmt, setMsAmt] = useState("");
   const [msRecordInc, setMsRecordInc] = useState(true);
@@ -133,8 +144,18 @@ export default function Orders() {
       withdrawalFixedFee: extras.withdrawalFixedFee,
       fxSpreadPct: extras.fxSpreadPct,
     });
-    return { gross: a.gross + val(o.gross, o.currency), fee: a.fee + val(o.fee, o.currency), net: a.net + val(o.net, o.currency), bank: a.bank + th.bankAmount };
-  }, { gross: 0, fee: 0, net: 0, bank: 0 });
+    const subOut = extras.subcontractorPayouts
+      .filter((sp) => sp.orderId === o.id)
+      .reduce((s, sp) => s + val(sp.amount, sp.currency), 0);
+    return {
+      gross: a.gross + val(o.gross, o.currency),
+      fee: a.fee + val(o.fee, o.currency),
+      net: a.net + val(o.net, o.currency),
+      sub: a.sub + subOut,
+      profit: a.profit + (val(o.net, o.currency) - subOut),
+      bank: a.bank + th.bankAmount,
+    };
+  }, { gross: 0, fee: 0, net: 0, sub: 0, profit: 0, bank: 0 });
   const pages = Math.max(1, Math.ceil(rows.length / PAGE));
   const view = data.orders.find((o) => o.id === viewId) ?? null;
   const filtered = !!(q || mp || pay);
@@ -147,6 +168,12 @@ export default function Orders() {
   const viewAttachments = useMemo(() => view ? extras.attachments.filter((a) => a.entityType === "order" && a.entityId === view.id) : [], [view, extras.attachments]);
   const viewPaidSum = viewPayments.reduce((s, p) => s + p.amount, 0);
   const viewRemaining = view ? Math.max(0, view.net - (view.payment === "paid" ? view.net : viewPaidSum)) : 0;
+  const viewRevisions = useMemo(() => view ? extras.orderRevisions.filter((r) => r.orderId === view.id) : [], [view, extras.orderRevisions]);
+  const viewScope = view ? (extras.orderScopes[view.id] ?? { includedRevisions: 2, extraRevisionFee: 25 }) : { includedRevisions: 2, extraRevisionFee: 25 };
+  const viewOverScope = viewRevisions.length > viewScope.includedRevisions;
+  const viewSubs = useMemo(() => view ? extras.subcontractorPayouts.filter((sp) => sp.orderId === view.id) : [], [view, extras.subcontractorPayouts]);
+  const viewSubTotal = viewSubs.reduce((s, sp) => s + sp.amount, 0);
+  const viewTrueProfit = view ? view.net - viewSubTotal : 0;
 
   /** Keeps income in sync: creates/updates parent income before linking it on the order so orders_income_fk is always satisfied. */
   function resolveIncome(prior: Order | null, next: Omit<Order, "id">): string | undefined {
@@ -182,7 +209,21 @@ export default function Orders() {
     const incomeId = resolveIncome(o, rest);
     update("orders", id, { ...patch, incomeId });
     if (!incomeId && o.incomeId) remove("income", o.incomeId);
-    toast.success("Order updated");
+    if (patch.delivery === "completed" && o.delivery !== "completed") {
+      const cp = o.client ? extras.clientProfiles[o.client.trim().toLowerCase()] : undefined;
+      const reviewUrl = buildReviewShareUrl(next, data.settings.name, cp?.company);
+      toast.success("Order completed! Ready to request a client review.", {
+        action: {
+          label: "Copy review link",
+          onClick: () => {
+            void navigator.clipboard?.writeText(reviewUrl);
+            toast.success("Review link copied!");
+          },
+        },
+      });
+    } else {
+      toast.success("Order updated");
+    }
   }
   function del() {
     const o = data.orders.find((x) => x.id === delId); if (!o) return;
@@ -256,7 +297,12 @@ export default function Orders() {
   return (
     <div className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {[["Gross revenue", tot.gross, ""], ["Platform commission", tot.fee, "text-danger"], ["Net revenue", tot.net, "text-success"], ["Est. bank take-home", tot.bank, "text-primary"]].map(([l, v, c]) => (
+        {[
+          ["Gross revenue", tot.gross, ""],
+          ["Platform commission", tot.fee, "text-danger"],
+          [tot.sub > 0 ? "True net profit" : "Net revenue", tot.sub > 0 ? tot.profit : tot.net, "text-success"],
+          [tot.sub > 0 ? "Subcontractor payouts" : "Est. bank take-home", tot.sub > 0 ? tot.sub : tot.bank, tot.sub > 0 ? "text-warn" : "text-primary"],
+        ].map(([l, v, c]) => (
           <Card key={l as string} className="p-4"><p className="text-xs text-subtle">{l} <span className="opacity-70">({base}, excl. cancelled)</span></p><p className={"mt-1 text-xl font-semibold " + c}>{money(v as number, base)}</p></Card>
         ))}
       </div>
@@ -343,10 +389,24 @@ export default function Orders() {
               const rem = Math.max(0, o.net - (o.payment === "paid" ? o.net : pmts));
               return (
                 <tr key={o.id} tabIndex={0} onClick={() => setViewId(o.id)} onKeyDown={(e) => e.key === "Enter" && setViewId(o.id)} className="cursor-pointer hover:bg-muted/50">
-                  <td className="py-2.5 pr-4"><p className="font-medium">{o.title}</p><p className="text-xs text-subtle">{o.client || "—"}</p></td>
+                  <td className="py-2.5 pr-4">
+                    <div className="flex items-center gap-1.5">
+                      <p className="font-medium">{o.title}</p>
+                      {(() => {
+                        const rCount = extras.orderRevisions.filter((r) => r.orderId === o.id).length;
+                        const inc = extras.orderScopes[o.id]?.includedRevisions ?? 2;
+                        return rCount > inc ? <Badge tone="danger" className="text-[10px]">+{rCount - inc} rev</Badge> : null;
+                      })()}
+                    </div>
+                    <p className="text-xs text-subtle">{o.client || "—"}</p>
+                  </td>
                   <td className="pr-4">{o.marketplace}</td><td className="pr-4">{money(o.gross, o.currency)}</td>
                   <td className="pr-4 text-subtle">{money(o.fee, o.currency)} <span className="text-xs">({o.feePct}%)</span></td><td className="pr-4 font-medium">
                     <div>{money(o.net, o.currency)}</div>
+                    {(() => {
+                      const subSum = extras.subcontractorPayouts.filter((sp) => sp.orderId === o.id).reduce((s, sp) => s + sp.amount, 0);
+                      return subSum > 0 ? <div className="text-[11px] font-medium text-warn">Sub: −{money(subSum, o.currency)} · Profit: {money(o.net - subSum, o.currency)}</div> : null;
+                    })()}
                     {(o.currency !== base || extras.withdrawalFeePct > 0 || extras.withdrawalFixedFee > 0 || extras.fxSpreadPct > 0) && (() => {
                       const th = calcBankTakeHome(o.net, o.currency, base, extras.exchangeRates, {
                         withdrawalFeePct: extras.withdrawalFeePct,
@@ -401,7 +461,11 @@ export default function Orders() {
             <div className="rounded-lg border p-3">
               <div className="flex justify-between py-1"><span className="text-subtle">Gross</span><span>{money(view.gross, view.currency)}</span></div>
               <div className="flex justify-between py-1"><span className="text-subtle">Platform fee ({view.feePct}%)</span><span className="text-danger">− {money(view.fee, view.currency)}</span></div>
-              <div className="mt-1 flex justify-between border-t pt-2 font-semibold"><span>Net earnings</span><span className="text-success">{money(view.net, view.currency)}</span></div>
+              <div className="flex justify-between py-1"><span className="text-subtle">Net after fee</span><span>{money(view.net, view.currency)}</span></div>
+              {viewSubTotal > 0 && (
+                <div className="flex justify-between py-1"><span className="text-subtle">Subcontractor payouts</span><span className="text-warn">− {money(viewSubTotal, view.currency)}</span></div>
+              )}
+              <div className="mt-1 flex justify-between border-t pt-2 font-semibold"><span>{viewSubTotal > 0 ? "True net profit" : "Net earnings"}</span><span className="text-success">{money(viewTrueProfit, view.currency)}</span></div>
             </div>
 
             <div className="rounded-lg border bg-muted/30 p-3 space-y-2.5">
@@ -482,6 +546,205 @@ export default function Orders() {
               )}
             </div>
 
+            {/* Revisions & Scope Tracker */}
+            <div className={cn("rounded-lg border p-3 space-y-2.5", viewOverScope ? "border-danger/40 bg-danger/5" : "bg-muted/30")}>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="flex items-center gap-1.5 font-semibold text-subtle"><GitCompareArrows className="h-3.5 w-3.5" />Revisions &amp; scope</span>
+                <span className={cn("font-semibold", viewOverScope ? "text-danger" : "text-fg")}>
+                  {viewRevisions.length} / {viewScope.includedRevisions} included
+                </span>
+              </div>
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-border">
+                <div
+                  className={cn("h-full rounded-full transition-all", viewOverScope ? "bg-danger" : viewRevisions.length >= viewScope.includedRevisions ? "bg-warn" : "bg-primary")}
+                  style={{ width: `${Math.min(100, viewScope.includedRevisions > 0 ? (viewRevisions.length / viewScope.includedRevisions) * 100 : 100)}%` }}
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2 text-[11px]">
+                <label className="flex items-center justify-between gap-1 rounded border bg-surface px-2 py-1">
+                  <span className="text-subtle">Included</span>
+                  <input
+                    type="number"
+                    min={0}
+                    className="w-12 bg-transparent text-right font-semibold outline-none"
+                    value={viewScope.includedRevisions}
+                    onChange={(e) => setOrderScope(view.id, { ...viewScope, includedRevisions: Number(e.target.value) || 0 })}
+                  />
+                </label>
+                <label className="flex items-center justify-between gap-1 rounded border bg-surface px-2 py-1">
+                  <span className="text-subtle">Extra fee ({view.currency})</span>
+                  <input
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    className="w-16 bg-transparent text-right font-semibold outline-none"
+                    value={viewScope.extraRevisionFee}
+                    onChange={(e) => setOrderScope(view.id, { ...viewScope, extraRevisionFee: Number(e.target.value) || 0 })}
+                  />
+                </label>
+              </div>
+              {viewOverScope && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-danger/30 bg-danger/10 px-2.5 py-2 text-xs text-danger">
+                  <span className="flex items-center gap-1.5 font-medium">
+                    <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                    Revision limit exceeded by {viewRevisions.length - viewScope.includedRevisions}
+                  </span>
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    className="h-7 text-[11px]"
+                    onClick={() => {
+                      const extraCount = viewRevisions.length - viewScope.includedRevisions;
+                      const amt = Math.max(1, viewScope.extraRevisionFee * extraCount);
+                      const createdQ = addQuote({
+                        title: `Extra Revision (${extraCount}x) — ${view.title}`,
+                        client: view.client,
+                        marketplace: view.marketplace,
+                        scope: `Out-of-scope revision fee (${extraCount} extra round(s) beyond the ${viewScope.includedRevisions} included).`,
+                        gross: amt,
+                        currency: view.currency,
+                        feePct: view.feePct,
+                        status: "sent",
+                        notes: `Generated from revision tracker for order "${view.title}".`,
+                      });
+                      const url = buildQuoteShareUrl(createdQ, data.settings.name);
+                      void navigator.clipboard?.writeText(url);
+                      toast.success(`Extra-charge quote (${money(amt, view.currency)}) created & link copied!`);
+                    }}
+                  >
+                    <FileCheck2 className="h-3 w-3" />Create extra quote
+                  </Button>
+                </div>
+              )}
+              {viewRevisions.length > 0 && (
+                <ul className="divide-y rounded-md border bg-surface">
+                  {viewRevisions.map((r, i) => (
+                    <li key={r.id} className="flex items-center justify-between gap-2 px-2.5 py-1.5 text-xs">
+                      <button
+                        type="button"
+                        onClick={() => updateOrderRevision(r.id, { status: r.status === "done" ? "open" : "done" })}
+                        className={cn("min-w-0 flex-1 text-left", r.status === "done" && "line-through text-subtle")}
+                      >
+                        <span className="font-medium">#{i + 1}</span> {r.summary}
+                        {r.isExtra && <Badge tone="danger" className="ml-1.5 text-[9px]">extra</Badge>}
+                      </button>
+                      <button type="button" className="text-danger hover:opacity-80" aria-label="Remove revision" onClick={() => removeOrderRevision(r.id)}>
+                        <Trash2 className="h-3 w-3" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <form
+                className="flex gap-1.5"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!revSummary.trim()) return;
+                  const isExtra = viewRevisions.length >= viewScope.includedRevisions;
+                  addOrderRevision({
+                    orderId: view.id,
+                    summary: revSummary.trim(),
+                    requestedBy: revBy.trim() || view.client || "Client",
+                    status: "open",
+                    isExtra,
+                  });
+                  setRevSummary("");
+                  setRevBy("");
+                  if (isExtra) {
+                    toast.warning("Extra revision logged — scope limit exceeded!");
+                  } else {
+                    toast.success("Revision logged");
+                  }
+                }}
+              >
+                <Input placeholder="Describe revision request…" className="h-8 flex-1 text-xs" value={revSummary} onChange={(e) => setRevSummary(e.target.value)} />
+                <Button size="sm" type="submit" disabled={!revSummary.trim()}>Log</Button>
+              </form>
+            </div>
+
+            {/* Subcontractor Payouts */}
+            <div className="rounded-lg border bg-muted/30 p-3 space-y-2.5">
+              <div className="flex items-center justify-between text-xs">
+                <span className="flex items-center gap-1.5 font-semibold text-subtle"><Users className="h-3.5 w-3.5" />Subcontractor payouts</span>
+                <span className="font-semibold text-warn">{money(viewSubTotal, view.currency)}</span>
+              </div>
+              {viewSubs.length > 0 && (
+                <ul className="divide-y rounded-md border bg-surface">
+                  {viewSubs.map((sp) => (
+                    <li key={sp.id} className="flex items-center justify-between gap-2 px-2.5 py-1.5 text-xs">
+                      <div className="min-w-0">
+                        <span className="font-medium">{sp.subcontractorName}</span>
+                        {sp.role && <span className="text-subtle"> · {sp.role}</span>}
+                      </div>
+                      <div className="flex shrink-0 items-center gap-2">
+                        <span className="font-semibold">{money(sp.amount, sp.currency)}</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const nextStatus = sp.status === "paid" ? "pending" : "paid";
+                            updateSubcontractorPayout(sp.id, { status: nextStatus, paidDate: nextStatus === "paid" ? format(new Date(), "yyyy-MM-dd") : undefined });
+                            toast.success(`Marked ${nextStatus}`);
+                          }}
+                          className={cn("rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase", sp.status === "paid" ? "bg-success/15 text-success" : "bg-warn/15 text-warn")}
+                        >
+                          {sp.status}
+                        </button>
+                        <button type="button" className="text-danger hover:opacity-80" aria-label="Remove subcontractor payout" onClick={() => removeSubcontractorPayout(sp.id)}>
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <form
+                className="space-y-2"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const rawVal = Number(subValue);
+                  if (!subName.trim() || !rawVal || rawVal <= 0) return;
+                  const amt = subMode === "pct" ? Math.round((view.net * rawVal) / 100 * 100) / 100 : rawVal;
+                  addSubcontractorPayout({
+                    orderId: view.id,
+                    subcontractorName: subName.trim(),
+                    role: subRole.trim() || undefined,
+                    amount: amt,
+                    currency: view.currency,
+                    status: "paid",
+                    paidDate: format(new Date(), "yyyy-MM-dd"),
+                    notes: subMode === "pct" ? `${rawVal}% of net earnings` : "Fixed share",
+                  });
+                  if (subRecordExp) {
+                    add("expenses", {
+                      amount: amt,
+                      currency: view.currency,
+                      category: "Subcontractor",
+                      method: "Transfer",
+                      date: format(new Date(), "yyyy-MM-dd"),
+                      notes: `Subcontractor: ${subName.trim()} (${view.title})`,
+                      recurring: false,
+                    });
+                  }
+                  setSubName(""); setSubRole(""); setSubValue("");
+                  toast.success(`Logged ${money(amt, view.currency)} payout`);
+                }}
+              >
+                <div className="grid grid-cols-2 gap-1.5">
+                  <Input placeholder="Subcontractor name" className="h-8 text-xs" value={subName} onChange={(e) => setSubName(e.target.value)} />
+                  <Input placeholder="Role (e.g. Designer)" className="h-8 text-xs" value={subRole} onChange={(e) => setSubRole(e.target.value)} />
+                </div>
+                <div className="flex gap-1.5">
+                  <select className={cn(sel, "h-8 w-24 text-xs")} value={subMode} onChange={(e) => setSubMode(e.target.value as "fixed" | "pct")}>
+                    <option value="fixed">Fixed ({view.currency})</option>
+                    <option value="pct">% of net</option>
+                  </select>
+                  <Input type="number" step="0.01" min="0.01" placeholder={subMode === "pct" ? "e.g. 30" : "Amount"} className="h-8 flex-1 text-xs" value={subValue} onChange={(e) => setSubValue(e.target.value)} />
+                  <Button size="sm" type="submit" disabled={!subName.trim() || !subValue}>Add</Button>
+                </div>
+                <Checkbox label="Also log payout in Expenses" labelClassName="text-[11px] text-subtle" checked={subRecordExp} onChange={(e) => setSubRecordExp(e.target.checked)} />
+              </form>
+            </div>
+
             <AttachmentSection entityType="order" entityId={view.id} label="Brief & deliverables" />
 
             <dl className="grid grid-cols-2 gap-3">
@@ -495,6 +758,14 @@ export default function Orders() {
               {view.payment !== "paid" && view.delivery !== "cancelled" && <Button size="sm" onClick={() => quick(view, { payment: "paid" })}>Mark paid</Button>}
               <Button size="sm" onClick={() => setInvoiceOrder(view)}><FileText className="h-3.5 w-3.5" />Invoice PDF</Button>
               <Button size="sm" onClick={() => copyPortalLinkForOrder(view)}><ExternalLink className="h-3.5 w-3.5" />Portal link</Button>
+              {view.delivery === "completed" && (
+                <Button size="sm" onClick={() => {
+                  const cp = view.client ? extras.clientProfiles[view.client.trim().toLowerCase()] : undefined;
+                  const url = buildReviewShareUrl(view, data.settings.name, cp?.company);
+                  void navigator.clipboard?.writeText(url);
+                  toast.success("Client review link copied!");
+                }}><Star className="h-3.5 w-3.5 text-amber-500" />Request review</Button>
+              )}
               {view.payment !== "paid" && (
                 <Button size="sm" variant="outline" onClick={() => void openFollowUp(view, viewRemaining)}><Sparkles className="h-3.5 w-3.5 text-primary" />AI Follow-up</Button>
               )}

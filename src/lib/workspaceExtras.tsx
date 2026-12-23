@@ -83,6 +83,95 @@ export interface AttachmentItem {
   createdAt: string;
 }
 
+export type LeadStage = "inquiry" | "quote_sent" | "won" | "lost";
+
+export interface Lead {
+  id: string;
+  title: string;
+  client: string;
+  email?: string;
+  phone?: string;
+  source: string;
+  estimatedValue: number;
+  currency: string;
+  stage: LeadStage;
+  notes: string;
+  quoteId?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type ContractStatus = "draft" | "sent" | "signed";
+
+export interface Contract {
+  id: string;
+  title: string;
+  client: string;
+  templateName: string;
+  orderId?: string;
+  quoteId?: string;
+  scope: string;
+  paymentTerms: string;
+  includedRevisions: number;
+  totalAmount: number;
+  currency: string;
+  body: string;
+  status: ContractStatus;
+  shareToken?: string;
+  signedByName?: string;
+  signedByEmail?: string;
+  signedSignatureData?: string;
+  signedAt?: string;
+  createdAt: string;
+}
+
+export interface OrderRevision {
+  id: string;
+  orderId: string;
+  summary: string;
+  requestedBy: string;
+  status: "open" | "done";
+  isExtra: boolean;
+  quoteId?: string;
+  createdAt: string;
+}
+
+export interface OrderScope {
+  includedRevisions: number;
+  extraRevisionFee: number;
+}
+
+export interface Testimonial {
+  id: string;
+  orderId?: string;
+  client: string;
+  company?: string;
+  projectTitle: string;
+  rating: number;
+  quote: string;
+  approved: boolean;
+  createdAt: string;
+}
+
+export interface PortfolioSettings {
+  headline: string;
+  bio: string;
+  publicEnabled: boolean;
+}
+
+export interface SubcontractorPayout {
+  id: string;
+  orderId: string;
+  subcontractorName: string;
+  role?: string;
+  amount: number;
+  currency: string;
+  status: "pending" | "paid";
+  paidDate?: string;
+  notes: string;
+  createdAt: string;
+}
+
 export interface WorkspaceExtras {
   taxRatePct: number;
   useConversion: boolean;
@@ -111,6 +200,13 @@ export interface WorkspaceExtras {
   orderPayments: OrderPayment[];
   quotes: Quote[];
   attachments: AttachmentItem[];
+  leads: Lead[];
+  contracts: Contract[];
+  orderRevisions: OrderRevision[];
+  orderScopes: Record<string, OrderScope>;
+  testimonials: Testimonial[];
+  portfolioSettings: PortfolioSettings;
+  subcontractorPayouts: SubcontractorPayout[];
 }
 
 const AUTO_RET_KEY = "ordinadeck:auto-retainers:v1";
@@ -156,6 +252,17 @@ const DEFAULT_EXTRAS: WorkspaceExtras = {
   orderPayments: [],
   quotes: [],
   attachments: [],
+  leads: [],
+  contracts: [],
+  orderRevisions: [],
+  orderScopes: {},
+  testimonials: [],
+  portfolioSettings: {
+    headline: "Client Reviews & Selected Work",
+    bio: "Verified feedback from clients we have worked with.",
+    publicEnabled: true,
+  },
+  subcontractorPayouts: [],
 };
 
 function loadExtras(userId: string | null): WorkspaceExtras {
@@ -171,6 +278,16 @@ function loadExtras(userId: string | null): WorkspaceExtras {
       orderPayments: Array.isArray(raw.orderPayments) ? raw.orderPayments : [],
       quotes: Array.isArray(raw.quotes) ? raw.quotes : [],
       attachments: Array.isArray(raw.attachments) ? raw.attachments : [],
+      leads: Array.isArray(raw.leads) ? raw.leads : [],
+      contracts: Array.isArray(raw.contracts) ? raw.contracts : [],
+      orderRevisions: Array.isArray(raw.orderRevisions) ? raw.orderRevisions : [],
+      orderScopes: raw.orderScopes && typeof raw.orderScopes === "object" ? raw.orderScopes : {},
+      testimonials: Array.isArray(raw.testimonials) ? raw.testimonials : [],
+      portfolioSettings: {
+        ...DEFAULT_EXTRAS.portfolioSettings,
+        ...(raw.portfolioSettings || {}),
+      },
+      subcontractorPayouts: Array.isArray(raw.subcontractorPayouts) ? raw.subcontractorPayouts : [],
       activeTimer: raw.activeTimer || null,
     };
   } catch {
@@ -206,6 +323,23 @@ interface ExtrasCtx {
   uploadAttachment: (entityType: "order" | "expense" | "note", entityId: string, file: File) => Promise<AttachmentItem>;
   openAttachment: (att: AttachmentItem) => Promise<string | null>;
   removeAttachment: (att: AttachmentItem) => Promise<void>;
+  addLead: (l: Omit<Lead, "id" | "createdAt" | "updatedAt">) => Lead;
+  updateLead: (id: string, patch: Partial<Lead>) => void;
+  removeLead: (id: string) => void;
+  addContract: (c: Omit<Contract, "id" | "createdAt">) => Contract;
+  updateContract: (id: string, patch: Partial<Contract>) => void;
+  removeContract: (id: string) => void;
+  addOrderRevision: (r: Omit<OrderRevision, "id" | "createdAt">) => OrderRevision;
+  updateOrderRevision: (id: string, patch: Partial<OrderRevision>) => void;
+  removeOrderRevision: (id: string) => void;
+  setOrderScope: (orderId: string, scope: OrderScope) => void;
+  addTestimonial: (t: Omit<Testimonial, "id" | "createdAt">) => Testimonial;
+  updateTestimonial: (id: string, patch: Partial<Testimonial>) => void;
+  removeTestimonial: (id: string) => void;
+  setPortfolioSettings: (patch: Partial<PortfolioSettings>) => void;
+  addSubcontractorPayout: (sp: Omit<SubcontractorPayout, "id" | "createdAt">) => SubcontractorPayout;
+  updateSubcontractorPayout: (id: string, patch: Partial<SubcontractorPayout>) => void;
+  removeSubcontractorPayout: (id: string) => void;
 }
 
 const Ctx = createContext<ExtrasCtx>(null!);
@@ -713,6 +847,99 @@ export function ExtrasProvider({ children }: { children: ReactNode }) {
           await supabase.storage.from("attachments").remove([att.storagePath]);
           await supabase.from("attachments").delete().eq("id", att.id);
         }
+      },
+      addLead: (l) => {
+        const now = new Date().toISOString();
+        const created: Lead = { ...l, id: uid(), createdAt: now, updatedAt: now };
+        setExtras((s) => ({ ...s, leads: [created, ...s.leads] }));
+        return created;
+      },
+      updateLead: (id, patch) => {
+        const now = new Date().toISOString();
+        setExtras((s) => ({
+          ...s,
+          leads: s.leads.map((l) => (l.id === id ? { ...l, ...patch, updatedAt: now } : l)),
+        }));
+      },
+      removeLead: (id) => {
+        setExtras((s) => ({ ...s, leads: s.leads.filter((l) => l.id !== id) }));
+      },
+      addContract: (c) => {
+        const token = typeof crypto !== "undefined" && crypto.randomUUID
+          ? crypto.randomUUID().replace(/-/g, "")
+          : `${uid()}${uid()}`;
+        const created: Contract = { ...c, id: uid(), shareToken: c.shareToken || token, createdAt: new Date().toISOString() };
+        setExtras((s) => ({ ...s, contracts: [created, ...s.contracts] }));
+        return created;
+      },
+      updateContract: (id, patch) => {
+        setExtras((s) => ({
+          ...s,
+          contracts: s.contracts.map((c) => (c.id === id ? { ...c, ...patch } : c)),
+        }));
+      },
+      removeContract: (id) => {
+        setExtras((s) => ({ ...s, contracts: s.contracts.filter((c) => c.id !== id) }));
+      },
+      addOrderRevision: (r) => {
+        const created: OrderRevision = { ...r, id: uid(), createdAt: new Date().toISOString() };
+        setExtras((s) => ({ ...s, orderRevisions: [created, ...s.orderRevisions] }));
+        return created;
+      },
+      updateOrderRevision: (id, patch) => {
+        setExtras((s) => ({
+          ...s,
+          orderRevisions: s.orderRevisions.map((r) => (r.id === id ? { ...r, ...patch } : r)),
+        }));
+      },
+      removeOrderRevision: (id) => {
+        setExtras((s) => ({ ...s, orderRevisions: s.orderRevisions.filter((r) => r.id !== id) }));
+      },
+      setOrderScope: (orderId, scope) => {
+        setExtras((s) => ({
+          ...s,
+          orderScopes: {
+            ...s.orderScopes,
+            [orderId]: {
+              includedRevisions: Math.max(0, Math.floor(Number(scope.includedRevisions) || 0)),
+              extraRevisionFee: Math.max(0, Number(scope.extraRevisionFee) || 0),
+            },
+          },
+        }));
+      },
+      addTestimonial: (t) => {
+        const created: Testimonial = { ...t, id: uid(), createdAt: new Date().toISOString() };
+        setExtras((s) => ({ ...s, testimonials: [created, ...s.testimonials] }));
+        return created;
+      },
+      updateTestimonial: (id, patch) => {
+        setExtras((s) => ({
+          ...s,
+          testimonials: s.testimonials.map((t) => (t.id === id ? { ...t, ...patch } : t)),
+        }));
+      },
+      removeTestimonial: (id) => {
+        setExtras((s) => ({ ...s, testimonials: s.testimonials.filter((t) => t.id !== id) }));
+      },
+      setPortfolioSettings: (patch) => {
+        setExtras((s) => ({
+          ...s,
+          portfolioSettings: { ...s.portfolioSettings, ...patch },
+        }));
+      },
+      addSubcontractorPayout: (sp) => {
+        const created: SubcontractorPayout = { ...sp, id: uid(), createdAt: new Date().toISOString() };
+        setExtras((s) => ({ ...s, subcontractorPayouts: [created, ...s.subcontractorPayouts] }));
+        return created;
+      },
+      updateSubcontractorPayout: (id, patch) => {
+        setExtras((s) => ({
+          ...s,
+          subcontractorPayouts: s.subcontractorPayouts.map((sp) => (sp.id === id ? { ...sp, ...patch } : sp)),
+        }));
+      },
+      removeSubcontractorPayout: (id) => {
+        setExtras((s) => ({ ...s, subcontractorPayouts: s.subcontractorPayouts.filter((sp) => sp.id !== id) }));
       },
     }),
     [extras]

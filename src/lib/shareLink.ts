@@ -12,7 +12,7 @@ export interface ShareFileItem {
 }
 
 export interface ShareDocumentPayload {
-  kind: "invoice" | "quote" | "portal";
+  kind: "invoice" | "quote" | "portal" | "contract" | "review";
   number: string;
   title: string;
   client: string;
@@ -27,8 +27,18 @@ export interface ShareDocumentPayload {
   notes?: string;
   scope?: string;
   quoteId?: string;
+  orderId?: string;
+  contractId?: string;
   shareToken?: string;
   acceptedAt?: string;
+  // Contract extensions
+  contractBody?: string;
+  paymentTerms?: string;
+  includedRevisions?: number;
+  signedByName?: string;
+  signedByEmail?: string;
+  signedSignatureData?: string;
+  signedAt?: string;
   // Client Portal extensions
   orderStatus?: string;
   paymentStatus?: string;
@@ -39,6 +49,14 @@ export interface ShareDocumentPayload {
   clientEmail?: string;
   milestones?: ShareMilestone[];
   files?: ShareFileItem[];
+}
+
+function encodePayload(payload: ShareDocumentPayload): string {
+  const json = JSON.stringify(payload);
+  const bytes = new TextEncoder().encode(json);
+  let bin = "";
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
 export function buildQuoteShareUrl(
@@ -78,21 +96,85 @@ export function buildQuoteShareUrl(
     shareToken: token,
     acceptedAt: quote.acceptedAt,
   };
-  const json = JSON.stringify(payload);
-  const bytes = new TextEncoder().encode(json);
-  let bin = "";
-  for (const b of bytes) bin += String.fromCharCode(b);
-  const b64 = btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-  return `${window.location.origin}/share?qt=${encodeURIComponent(token)}&d=${b64}`;
+  return `${window.location.origin}/share?qt=${encodeURIComponent(token)}&d=${encodePayload(payload)}`;
+}
+
+export function buildContractShareUrl(
+  contract: {
+    id: string;
+    title: string;
+    client: string;
+    scope: string;
+    paymentTerms: string;
+    includedRevisions: number;
+    totalAmount: number;
+    currency: string;
+    body: string;
+    status: string;
+    shareToken?: string;
+    signedByName?: string;
+    signedByEmail?: string;
+    signedSignatureData?: string;
+    signedAt?: string;
+    createdAt: string;
+  },
+  workspaceName: string,
+): string {
+  const token = contract.shareToken || contract.id;
+  const payload: ShareDocumentPayload = {
+    kind: "contract",
+    number: `CT-${contract.createdAt.slice(0, 7).replace("-", "")}-${contract.id.slice(0, 4).toUpperCase()}`,
+    title: contract.title,
+    client: contract.client || "Client",
+    workspaceName: workspaceName || "OrdinaDeck Workspace",
+    currency: contract.currency,
+    amount: contract.totalAmount,
+    date: contract.createdAt.slice(0, 10),
+    status: contract.status,
+    scope: contract.scope,
+    paymentTerms: contract.paymentTerms,
+    includedRevisions: contract.includedRevisions,
+    contractBody: contract.body,
+    contractId: contract.id,
+    shareToken: token,
+    signedByName: contract.signedByName,
+    signedByEmail: contract.signedByEmail,
+    signedSignatureData: contract.signedSignatureData,
+    signedAt: contract.signedAt,
+  };
+  return `${window.location.origin}/share?ct=${encodeURIComponent(token)}&d=${encodePayload(payload)}`;
+}
+
+export function buildReviewShareUrl(
+  order: {
+    id: string;
+    title: string;
+    client: string;
+    currency: string;
+    gross: number;
+    orderDate: string;
+  },
+  workspaceName: string,
+  clientCompany?: string,
+): string {
+  const payload: ShareDocumentPayload = {
+    kind: "review",
+    number: `REV-${order.id.slice(0, 4).toUpperCase()}`,
+    title: order.title,
+    client: order.client || "Client",
+    clientCompany,
+    workspaceName: workspaceName || "OrdinaDeck Workspace",
+    currency: order.currency,
+    amount: order.gross,
+    date: order.orderDate,
+    status: "completed",
+    orderId: order.id,
+  };
+  return `${window.location.origin}/share?d=${encodePayload(payload)}`;
 }
 
 export function buildShareUrl(payload: ShareDocumentPayload): string {
-  const json = JSON.stringify(payload);
-  const bytes = new TextEncoder().encode(json);
-  let bin = "";
-  for (const b of bytes) bin += String.fromCharCode(b);
-  const b64 = btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-  return `${window.location.origin}/share?d=${b64}`;
+  return `${window.location.origin}/share?d=${encodePayload(payload)}`;
 }
 
 export function parseShareParam(raw: string | null): ShareDocumentPayload | null {
