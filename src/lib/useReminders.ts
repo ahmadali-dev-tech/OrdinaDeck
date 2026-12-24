@@ -82,9 +82,34 @@ export function useReminders() {
         if (t.done || !t.reminder || t.reminded || new Date(t.reminder).getTime() > now) return;
         updateRef.current("tasks", t.id, { reminded: true });
         if (!played) { playNotificationSound(); played = true; }
-        toast.warning(`Reminder: ${t.title}`, { duration: 12000 });
+        toast.warning(`Reminder: ${t.title}`, {
+          duration: 15000,
+          action: {
+            label: "Snooze 1h",
+            onClick: () => {
+              const nextIso = new Date(Date.now() + 3600_000).toISOString().slice(0, 16);
+              updateRef.current("tasks", t.id, { reminder: nextIso, reminded: false });
+              toast.info(`Snoozed "${t.title}" for 1 hour`);
+            },
+          },
+          cancel: {
+            label: "Mark done",
+            onClick: () => {
+              updateRef.current("tasks", t.id, { done: true });
+              toast.success(`Completed "${t.title}"`);
+            },
+          },
+        });
         if ("Notification" in window && Notification.permission === "granted") {
-          new Notification("OrdinaDeck reminder", { body: t.title });
+          const n = new Notification("OrdinaDeck reminder", {
+            body: t.title,
+            tag: `task-${t.id}`,
+          });
+          n.onclick = () => {
+            window.focus();
+            if (window.location.pathname !== "/tasks") window.location.assign("/tasks");
+            n.close();
+          };
         }
       });
 

@@ -89,7 +89,7 @@ export default function App() {
                 } />
               </Routes>
             </Suspense>
-            <Toaster position="bottom-right" richColors />
+            <Toaster position="bottom-right" richColors closeButton />
           </BrowserRouter>
         </ExtrasProvider>
       </StoreProvider>

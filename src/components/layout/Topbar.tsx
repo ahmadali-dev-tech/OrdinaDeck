@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import * as Menu from "@radix-ui/react-dropdown-menu";
-import { Bell, Briefcase, CheckCircle2, CheckSquare, ChevronRight, CloudUpload, CreditCard, Loader2, Menu as MenuIcon, Moon, Plus, Search, Settings2, Square, StickyNote, Sun, TrendingUp, Users, Wallet, Wifi, WifiOff } from "lucide-react";
+import { Bell, Briefcase, CheckCircle2, CheckSquare, ChevronRight, CloudUpload, CreditCard, Loader2, Menu as MenuIcon, Moon, Plus, Search, Settings2, Square, StickyNote, Sun, TrendingUp, Users, Wallet, Wifi, WifiOff, X } from "lucide-react";
 import { ALL } from "./nav";
 import { Button, Input } from "@/components/ui/primitives";
 import { CommandPalette } from "./CommandPalette";
@@ -18,6 +18,26 @@ const panel = "glass animate__animated animate__fadeIn z-50 min-w-[200px] rounde
 const profilePanel = "glass animate__animated animate__fadeIn z-50 w-64 rounded-2xl p-2 shadow-lift";
 const profileItem = "flex cursor-pointer items-center gap-3 rounded-lg px-2 py-2 text-sm outline-none transition-colors data-[highlighted]:bg-muted";
 
+const DISMISSED_ALERTS_KEY = "ordinadeck:dismissed-alerts:v1";
+function readDismissedAlerts(): Record<string, string> {
+  try {
+    const today = format(new Date(), "yyyy-MM-dd");
+    const raw = JSON.parse(localStorage.getItem(DISMISSED_ALERTS_KEY) || "{}");
+    const clean: Record<string, string> = {};
+    if (raw && typeof raw === "object") {
+      for (const [k, v] of Object.entries(raw)) {
+        if (v === today) clean[k] = today;
+      }
+    }
+    return clean;
+  } catch {
+    return {};
+  }
+}
+function writeDismissedAlerts(map: Record<string, string>) {
+  try { localStorage.setItem(DISMISSED_ALERTS_KEY, JSON.stringify(map)); } catch { /* ignore */ }
+}
+
 export function Topbar({ onMenu }: { onMenu: () => void }) {
   const { pathname } = useLocation();
   const nav = useNavigate();
@@ -28,6 +48,7 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
   const [q, setQ] = useState("");
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [tick, setTick] = useState(0);
+  const [dismissed, setDismissed] = useState<Record<string, string>>(() => readDismissedAlerts());
   const page = ALL.find((n) => (n.to === "/" ? pathname === "/" : pathname.startsWith(n.to)));
 
   useEffect(() => {
@@ -96,8 +117,22 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
       })),
       ...m.overdueTasks.map((t) => ({ id: `task-${t.id}`, text: `Task overdue: ${t.title}`, to: "/tasks" })),
       ...data.subscriptions.filter((s) => s.status === "active" && differenceInCalendarDays(parseISO(s.nextBilling), new Date()) <= (s.reminderDays ?? 3)).map((s) => ({ id: `sub-${s.id}`, text: differenceInCalendarDays(parseISO(s.nextBilling), new Date()) < 0 ? `${s.name} renewal is overdue` : `${s.name} renews ${format(parseISO(s.nextBilling), "MMM d")}`, to: "/subscriptions" })),
-    ];
-  }, [data, extras.useConversion, extras.exchangeRates, extras.quotes]);
+    ].filter((a) => !dismissed[a.id]);
+  }, [data, extras.useConversion, extras.exchangeRates, extras.quotes, dismissed]);
+
+  const dismissAlert = (id: string) => {
+    const today = format(new Date(), "yyyy-MM-dd");
+    const next = { ...dismissed, [id]: today };
+    setDismissed(next);
+    writeDismissedAlerts(next);
+  };
+  const clearAllAlerts = () => {
+    const today = format(new Date(), "yyyy-MM-dd");
+    const next = { ...dismissed };
+    for (const a of alerts) next[a.id] = today;
+    setDismissed(next);
+    writeDismissedAlerts(next);
+  };
 
   const quick = [
     { to: "/orders?new=1", label: "New order", icon: Briefcase }, { to: "/income?new=1", label: "Add income", icon: TrendingUp },
@@ -172,10 +207,36 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
         <span className="hidden h-8 items-center rounded-full bg-muted px-3 text-xs font-semibold text-fg sm:inline-flex" title="Base currency (change in Settings)">{data.settings.currency}</span>
         <Menu.Root><Menu.Trigger asChild>
           <Button variant="ghost" size="icon" aria-label="Notifications" className="relative"><Bell className="h-4 w-4" />{alerts.length > 0 && <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-danger" />}</Button></Menu.Trigger>
-          <Menu.Portal><Menu.Content align="end" sideOffset={6} className={panel + " w-72"}>
-            <p className="px-2 py-1.5 text-xs font-semibold text-subtle">Notifications</p>
+          <Menu.Portal><Menu.Content align="end" sideOffset={6} className={panel + " w-80"}>
+            <div className="flex items-center justify-between px-2 py-1.5">
+              <p className="text-xs font-semibold text-subtle">Notifications</p>
+              {alerts.length > 0 && (
+                <button
+                  type="button"
+                  onClick={(e) => { e.preventDefault(); e.stopPropagation(); clearAllAlerts(); }}
+                  className="text-[11px] font-medium text-primary hover:underline"
+                >
+                  Clear all
+                </button>
+              )}
+            </div>
             {alerts.length === 0 && <p className="px-2 py-4 text-center text-xs text-subtle">You're all caught up</p>}
-            {alerts.map((a) => <Menu.Item key={a.id} className={item} onSelect={() => nav(a.to)}>{a.text}</Menu.Item>)}
+            {alerts.map((a) => (
+              <div key={a.id} className="group flex items-center gap-1 rounded-lg pr-1 hover:bg-primary-soft/60">
+                <Menu.Item className={item + " min-w-0 flex-1 hover:bg-transparent"} onSelect={() => nav(a.to)}>
+                  <span className="truncate">{a.text}</span>
+                </Menu.Item>
+                <button
+                  type="button"
+                  aria-label="Dismiss notification"
+                  title="Dismiss for today"
+                  onClick={(e) => { e.preventDefault(); e.stopPropagation(); dismissAlert(a.id); }}
+                  className="shrink-0 rounded-md p-1 text-subtle opacity-70 hover:bg-muted hover:text-fg hover:opacity-100"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ))}
           </Menu.Content></Menu.Portal></Menu.Root>
         <Menu.Root><Menu.Trigger asChild><Button variant="ghost" size="icon" aria-label="Profile menu">{avatarUrl ? <img src={avatarUrl} alt="Profile" className="h-8 w-8 rounded-full object-cover ring-1 ring-border" /> : <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-accent to-[hsl(24_95%_55%)] text-xs font-bold text-[hsl(200_62%_9%)]">{(data.settings.name[0] || "U").toUpperCase()}</div>}</Button></Menu.Trigger>
           <Menu.Portal><Menu.Content align="end" sideOffset={8} className={profilePanel}>

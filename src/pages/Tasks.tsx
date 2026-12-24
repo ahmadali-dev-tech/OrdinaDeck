@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { format, parseISO } from "date-fns";
 import { toast } from "sonner";
-import { Bell, CheckSquare, ChevronLeft, ChevronRight, Clock, DollarSign, KanbanSquare, List, Pencil, Play, Plus, Search, Square, Trash2 } from "lucide-react";
+import { Bell, BellOff, CheckSquare, ChevronLeft, ChevronRight, Clock, DollarSign, KanbanSquare, List, Pencil, Play, Plus, Search, Square, Trash2 } from "lucide-react";
 import { Badge, Button, Card, EmptyState, Input, Checkbox, Segmented } from "@/components/ui/primitives";
 import { Modal } from "@/components/ui/dialog";
 import { TaskForm, type TaskValues } from "@/components/finance/taskform";
@@ -104,7 +104,24 @@ export default function Tasks() {
     return (
       <div className="flex flex-wrap items-center gap-1.5">
         <Badge tone={prioTone[t.priority]}>{t.priority}</Badge><Badge tone={t.kind === "work" ? "primary" : "muted"}>{t.kind}</Badge>
-        <span className="text-xs text-subtle">{t.category}</span>{dueLabel(t)}{t.reminder && !t.done && <Bell className="h-3 w-3 text-subtle" aria-label="Has reminder" />}
+        <span className="text-xs text-subtle">{t.category}</span>{dueLabel(t)}{t.reminder && !t.done && (
+          <span className="inline-flex items-center gap-1 rounded-full bg-muted px-1.5 py-0.5 text-[10px] text-subtle">
+            <Bell className="h-2.5 w-2.5" aria-label="Has reminder" />
+            <button
+              type="button"
+              title="Cancel reminder"
+              aria-label="Cancel reminder"
+              onClick={(e) => {
+                e.stopPropagation();
+                update("tasks", t.id, { reminder: undefined, reminded: false });
+                toast.success("Reminder cancelled");
+              }}
+              className="hover:text-danger"
+            >
+              <BellOff className="h-2.5 w-2.5" />
+            </button>
+          </span>
+        )}
         {secs > 0 && <span className="inline-flex items-center gap-0.5 text-xs text-subtle"><Clock className="h-3 w-3" />{formatDuration(secs)}</span>}
       </div>
     );
