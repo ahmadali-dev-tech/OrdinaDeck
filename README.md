@@ -1,37 +1,44 @@
 # OrdinaDeck
 
+An AI-powered, offline-first freelance business workspace that brings **leads, quotes, contracts & e-sign, revision tracking, orders, subcontractor payouts, testimonials & public portfolio, smart AI tools, time billing, retainers, expenses, tax PDFs, and Telegram/WhatsApp automation** into one fast web app.
 
-
-
-
-
-
-
-An AI-powered, offline-first freelance business workspace that brings **orders, quotes, 1-click client portals, true bank take-home payout tracking, tasks, time billing, retainers, expenses, tax PDFs, and Telegram/WhatsApp automation** into one fast web app.
-
-Built for freelancers working on **Upwork, Fiverr, Freelancer.com, PeoplePerHour, or direct clients**.
+Built for freelancers and small studios working on **Upwork, Fiverr, Freelancer.com, PeoplePerHour, or direct clients**.
 
 ---
 
 ## Demo
 
 - **Live App:** [ordinadeck.vercel.app](https://ordinadeck.vercel.app/)
-- **System & UI Design:** [design.md](https://www.google.com/search?q=.%2Fdesign.md)
+- **System & UI Design:** `./DESIGN.md`
 
 ---
 
 ## Features
 
-- **True Bank Take-Home Calculator:** Models the full payout waterfall (**Gross → Platform Fee → Net → Withdrawal % & Fixed Fee → FX Spread → Local Bank Payout**) per row in **Dashboard → Recent orders** and **Orders** (with an **Est. bank take-home** summary card).
-- **Quote Portal & 1-Click Client Acceptance:** Share `/share?qt=...` links via copy or WhatsApp. When a client clicks **Accept & Start Order**, OrdinaDeck converts the quote into an active order (`accept_shared_quote` RPC + offline fallback) and alerts you in real time via sound, toast, and the Topbar notification bell.
-- **Overdue Invoice & Delivery Tracking:** Separate tabs and daily-dismissible warning banners for unpaid overdue invoices and past-due incomplete orders, synced with the notification bell.
-- **AI Assistant & Multilingual Voice:** Log multiple orders, expenses, and tasks in one natural-language prompt or voice note (**English, Urdu, Roman Urdu, and Hinglish**), with human-in-the-loop confirmation cards.
-- **AI Receipt Scanner:** Upload a receipt photo to extract amount, currency, category, date, and method via Gemini Vision (with offline regex parser fallback).
-- **Recurring Auto-Retainers:** Automatically generates due retainer orders and invoices across missed periods with database-level duplicate protection.
-- **Client CRM, Milestones & Branded Invoice PDFs:** Track client history, partial payments, and share read-only order/invoice portals.
-- **Insights, Weekly Summary & Tax PDF:** Monitor revenue, profit forecast, marketplace AOV, top-client concentration, dormant repeat clients, and export annual Tax Summary PDFs.
-- **Telegram (`@OrdinaDeck_bot`), WhatsApp & Email Digests:** Log records remotely, query live business totals, and receive task, renewal, and Monday weekly digests.
-- **Offline-First & Undo Support:** Instant local reads/writes via IndexedDB (`Dexie`), background Supabase sync, `⌘K` / `Ctrl+K` Command Palette, and **Undo** toast on deletions.
+### Client Workflow & Revenue Control
+- **Leads & Pipeline (`/leads`):** Track pre-order inquiries across **Inquiry → Quote Sent → Won / Lost** in both **Board** and **List** views, convert inquiries into quotes in one click, and view your live **conversion rate** and open pipeline value.
+- **Contracts & E-Sign (`/contracts`, `/share?ct=...`):** Generate agreements from built-in templates (*Freelance Service*, *Design & Development*, *Monthly Retainer*) or prefill directly from any Quote or Order. Share a client portal link where clients can review terms, draw a signature on canvas, and e-sign with a timestamped record (`get_shared_contract` & `sign_shared_contract` RPCs + local fallback).
+- **Revision & Scope Tracker:** Track included vs. used revisions on every order inside the detail drawer, with a live progress bar, red over-scope alerts (`+N rev` badge on table rows), and a one-click **Create extra quote** action to stop unpaid scope creep.
+- **Testimonial Requests & Public Portfolio (`/reviews`, `/portfolio`):** Request 1–5 star client reviews right from completed orders (with a prompt toast upon completion) via a shareable `/share?d=...` form (`submit_public_testimonial` RPC). Approve/hide reviews in `/reviews` and showcase verified testimonials on the public `/portfolio` page (`get_public_portfolio` RPC).
+- **Subcontractor Payouts & True Net Profit:** Log subcontractor shares per order as a **fixed amount** or **% of net earnings**, track Pending vs. Paid status (with optional auto-logging to Expenses), and view accurate **True net profit** across order drawers, table rows, and summary KPIs.
+- **Quote Portal & 1-Click Client Acceptance:** Share `/share?qt=...` links via copy or WhatsApp. When a client clicks **Accept & Start Order**, OrdinaDeck converts the quote into an active order (`accept_shared_quote` RPC + offline fallback) and alerts you in real time.
+
+### Smart & AI Tools (`/smart-tools`)
+- **Email-to-Order:** Paste any client email, DM, or forwarded WhatsApp message to automatically extract intent (**Order**, **Task**, or **Lead**), title, client, amount, currency, due date, marketplace, and priority—then create the record in one click.
+- **Weekly Business Coach (also on `/insights`):** Generates 2–4 actionable coaching cards from live workspace data—flagging client concentration risk (≥ 40% share), high marketplace fee drag, scope creep, subcontractor margin share, unpaid cashflow, and overbooking—with an **Ask AI for 3-step plan** button.
+- **Pricing Assistant:** Blends estimated hours, target hourly rate, complexity, rush delivery (+25%), and similar past orders while grossing up for marketplace fees to recommend **Budget**, **Recommended**, and **Premium** tiers with one-click quote creation.
+- **Capacity Planner:** Set weekly available hours (default `40 hrs/week`) and estimated hours per active/pending order to track logged vs. booked vs. free hours with a live utilization bar and **Overbooking warning**.
+
+### Core Workspace, Notifications & Automation
+- **True Bank Take-Home Calculator:** Models the full payout waterfall (**Gross → Platform Fee → Net → Withdrawal % & Fixed Fee → FX Spread → Local Bank Payout**).
+- **Controllable Web Notifications:** Global toast close (`×`) button, Bell dropdown **Dismiss (`×`)** and **Clear all** (persisted daily), **Snooze 1h** and **Mark done** actions on task reminder toasts, clickable deduplicated browser `Notification` alerts (`tag` + `onclick`), and a **Cancel reminder** (`BellOff`) toggle on individual tasks.
+- **Overdue Invoice & Delivery Tracking:** Separate tabs and daily-dismissible warning banners for unpaid overdue invoices and past-due incomplete orders.
+- **AI Assistant & Multilingual Voice:** Log multiple orders, expenses, and tasks in natural language or voice (**English, Urdu, Roman Urdu, and Hinglish**), with confirmation cards.
+- **AI Receipt Scanner:** Extract amount, currency, category, date, and method from receipt photos via Gemini Vision (with offline fallback).
+- **Recurring Auto-Retainers, Time Billing, Client CRM & Branded Invoice PDFs:** Full project and milestone tracking with partial payments and shareable portals.
+- **Insights, Weekly Summary & Tax PDF:** Revenue trends, marketplace AOV, client concentration, dormant repeat clients, and annual Tax Summary PDF export.
+- **Telegram (`@OrdinaDeck_bot`), WhatsApp & Email Digests:** Remote logging, live business queries, and automated reminders/digests.
+- **Offline-First & Undo Support:** Instant local reads/writes via IndexedDB (`Dexie`) and `localStorage`, background Supabase sync, `⌘K` / `Ctrl+K` Command Palette, and **Undo** toast on deletions.
 
 ---
 
@@ -45,14 +52,14 @@ Built for freelancers working on **Upwork, Fiverr, Freelancer.com, PeoplePerHour
 
 ## Run Locally
 
-Clone or extract the project, install dependencies, and copy the environment template:
+Extract or clone the project, install dependencies, and copy the environment template:
 
 ```bash
 npm install
 cp .env.example .env.local
 ```
 
-Start the frontend and local AI dev proxy in two terminals:
+Start the frontend and (optionally) the local AI dev proxy in two terminals:
 
 ```bash
 npm run dev
@@ -63,12 +70,12 @@ npm run dev:ai
 
 ## Environment Variables
 
-To run this project, add the following variables to your `.env.local` file (and hosting dashboard for production):
+Add the following variables to `.env.local` (and your hosting dashboard for production):
 
 | Variable | Description |
 | :--- | :--- |
 | `VITE_SUPABASE_URL` | Your Supabase project URL |
-| `VITE_SUPABASE_ANON_KEY` | Your Supabase public anon key |
+| `VITE_SUPABASE_ANON_KEY` | Your Supabase public anon/publishable key |
 | `VITE_SITE_URL` | Live deployment URL used for signup verification & password reset redirects |
 | `GEMINI_API_KEY` | Google Gemini API key (kept server-side in `dev:ai` / Supabase Secrets) |
 | `GEMINI_MODEL` | Gemini model ID (default: `gemini-2.5-flash-lite`) |
@@ -79,7 +86,7 @@ To run this project, add the following variables to your `.env.local` file (and 
 
 ## Database Migrations & Auth Setup
 
-Apply all **13 SQL migrations** in `supabase/migrations/` in order using `supabase db push` or the Supabase SQL Editor:
+Apply all **15 SQL migrations** in `supabase/migrations/` **in exact order** using `supabase db push` or the Supabase SQL Editor:
 
 1. `20261201000000_init.sql` — Core tables & RLS policies
 2. `20261203000000_task_event_type.sql` — Task & calendar event types
@@ -94,8 +101,12 @@ Apply all **13 SQL migrations** in `supabase/migrations/` in order using `supaba
 11. `20261212000000_resend_email_preferences.sql` — Resend email digest preferences
 12. `20261213000000_retainer_auto_order.sql` — Retainer auto-order unique index
 13. `20261215000000_quote_portal_accept.sql` — Quote portal `share_token`, `accepted_at`, `get_shared_quote`, `accept_shared_quote`
+14. `20261222000000_leads_contracts_revisions_reviews_subcontractors.sql` — Creates `leads`, `contracts`, `order_scopes`, `order_revisions`, `testimonials`, and `subcontractor_payouts` tables with RLS policies
+15. `20261224000000_supabase_sync_and_portal_rpcs.sql` — Adds capacity/portfolio preferences, `order_scopes.estimated_hours`, and public portal RPCs (`get_shared_contract`, `sign_shared_contract`, `submit_public_testimonial`, `get_public_portfolio`)
 
-> **Auth Redirect URLs:** In **Supabase Dashboard → Authentication → URL Configuration**, set **Site URL** to your live domain (e.g. `https://ordinadeck.vercel.app`) and add `https://ordinadeck.vercel.app/**` to **Redirect URLs** so verification and password reset emails never fall back to `localhost`.
+> **Important:** Always run migration #14 (`20261222000000_...`) **before** migration #15 (`20261224000000_...`), because #15 alters `public.order_scopes`.
+
+> **Auth Redirect URLs:** In **Supabase Dashboard → Authentication → URL Configuration**, set **Site URL** to your live domain (e.g. `https://ordinadeck.vercel.app`) and add `https://ordinadeck.vercel.app/**` to **Redirect URLs**.
 
 ---
 
@@ -127,17 +138,10 @@ curl "https://api.telegram.org/bot<TELEGRAM_BOT_TOKEN>/setWebhook?url=https://<P
 
 ---
 
-## Running Tests
-
-Run the unit & integration test suite:
+## Running Tests & Build
 
 ```bash
 npm test
-```
-
-Run the production type-check and bundle build:
-
-```bash
 npm run build
 ```
 
