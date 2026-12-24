@@ -24,9 +24,10 @@ const formatBytes = (n: number) => {
 export default function SharedView() {
   const [params] = useSearchParams();
   const qt = params.get("qt");
+  const ct = params.get("ct");
   const fallbackDoc = parseShareParam(params.get("d"));
   const [remoteDoc, setRemoteDoc] = useState<ShareDocumentPayload | null>(null);
-  const [loadingRemote, setLoadingRemote] = useState(() => !!(qt && cloudEnabled && supabase));
+  const [loadingRemote, setLoadingRemote] = useState(() => !!((qt || ct) && cloudEnabled && supabase));
   const [accepting, setAccepting] = useState(false);
   const [acceptedState, setAcceptedState] = useState<{ orderId?: string; already?: boolean } | null>(null);
 
@@ -47,6 +48,49 @@ export default function SharedView() {
   const [revSubmitted, setRevSubmitted] = useState(false);
 
   useEffect(() => {
+    if (ct && cloudEnabled && supabase) {
+      let active = true;
+      void (async () => {
+        try {
+          const { data, error } = await supabase!.rpc("get_shared_contract", { p_token: ct });
+          if (!active) return;
+          const res = data as Record<string, unknown> | null;
+          if (!error && res && res.found) {
+            setRemoteDoc({
+              kind: "contract",
+              number: String(res.number || "CONTRACT"),
+              title: String(res.title || "Agreement"),
+              client: String(res.client || "Client"),
+              workspaceName: String(res.workspaceName || "OrdinaDeck Workspace"),
+              currency: String(res.currency || "USD"),
+              amount: Number(res.amount || 0),
+              date: String(res.date || ""),
+              status: String(res.status || "sent"),
+              scope: res.scope ? String(res.scope) : undefined,
+              paymentTerms: res.paymentTerms ? String(res.paymentTerms) : undefined,
+              includedRevisions: typeof res.includedRevisions === "number" ? res.includedRevisions : undefined,
+              contractBody: res.contractBody ? String(res.contractBody) : undefined,
+              contractId: res.id ? String(res.id) : undefined,
+              shareToken: res.shareToken ? String(res.shareToken) : ct,
+              signedByName: res.signedByName ? String(res.signedByName) : undefined,
+              signedByEmail: res.signedByEmail ? String(res.signedByEmail) : undefined,
+              signedSignatureData: res.signedSignatureData ? String(res.signedSignatureData) : undefined,
+              signedAt: res.signedAt ? String(res.signedAt) : undefined,
+            });
+            if (res.status === "signed") {
+              setSignedState({
+                name: String(res.signedByName || "Client"),
+                at: String(res.signedAt || ""),
+                sig: res.signedSignatureData ? String(res.signedSignatureData) : undefined,
+              });
+            }
+          }
+        } finally {
+          if (active) setLoadingRemote(false);
+        }
+      })();
+      return () => { active = false; };
+    }
     if (!qt || !cloudEnabled || !supabase) {
       setLoadingRemote(false);
       return;
@@ -87,7 +131,7 @@ export default function SharedView() {
       }
     })();
     return () => { active = false; };
-  }, [qt]);
+  }, [qt, ct]);
 
   const doc = remoteDoc ?? fallbackDoc;
 
@@ -339,6 +383,16 @@ export default function SharedView() {
             if (!agreedTerms) return toast.error("Please check the agreement box");
             const nowIso = new Date().toISOString();
             const sigData = hasDrawnSig && canvasRef.current ? canvasRef.current.toDataURL("image/png") : undefined;
+            if (ct && cloudEnabled && supabase) {
+              void supabase.rpc("sign_shared_contract", {
+                p_token: ct,
+                p_name: cleanName,
+                p_email: signerEmail.trim() || null,
+                p_signature_data: sigData || null,
+              }).then(({ error }) => {
+                if (error) console.warn("Contract e-sign RPC failed:", error.message);
+              });
+            }
 
             const updateExtrasKey = (key: string) => {
               try {
@@ -474,6 +528,18 @@ export default function SharedView() {
                 // ignore
               }
             };
+            if (cloudEnabled && supabase && doc.orderId) {
+              void supabase.rpc("submit_public_testimonial", {
+                p_order_id: doc.orderId,
+                p_client_name: entry.client,
+                p_company: entry.company || null,
+                p_project_title: entry.projectTitle,
+                p_rating: entry.rating,
+                p_quote: entry.quote,
+              }).then(({ error }) => {
+                if (error) console.warn("Submit testimonial RPC failed:", error.message);
+              });
+            }
             saveReviewKey("ordinadeck:extras:v1");
             for (let i = 0; i < localStorage.length; i++) {
               const k = localStorage.key(i);

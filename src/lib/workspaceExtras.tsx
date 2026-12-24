@@ -531,6 +531,102 @@ export function ExtrasProvider({ children }: { children: ReactNode }) {
           // email preference columns optional until migration is applied
         }
 
+        // Hydrate Leads, Contracts, Revisions, Scopes, Testimonials, Subcontractor Payouts (optional until migrations applied)
+        try {
+          const [leadsRes, contractsRes, revsRes, scopesRes, testRes, subsRes, capRes] = await Promise.all([
+            sb.from("leads").select("id, title, client_name, email, phone, source, estimated_value, currency, stage, notes, quote_id, created_at, updated_at").order("created_at", { ascending: false }),
+            sb.from("contracts").select("id, title, client_name, template_name, order_id, quote_id, scope, payment_terms, included_revisions, total_amount, currency, body, status, share_token, signed_by_name, signed_by_email, signed_signature_data, signed_at, created_at").order("created_at", { ascending: false }),
+            sb.from("order_revisions").select("id, order_id, summary, requested_by, status, is_extra, quote_id, created_at").order("created_at", { ascending: false }),
+            sb.from("order_scopes").select("order_id, included_revisions, extra_revision_fee, estimated_hours"),
+            sb.from("testimonials").select("id, order_id, client_name, company, project_title, rating, quote, approved, created_at").order("created_at", { ascending: false }),
+            sb.from("subcontractor_payouts").select("id, order_id, subcontractor_name, role, amount, currency, status, paid_date, notes, created_at").order("created_at", { ascending: false }),
+            sb.from("user_preferences").select("weekly_capacity_hours, portfolio_headline, portfolio_bio, portfolio_public_enabled").eq("user_id", userId).maybeSingle(),
+          ]);
+
+          if (live) {
+            if (!leadsRes.error && leadsRes.data) {
+              next.leads = leadsRes.data.map((r) => ({
+                id: String(r.id), title: String(r.title), client: String(r.client_name ?? ""),
+                email: r.email ? String(r.email) : undefined, phone: r.phone ? String(r.phone) : undefined,
+                source: String(r.source ?? "Direct"), estimatedValue: Number(r.estimated_value ?? 0),
+                currency: String(r.currency ?? "USD"), stage: (r.stage as LeadStage) ?? "inquiry",
+                notes: String(r.notes ?? ""), quoteId: r.quote_id ? String(r.quote_id) : undefined,
+                createdAt: String(r.created_at), updatedAt: String(r.updated_at ?? r.created_at),
+              }));
+            }
+            if (!contractsRes.error && contractsRes.data) {
+              next.contracts = contractsRes.data.map((r) => ({
+                id: String(r.id), title: String(r.title), client: String(r.client_name ?? ""),
+                templateName: String(r.template_name ?? "Freelance Service Agreement"),
+                orderId: r.order_id ? String(r.order_id) : undefined, quoteId: r.quote_id ? String(r.quote_id) : undefined,
+                scope: String(r.scope ?? ""), paymentTerms: String(r.payment_terms ?? ""),
+                includedRevisions: Number(r.included_revisions ?? 2), totalAmount: Number(r.total_amount ?? 0),
+                currency: String(r.currency ?? "USD"), body: String(r.body ?? ""),
+                status: (r.status as ContractStatus) ?? "draft",
+                shareToken: r.share_token ? String(r.share_token) : undefined,
+                signedByName: r.signed_by_name ? String(r.signed_by_name) : undefined,
+                signedByEmail: r.signed_by_email ? String(r.signed_by_email) : undefined,
+                signedSignatureData: r.signed_signature_data ? String(r.signed_signature_data) : undefined,
+                signedAt: r.signed_at ? String(r.signed_at) : undefined,
+                createdAt: String(r.created_at),
+              }));
+            }
+            if (!revsRes.error && revsRes.data) {
+              next.orderRevisions = revsRes.data.map((r) => ({
+                id: String(r.id), orderId: String(r.order_id), summary: String(r.summary),
+                requestedBy: String(r.requested_by ?? "Client"), status: (r.status as "open" | "done") ?? "open",
+                isExtra: !!r.is_extra, quoteId: r.quote_id ? String(r.quote_id) : undefined,
+                createdAt: String(r.created_at),
+              }));
+            }
+            if (!scopesRes.error && scopesRes.data) {
+              const scopeMap: Record<string, OrderScope> = {};
+              const estMap: Record<string, number> = { ...next.orderEstimatedHours };
+              for (const r of scopesRes.data) {
+                const oid = String(r.order_id);
+                scopeMap[oid] = {
+                  includedRevisions: Number(r.included_revisions ?? 2),
+                  extraRevisionFee: Number(r.extra_revision_fee ?? 25),
+                };
+                if ((r as { estimated_hours?: number | null }).estimated_hours !== undefined && (r as { estimated_hours?: number | null }).estimated_hours !== null) {
+                  estMap[oid] = Number((r as { estimated_hours?: number }).estimated_hours);
+                }
+              }
+              next.orderScopes = scopeMap;
+              next.orderEstimatedHours = estMap;
+            }
+            if (!testRes.error && testRes.data) {
+              next.testimonials = testRes.data.map((r) => ({
+                id: String(r.id), orderId: r.order_id ? String(r.order_id) : undefined,
+                client: String(r.client_name), company: r.company ? String(r.company) : undefined,
+                projectTitle: String(r.project_title ?? "Client Project"), rating: Number(r.rating ?? 5),
+                quote: String(r.quote ?? ""), approved: !!r.approved, createdAt: String(r.created_at),
+              }));
+            }
+            if (!subsRes.error && subsRes.data) {
+              next.subcontractorPayouts = subsRes.data.map((r) => ({
+                id: String(r.id), orderId: String(r.order_id), subcontractorName: String(r.subcontractor_name),
+                role: r.role ? String(r.role) : undefined, amount: Number(r.amount ?? 0),
+                currency: String(r.currency ?? "USD"), status: (r.status as "pending" | "paid") ?? "pending",
+                paidDate: r.paid_date ? String(r.paid_date) : undefined, notes: String(r.notes ?? ""),
+                createdAt: String(r.created_at),
+              }));
+            }
+            if (!capRes.error && capRes.data) {
+              if (capRes.data.weekly_capacity_hours !== undefined && capRes.data.weekly_capacity_hours !== null) {
+                next.weeklyCapacityHours = Number(capRes.data.weekly_capacity_hours);
+              }
+              next.portfolioSettings = {
+                headline: String(capRes.data.portfolio_headline ?? next.portfolioSettings.headline),
+                bio: String(capRes.data.portfolio_bio ?? next.portfolioSettings.bio),
+                publicEnabled: capRes.data.portfolio_public_enabled !== undefined ? !!capRes.data.portfolio_public_enabled : next.portfolioSettings.publicEnabled,
+              };
+            }
+          }
+        } catch {
+          // Optional feature tables until migrations are applied
+        }
+
         setExtras(next);
       } catch (e) {
         console.warn("Workspace extras cloud hydration skipped:", e);
@@ -860,6 +956,15 @@ export function ExtrasProvider({ children }: { children: ReactNode }) {
         const now = new Date().toISOString();
         const created: Lead = { ...l, id: uid(), createdAt: now, updatedAt: now };
         setExtras((s) => ({ ...s, leads: [created, ...s.leads] }));
+        const uid_ = uidRef.current;
+        if (cloudEnabled && supabase && uid_) {
+          void supabase.from("leads").insert({
+            id: created.id, user_id: uid_, title: created.title, client_name: created.client,
+            email: created.email || null, phone: created.phone || null, source: created.source,
+            estimated_value: created.estimatedValue, currency: created.currency, stage: created.stage,
+            notes: created.notes, quote_id: created.quoteId || null, created_at: now, updated_at: now,
+          }).then(({ error }) => { if (error) console.warn("Sync lead insert failed:", error.message); });
+        }
         return created;
       },
       updateLead: (id, patch) => {
@@ -868,9 +973,28 @@ export function ExtrasProvider({ children }: { children: ReactNode }) {
           ...s,
           leads: s.leads.map((l) => (l.id === id ? { ...l, ...patch, updatedAt: now } : l)),
         }));
+        const uid_ = uidRef.current;
+        if (cloudEnabled && supabase && uid_) {
+          const row: Record<string, unknown> = { updated_at: now };
+          if (patch.title !== undefined) row.title = patch.title;
+          if (patch.client !== undefined) row.client_name = patch.client;
+          if ("email" in patch) row.email = patch.email || null;
+          if ("phone" in patch) row.phone = patch.phone || null;
+          if (patch.source !== undefined) row.source = patch.source;
+          if (patch.estimatedValue !== undefined) row.estimated_value = patch.estimatedValue;
+          if (patch.currency !== undefined) row.currency = patch.currency;
+          if (patch.stage !== undefined) row.stage = patch.stage;
+          if (patch.notes !== undefined) row.notes = patch.notes;
+          if ("quoteId" in patch) row.quote_id = patch.quoteId || null;
+          void supabase.from("leads").update(row).eq("id", id).then(({ error }) => { if (error) console.warn("Sync lead update failed:", error.message); });
+        }
       },
       removeLead: (id) => {
         setExtras((s) => ({ ...s, leads: s.leads.filter((l) => l.id !== id) }));
+        const uid_ = uidRef.current;
+        if (cloudEnabled && supabase && uid_) {
+          void supabase.from("leads").delete().eq("id", id).then(({ error }) => { if (error) console.warn("Sync lead delete failed:", error.message); });
+        }
       },
       addContract: (c) => {
         const token = typeof crypto !== "undefined" && crypto.randomUUID
@@ -878,6 +1002,16 @@ export function ExtrasProvider({ children }: { children: ReactNode }) {
           : `${uid()}${uid()}`;
         const created: Contract = { ...c, id: uid(), shareToken: c.shareToken || token, createdAt: new Date().toISOString() };
         setExtras((s) => ({ ...s, contracts: [created, ...s.contracts] }));
+        const uid_ = uidRef.current;
+        if (cloudEnabled && supabase && uid_) {
+          void supabase.from("contracts").insert({
+            id: created.id, user_id: uid_, title: created.title, client_name: created.client,
+            template_name: created.templateName, order_id: created.orderId || null, quote_id: created.quoteId || null,
+            scope: created.scope, payment_terms: created.paymentTerms, included_revisions: created.includedRevisions,
+            total_amount: created.totalAmount, currency: created.currency, body: created.body,
+            status: created.status, share_token: created.shareToken, created_at: created.createdAt,
+          }).then(({ error }) => { if (error) console.warn("Sync contract insert failed:", error.message); });
+        }
         return created;
       },
       updateContract: (id, patch) => {
@@ -885,13 +1019,44 @@ export function ExtrasProvider({ children }: { children: ReactNode }) {
           ...s,
           contracts: s.contracts.map((c) => (c.id === id ? { ...c, ...patch } : c)),
         }));
+        const uid_ = uidRef.current;
+        if (cloudEnabled && supabase && uid_) {
+          const row: Record<string, unknown> = {};
+          if (patch.title !== undefined) row.title = patch.title;
+          if (patch.client !== undefined) row.client_name = patch.client;
+          if (patch.templateName !== undefined) row.template_name = patch.templateName;
+          if ("orderId" in patch) row.order_id = patch.orderId || null;
+          if ("quoteId" in patch) row.quote_id = patch.quoteId || null;
+          if (patch.scope !== undefined) row.scope = patch.scope;
+          if (patch.paymentTerms !== undefined) row.payment_terms = patch.paymentTerms;
+          if (patch.includedRevisions !== undefined) row.included_revisions = patch.includedRevisions;
+          if (patch.totalAmount !== undefined) row.total_amount = patch.totalAmount;
+          if (patch.currency !== undefined) row.currency = patch.currency;
+          if (patch.body !== undefined) row.body = patch.body;
+          if (patch.status !== undefined) row.status = patch.status;
+          if (Object.keys(row).length) {
+            void supabase.from("contracts").update(row).eq("id", id).then(({ error }) => { if (error) console.warn("Sync contract update failed:", error.message); });
+          }
+        }
       },
       removeContract: (id) => {
         setExtras((s) => ({ ...s, contracts: s.contracts.filter((c) => c.id !== id) }));
+        const uid_ = uidRef.current;
+        if (cloudEnabled && supabase && uid_) {
+          void supabase.from("contracts").delete().eq("id", id).then(({ error }) => { if (error) console.warn("Sync contract delete failed:", error.message); });
+        }
       },
       addOrderRevision: (r) => {
         const created: OrderRevision = { ...r, id: uid(), createdAt: new Date().toISOString() };
         setExtras((s) => ({ ...s, orderRevisions: [created, ...s.orderRevisions] }));
+        const uid_ = uidRef.current;
+        if (cloudEnabled && supabase && uid_) {
+          void supabase.from("order_revisions").insert({
+            id: created.id, user_id: uid_, order_id: created.orderId, summary: created.summary,
+            requested_by: created.requestedBy, status: created.status, is_extra: created.isExtra,
+            quote_id: created.quoteId || null, created_at: created.createdAt,
+          }).then(({ error }) => { if (error) console.warn("Sync revision insert failed:", error.message); });
+        }
         return created;
       },
       updateOrderRevision: (id, patch) => {
@@ -899,25 +1064,59 @@ export function ExtrasProvider({ children }: { children: ReactNode }) {
           ...s,
           orderRevisions: s.orderRevisions.map((r) => (r.id === id ? { ...r, ...patch } : r)),
         }));
+        const uid_ = uidRef.current;
+        if (cloudEnabled && supabase && uid_) {
+          const row: Record<string, unknown> = {};
+          if (patch.summary !== undefined) row.summary = patch.summary;
+          if (patch.status !== undefined) row.status = patch.status;
+          if (patch.isExtra !== undefined) row.is_extra = patch.isExtra;
+          if ("quoteId" in patch) row.quote_id = patch.quoteId || null;
+          if (Object.keys(row).length) {
+            void supabase.from("order_revisions").update(row).eq("id", id).then(({ error }) => { if (error) console.warn("Sync revision update failed:", error.message); });
+          }
+        }
       },
       removeOrderRevision: (id) => {
         setExtras((s) => ({ ...s, orderRevisions: s.orderRevisions.filter((r) => r.id !== id) }));
+        const uid_ = uidRef.current;
+        if (cloudEnabled && supabase && uid_) {
+          void supabase.from("order_revisions").delete().eq("id", id).then(({ error }) => { if (error) console.warn("Sync revision delete failed:", error.message); });
+        }
       },
       setOrderScope: (orderId, scope) => {
+        const clean = {
+          includedRevisions: Math.max(0, Math.floor(Number(scope.includedRevisions) || 0)),
+          extraRevisionFee: Math.max(0, Number(scope.extraRevisionFee) || 0),
+        };
         setExtras((s) => ({
           ...s,
-          orderScopes: {
-            ...s.orderScopes,
-            [orderId]: {
-              includedRevisions: Math.max(0, Math.floor(Number(scope.includedRevisions) || 0)),
-              extraRevisionFee: Math.max(0, Number(scope.extraRevisionFee) || 0),
-            },
-          },
+          orderScopes: { ...s.orderScopes, [orderId]: clean },
         }));
+        const uid_ = uidRef.current;
+        if (cloudEnabled && supabase && uid_) {
+          void supabase.from("order_scopes").upsert(
+            {
+              user_id: uid_, order_id: orderId,
+              included_revisions: clean.includedRevisions,
+              extra_revision_fee: clean.extraRevisionFee,
+              estimated_hours: extrasRef.current.orderEstimatedHours[orderId] ?? 6,
+            },
+            { onConflict: "user_id,order_id" },
+          ).then(({ error }) => { if (error) console.warn("Sync order scope failed:", error.message); });
+        }
       },
       addTestimonial: (t) => {
         const created: Testimonial = { ...t, id: uid(), createdAt: new Date().toISOString() };
         setExtras((s) => ({ ...s, testimonials: [created, ...s.testimonials] }));
+        const uid_ = uidRef.current;
+        if (cloudEnabled && supabase && uid_) {
+          void supabase.from("testimonials").insert({
+            id: created.id, user_id: uid_, order_id: created.orderId || null,
+            client_name: created.client, company: created.company || null,
+            project_title: created.projectTitle, rating: created.rating,
+            quote: created.quote, approved: created.approved, created_at: created.createdAt,
+          }).then(({ error }) => { if (error) console.warn("Sync testimonial insert failed:", error.message); });
+        }
         return created;
       },
       updateTestimonial: (id, patch) => {
@@ -925,19 +1124,50 @@ export function ExtrasProvider({ children }: { children: ReactNode }) {
           ...s,
           testimonials: s.testimonials.map((t) => (t.id === id ? { ...t, ...patch } : t)),
         }));
+        const uid_ = uidRef.current;
+        if (cloudEnabled && supabase && uid_) {
+          const row: Record<string, unknown> = {};
+          if (patch.client !== undefined) row.client_name = patch.client;
+          if ("company" in patch) row.company = patch.company || null;
+          if (patch.projectTitle !== undefined) row.project_title = patch.projectTitle;
+          if (patch.rating !== undefined) row.rating = patch.rating;
+          if (patch.quote !== undefined) row.quote = patch.quote;
+          if (patch.approved !== undefined) row.approved = patch.approved;
+          if (Object.keys(row).length) {
+            void supabase.from("testimonials").update(row).eq("id", id).then(({ error }) => { if (error) console.warn("Sync testimonial update failed:", error.message); });
+          }
+        }
       },
       removeTestimonial: (id) => {
         setExtras((s) => ({ ...s, testimonials: s.testimonials.filter((t) => t.id !== id) }));
+        const uid_ = uidRef.current;
+        if (cloudEnabled && supabase && uid_) {
+          void supabase.from("testimonials").delete().eq("id", id).then(({ error }) => { if (error) console.warn("Sync testimonial delete failed:", error.message); });
+        }
       },
       setPortfolioSettings: (patch) => {
         setExtras((s) => ({
           ...s,
           portfolioSettings: { ...s.portfolioSettings, ...patch },
         }));
+        const row: Record<string, unknown> = {};
+        if (patch.headline !== undefined) row.portfolio_headline = patch.headline;
+        if (patch.bio !== undefined) row.portfolio_bio = patch.bio;
+        if (patch.publicEnabled !== undefined) row.portfolio_public_enabled = patch.publicEnabled;
+        if (Object.keys(row).length) syncPrefs(row);
       },
       addSubcontractorPayout: (sp) => {
         const created: SubcontractorPayout = { ...sp, id: uid(), createdAt: new Date().toISOString() };
         setExtras((s) => ({ ...s, subcontractorPayouts: [created, ...s.subcontractorPayouts] }));
+        const uid_ = uidRef.current;
+        if (cloudEnabled && supabase && uid_) {
+          void supabase.from("subcontractor_payouts").insert({
+            id: created.id, user_id: uid_, order_id: created.orderId, subcontractor_name: created.subcontractorName,
+            role: created.role || null, amount: created.amount, currency: created.currency,
+            status: created.status, paid_date: created.paidDate || null, notes: created.notes,
+            created_at: created.createdAt,
+          }).then(({ error }) => { if (error) console.warn("Sync subcontractor insert failed:", error.message); });
+        }
         return created;
       },
       updateSubcontractorPayout: (id, patch) => {
@@ -945,13 +1175,32 @@ export function ExtrasProvider({ children }: { children: ReactNode }) {
           ...s,
           subcontractorPayouts: s.subcontractorPayouts.map((sp) => (sp.id === id ? { ...sp, ...patch } : sp)),
         }));
+        const uid_ = uidRef.current;
+        if (cloudEnabled && supabase && uid_) {
+          const row: Record<string, unknown> = {};
+          if (patch.subcontractorName !== undefined) row.subcontractor_name = patch.subcontractorName;
+          if ("role" in patch) row.role = patch.role || null;
+          if (patch.amount !== undefined) row.amount = patch.amount;
+          if (patch.currency !== undefined) row.currency = patch.currency;
+          if (patch.status !== undefined) row.status = patch.status;
+          if ("paidDate" in patch) row.paid_date = patch.paidDate || null;
+          if (patch.notes !== undefined) row.notes = patch.notes;
+          if (Object.keys(row).length) {
+            void supabase.from("subcontractor_payouts").update(row).eq("id", id).then(({ error }) => { if (error) console.warn("Sync subcontractor update failed:", error.message); });
+          }
+        }
       },
       removeSubcontractorPayout: (id) => {
         setExtras((s) => ({ ...s, subcontractorPayouts: s.subcontractorPayouts.filter((sp) => sp.id !== id) }));
+        const uid_ = uidRef.current;
+        if (cloudEnabled && supabase && uid_) {
+          void supabase.from("subcontractor_payouts").delete().eq("id", id).then(({ error }) => { if (error) console.warn("Sync subcontractor delete failed:", error.message); });
+        }
       },
       setWeeklyCapacityHours: (hours) => {
         const clean = Math.min(120, Math.max(1, Number(hours) || 40));
         setExtras((s) => ({ ...s, weeklyCapacityHours: clean }));
+        syncPrefs({ weekly_capacity_hours: clean });
       },
       setOrderEstimatedHours: (orderId, hours) => {
         const clean = Math.max(0, Number(hours) || 0);
@@ -959,6 +1208,19 @@ export function ExtrasProvider({ children }: { children: ReactNode }) {
           ...s,
           orderEstimatedHours: { ...s.orderEstimatedHours, [orderId]: clean },
         }));
+        const uid_ = uidRef.current;
+        if (cloudEnabled && supabase && uid_) {
+          const existing = extrasRef.current.orderScopes[orderId] ?? { includedRevisions: 2, extraRevisionFee: 25 };
+          void supabase.from("order_scopes").upsert(
+            {
+              user_id: uid_, order_id: orderId,
+              included_revisions: existing.includedRevisions,
+              extra_revision_fee: existing.extraRevisionFee,
+              estimated_hours: clean,
+            },
+            { onConflict: "user_id,order_id" },
+          ).then(({ error }) => { if (error) console.warn("Sync estimated hours failed:", error.message); });
+        }
       },
     }),
     [extras]

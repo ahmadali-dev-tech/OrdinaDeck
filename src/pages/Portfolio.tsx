@@ -1,14 +1,17 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Award, CheckCircle2, MessageSquareQuote, Star } from "lucide-react";
 import { BrandMark } from "@/components/brand/BrandMark";
+import { cloudEnabled, supabase } from "@/lib/supabase";
 import type { PortfolioSettings, Testimonial } from "@/lib/workspaceExtras";
 
-function readLocalPortfolio(): {
+interface PortfolioData {
   workspaceName: string;
   settings: PortfolioSettings;
   testimonials: Testimonial[];
   completedCount: number;
-} {
+}
+
+function readLocalPortfolio(): PortfolioData {
   try {
     const storeRaw = JSON.parse(localStorage.getItem("ordinadeck:v1") || "{}");
     const workspaceName = storeRaw?.settings?.name || "OrdinaDeck Studio";
@@ -16,7 +19,6 @@ function readLocalPortfolio(): {
       ? storeRaw.orders.filter((o: { delivery?: string }) => o.delivery === "completed").length
       : 0;
 
-    // Look for user-scoped or default extras key
     let extrasRaw: Record<string, unknown> = {};
     const direct = localStorage.getItem("ordinadeck:extras:v1");
     if (direct) extrasRaw = JSON.parse(direct);
@@ -62,7 +64,37 @@ function readLocalPortfolio(): {
 }
 
 export default function Portfolio() {
-  const { workspaceName, settings, testimonials, completedCount } = useMemo(() => readLocalPortfolio(), []);
+  const localData = useMemo(() => readLocalPortfolio(), []);
+  const [remoteData, setRemoteData] = useState<PortfolioData | null>(null);
+
+  useEffect(() => {
+    if (!cloudEnabled || !supabase) return;
+    let live = true;
+    void (async () => {
+      try {
+        const { data, error } = await supabase!.rpc("get_public_portfolio");
+        if (!live || error || !data) return;
+        const res = data as Record<string, unknown>;
+        if (res.found) {
+          setRemoteData({
+            workspaceName: String(res.workspaceName || "OrdinaDeck Studio"),
+            completedCount: Number(res.completedCount || 0),
+            testimonials: Array.isArray(res.testimonials) ? (res.testimonials as Testimonial[]) : [],
+            settings: {
+              headline: String(res.headline || "Client Reviews & Selected Work"),
+              bio: String(res.bio || "Verified feedback from clients we have partnered with."),
+              publicEnabled: res.publicEnabled !== false,
+            },
+          });
+        }
+      } catch {
+        // Fallback to localStorage snapshot
+      }
+    })();
+    return () => { live = false; };
+  }, []);
+
+  const { workspaceName, settings, testimonials, completedCount } = remoteData ?? localData;
 
   const avgRating = testimonials.length > 0
     ? (testimonials.reduce((s, t) => s + t.rating, 0) / testimonials.length).toFixed(1)
