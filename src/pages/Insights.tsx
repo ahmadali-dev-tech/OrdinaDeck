@@ -12,6 +12,8 @@ import { useStore } from "@/store/store";
 import { computeInsights, insightsCsv, presetRange, type Preset } from "@/store/insights";
 import { useExtras } from "@/lib/workspaceExtras";
 import { buildWeeklyDigest } from "@/lib/digest";
+import { generateCoachTips } from "@/lib/smartAI";
+import { Badge } from "@/components/ui/primitives";
 import { printTaxSummaryPdf } from "@/lib/taxReport";
 import { digestWhatsAppMessage, openWhatsApp } from "@/lib/whatsapp";
 import { downloadFile, toCsv } from "@/lib/csv";
@@ -36,6 +38,7 @@ export default function Insights() {
   );
   const c = ins.currency;
   const growthLast = ins.months.length > 1 ? ins.months[ins.months.length - 1].growth : null;
+  const coachTips = useMemo(() => generateCoachTips(data, extras).slice(0, 3), [data, extras]);
 
   function exportReport(kind: "monthly" | "marketplaces") {
     const { headers, rows } = insightsCsv(ins)[kind];
@@ -73,6 +76,30 @@ export default function Insights() {
       )}
       <p className="text-xs text-subtle">Showing {safe.from} to {safe.to} in {c}{extras.useConversion ? " (multi-currency converted)" : ""}. Comparisons use the previous period of equal length ({ins.prev.from} to {ins.prev.to}).</p>
       {ins.excluded > 0 && <p className="text-xs text-subtle">{ins.excluded} record(s) in other currencies are excluded from these figures.</p>}
+
+      {coachTips.length > 0 && (
+        <Section title="Weekly Business Coach">
+          <div className="grid gap-3 md:grid-cols-3">
+            {coachTips.map((tip) => (
+              <div
+                key={tip.id}
+                className="flex flex-col justify-between rounded-xl border border-border/70 bg-muted/25 p-4 space-y-2"
+              >
+                <div className="space-y-1.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="text-sm font-semibold">{tip.title}</p>
+                    <Badge tone={tip.severity === "risk" ? "danger" : tip.severity === "warn" ? "warn" : tip.severity === "win" ? "success" : "primary"}>{tip.badge}</Badge>
+                  </div>
+                  <p className="text-xs leading-relaxed text-subtle">{tip.detail}</p>
+                </div>
+                <button type="button" className="w-fit text-xs font-semibold text-primary hover:underline" onClick={() => nav(tip.actionTo)}>
+                  {tip.actionLabel} →
+                </button>
+              </div>
+            ))}
+          </div>
+        </Section>
+      )}
 
       {ins.empty ? <Card><EmptyState icon={BarChart3} title="No data in this period" hint="Add orders, income or expenses, or pick a wider date range." /></Card> : (<>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">

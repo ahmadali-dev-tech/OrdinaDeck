@@ -25,6 +25,7 @@ const Tasks = lazy(() => import("@/pages/Tasks"));
 const CalendarPage = lazy(() => import("@/pages/Calendar"));
 const Notes = lazy(() => import("@/pages/Notes"));
 const Assistant = lazy(() => import("@/pages/Assistant"));
+const SmartTools = lazy(() => import("@/pages/SmartTools"));
 const Insights = lazy(() => import("@/pages/Insights"));
 const Help = lazy(() => import("@/pages/Help"));
 const SharedView = lazy(() => import("@/pages/SharedView"));
@@ -77,6 +78,7 @@ export default function App() {
                     <Route path="notes" element={<Notes />} />
                     <Route path="assistant" element={<Assistant />} />
                     <Route path="settings" element={<Settings />} />
+                    <Route path="smart-tools" element={<SmartTools />} />
                     <Route path="insights" element={<Insights />} />
                     <Route path="help" element={<Help />} />
                     <Route path="*" element={<NotFound />} />

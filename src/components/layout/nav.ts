@@ -1,4 +1,4 @@
-import { BarChart3, Briefcase, CalendarDays, CheckSquare, CircleHelp, CreditCard, FileCheck2, FileSignature, Kanban, LayoutDashboard, MessageSquareQuote, Settings, Sparkles, StickyNote, TrendingUp, Users, Wallet } from "lucide-react";
+import { BarChart3, Briefcase, CalendarDays, CheckSquare, CircleHelp, CreditCard, FileCheck2, FileSignature, Kanban, LayoutDashboard, MessageSquareQuote, Settings, Wand2, Sparkles, StickyNote, TrendingUp, Users, Wallet } from "lucide-react";
 export interface NavItem { to: string; label: string; icon: React.ElementType }
 export const NAV: { group: string; items: NavItem[] }[] = [
   { group: "Workspace", items: [
@@ -20,6 +20,7 @@ export const NAV: { group: string; items: NavItem[] }[] = [
   ]},
   { group: "Intelligence", items: [
     { to: "/assistant", label: "AI Assistant", icon: Sparkles },
+    { to: "/smart-tools", label: "Smart Tools", icon: Wand2 },
     { to: "/insights", label: "Insights", icon: BarChart3 },
   ]},
   { group: "Preferences", items: [

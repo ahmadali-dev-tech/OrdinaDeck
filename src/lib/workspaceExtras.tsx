@@ -207,6 +207,8 @@ export interface WorkspaceExtras {
   testimonials: Testimonial[];
   portfolioSettings: PortfolioSettings;
   subcontractorPayouts: SubcontractorPayout[];
+  weeklyCapacityHours: number;
+  orderEstimatedHours: Record<string, number>;
 }
 
 const AUTO_RET_KEY = "ordinadeck:auto-retainers:v1";
@@ -263,6 +265,8 @@ const DEFAULT_EXTRAS: WorkspaceExtras = {
     publicEnabled: true,
   },
   subcontractorPayouts: [],
+  weeklyCapacityHours: 40,
+  orderEstimatedHours: {},
 };
 
 function loadExtras(userId: string | null): WorkspaceExtras {
@@ -288,6 +292,8 @@ function loadExtras(userId: string | null): WorkspaceExtras {
         ...(raw.portfolioSettings || {}),
       },
       subcontractorPayouts: Array.isArray(raw.subcontractorPayouts) ? raw.subcontractorPayouts : [],
+      weeklyCapacityHours: typeof raw.weeklyCapacityHours === "number" && raw.weeklyCapacityHours > 0 ? raw.weeklyCapacityHours : 40,
+      orderEstimatedHours: raw.orderEstimatedHours && typeof raw.orderEstimatedHours === "object" ? raw.orderEstimatedHours : {},
       activeTimer: raw.activeTimer || null,
     };
   } catch {
@@ -340,6 +346,8 @@ interface ExtrasCtx {
   addSubcontractorPayout: (sp: Omit<SubcontractorPayout, "id" | "createdAt">) => SubcontractorPayout;
   updateSubcontractorPayout: (id: string, patch: Partial<SubcontractorPayout>) => void;
   removeSubcontractorPayout: (id: string) => void;
+  setWeeklyCapacityHours: (hours: number) => void;
+  setOrderEstimatedHours: (orderId: string, hours: number) => void;
 }
 
 const Ctx = createContext<ExtrasCtx>(null!);
@@ -940,6 +948,17 @@ export function ExtrasProvider({ children }: { children: ReactNode }) {
       },
       removeSubcontractorPayout: (id) => {
         setExtras((s) => ({ ...s, subcontractorPayouts: s.subcontractorPayouts.filter((sp) => sp.id !== id) }));
+      },
+      setWeeklyCapacityHours: (hours) => {
+        const clean = Math.min(120, Math.max(1, Number(hours) || 40));
+        setExtras((s) => ({ ...s, weeklyCapacityHours: clean }));
+      },
+      setOrderEstimatedHours: (orderId, hours) => {
+        const clean = Math.max(0, Number(hours) || 0);
+        setExtras((s) => ({
+          ...s,
+          orderEstimatedHours: { ...s.orderEstimatedHours, [orderId]: clean },
+        }));
       },
     }),
     [extras]
