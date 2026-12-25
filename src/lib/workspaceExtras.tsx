@@ -132,6 +132,7 @@ export interface OrderRevision {
   requestedBy: string;
   status: "open" | "done";
   isExtra: boolean;
+  resolution?: "complimentary" | "courtesy_sent" | "quoted";
   quoteId?: string;
   createdAt: string;
 }

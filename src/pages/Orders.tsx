@@ -583,39 +583,85 @@ export default function Orders() {
                   />
                 </label>
               </div>
-              {viewOverScope && (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-danger/30 bg-danger/10 px-2.5 py-2 text-xs text-danger">
-                  <span className="flex items-center gap-1.5 font-medium">
-                    <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-                    Revision limit exceeded by {viewRevisions.length - viewScope.includedRevisions}
-                  </span>
-                  <Button
-                    size="sm"
-                    variant="primary"
-                    className="h-7 text-[11px]"
-                    onClick={() => {
-                      const extraCount = viewRevisions.length - viewScope.includedRevisions;
-                      const amt = Math.max(1, viewScope.extraRevisionFee * extraCount);
-                      const createdQ = addQuote({
-                        title: `Extra Revision (${extraCount}x) — ${view.title}`,
-                        client: view.client,
-                        marketplace: view.marketplace,
-                        scope: `Out-of-scope revision fee (${extraCount} extra round(s) beyond the ${viewScope.includedRevisions} included).`,
-                        gross: amt,
-                        currency: view.currency,
-                        feePct: view.feePct,
-                        status: "sent",
-                        notes: `Generated from revision tracker for order "${view.title}".`,
-                      });
-                      const url = buildQuoteShareUrl(createdQ, data.settings.name);
-                      void navigator.clipboard?.writeText(url);
-                      toast.success(`Extra-charge quote (${money(amt, view.currency)}) created & link copied!`);
-                    }}
-                  >
-                    <FileCheck2 className="h-3 w-3" />Create extra quote
-                  </Button>
-                </div>
-              )}
+              {viewOverScope && (() => {
+                const extraRevs = viewRevisions.filter((r) => r.isExtra);
+                const extraCount = Math.max(1, viewRevisions.length - viewScope.includedRevisions);
+                const freeCount = viewRevisions.filter((r) => r.resolution === "complimentary").length;
+                const estValue = extraCount * viewScope.extraRevisionFee;
+                const courtesyMsg = `Hi ${view.client || "there"}, just a quick note on "${view.title}" — this latest revision is technically outside the ${viewScope.includedRevisions} included rounds, but I'm happy to cover it free this time as a courtesy! For any further rounds after this, the standard extra revision rate is ${money(viewScope.extraRevisionFee, view.currency)} per round. Thanks!`;
+                return (
+                  <div className="space-y-2 rounded-md border border-warn/40 bg-warn/10 px-2.5 py-2.5 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-warn">
+                      <span className="flex items-center gap-1.5 font-medium">
+                        <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                        {extraCount} extra revision{extraCount === 1 ? "" : "s"} beyond included scope
+                      </span>
+                      <span className="text-[11px] font-semibold">
+                        Est. value: {money(estValue, view.currency)}{freeCount > 0 ? ` · ${freeCount} free` : ""}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-7 bg-surface text-[11px]"
+                        onClick={() => {
+                          for (const r of extraRevs) {
+                            if (r.resolution !== "quoted") updateOrderRevision(r.id, { resolution: "complimentary" });
+                          }
+                          toast.success(`Marked as complimentary (internal value: ${money(estValue, view.currency)})`);
+                        }}
+                      >
+                        Allow free
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-7 bg-surface text-[11px]"
+                        onClick={() => {
+                          for (const r of extraRevs) {
+                            if (!r.resolution) updateOrderRevision(r.id, { resolution: "courtesy_sent" });
+                          }
+                          void navigator.clipboard?.writeText(courtesyMsg);
+                          const cp = view.client ? extras.clientProfiles[view.client.trim().toLowerCase()] : undefined;
+                          toast.success("Polite courtesy notice copied!", {
+                            ...(cp?.phone ? { action: { label: "WhatsApp", onClick: () => openWhatsApp(cp.phone, courtesyMsg) } } : {}),
+                          });
+                        }}
+                      >
+                        <Copy className="h-3 w-3" />Courtesy notice
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="primary"
+                        className="h-7 text-[11px]"
+                        onClick={() => {
+                          const amt = Math.max(1, estValue);
+                          const createdQ = addQuote({
+                            title: `Extra Revision (${extraCount}x) — ${view.title}`,
+                            client: view.client,
+                            marketplace: view.marketplace,
+                            scope: `Out-of-scope revision fee (${extraCount} extra round(s) beyond the ${viewScope.includedRevisions} included).`,
+                            gross: amt,
+                            currency: view.currency,
+                            feePct: view.feePct,
+                            status: "sent",
+                            notes: `Generated from revision tracker for order "${view.title}".`,
+                          });
+                          for (const r of extraRevs) {
+                            updateOrderRevision(r.id, { resolution: "quoted", quoteId: createdQ.id });
+                          }
+                          const url = buildQuoteShareUrl(createdQ, data.settings.name);
+                          void navigator.clipboard?.writeText(url);
+                          toast.success(`Paid quote (${money(amt, view.currency)}) created & link copied!`);
+                        }}
+                      >
+                        <FileCheck2 className="h-3 w-3" />Paid quote
+                      </Button>
+                    </div>
+                  </div>
+                );
+              })()}
               {viewRevisions.length > 0 && (
                 <ul className="divide-y rounded-md border bg-surface">
                   {viewRevisions.map((r, i) => (
@@ -626,7 +672,14 @@ export default function Orders() {
                         className={cn("min-w-0 flex-1 text-left", r.status === "done" && "line-through text-subtle")}
                       >
                         <span className="font-medium">#{i + 1}</span> {r.summary}
-                        {r.isExtra && <Badge tone="danger" className="ml-1.5 text-[9px]">extra</Badge>}
+                        {r.isExtra && (
+                          <Badge
+                            tone={r.resolution === "complimentary" ? "success" : r.resolution === "courtesy_sent" ? "warn" : r.resolution === "quoted" ? "primary" : "danger"}
+                            className="ml-1.5 text-[9px]"
+                          >
+                            {r.resolution === "complimentary" ? "free" : r.resolution === "courtesy_sent" ? "notice sent" : r.resolution === "quoted" ? "quoted" : "extra"}
+                          </Badge>
+                        )}
                       </button>
                       <button type="button" className="text-danger hover:opacity-80" aria-label="Remove revision" onClick={() => removeOrderRevision(r.id)}>
                         <Trash2 className="h-3 w-3" />
