@@ -44,7 +44,7 @@ export default function Orders() {
   const { data, add, update, remove } = useStore();
   const {
     extras, startTimer, stopTimer, addTimeLog, addOrderPayment, removeOrderPayment,
-    addOrderRevision, updateOrderRevision, removeOrderRevision, setOrderScope, addQuote, updateQuote,
+    addOrderRevision, updateOrderRevision, removeOrderRevision, setOrderScope, addQuote,
     addSubcontractorPayout, updateSubcontractorPayout, removeSubcontractorPayout,
   } = useExtras();
   const [revSummary, setRevSummary] = useState("");
@@ -596,9 +596,6 @@ export default function Orders() {
                 const totalValue = totalExtraCount * viewScope.extraRevisionFee;
                 const courtesyMsg = `Hi ${view.client || "there"}, just a quick note on "${view.title}" — this latest revision is technically outside the ${viewScope.includedRevisions} included rounds, but I'm happy to cover it free this time as a courtesy! For any further rounds after this, the standard extra revision rate is ${money(viewScope.extraRevisionFee, view.currency)} per round. Thanks!`;
 
-                const existingQuoteId = extraRevs.find((r) => r.quoteId)?.quoteId;
-                const existingQuote = existingQuoteId ? extras.quotes.find((q) => q.id === existingQuoteId) : undefined;
-
                 if (allResolved) {
                   const summaryParts = [
                     freeCount > 0 ? `${freeCount} free` : "",
@@ -610,31 +607,15 @@ export default function Orders() {
                       <span>
                         Extra revisions handled: <strong className="text-fg">{summaryParts}</strong> ({money(totalValue, view.currency)} est. value)
                       </span>
-                      <div className="flex items-center gap-2">
-                        {existingQuote && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const url = buildQuoteShareUrl(existingQuote, data.settings.name);
-                              void navigator.clipboard?.writeText(url);
-                              toast.success("Existing quote link copied!");
-                            }}
-                            className="font-semibold text-primary hover:underline"
-                          >
-                            Copy link
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => {
-                            // Keep quoteId intact so re-clicking Paid quote updates the existing quote instead of creating a duplicate
-                            for (const r of extraRevs) updateOrderRevision(r.id, { resolution: undefined });
-                          }}
-                          className="font-semibold text-primary hover:underline"
-                        >
-                          Change
-                        </button>
-                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          for (const r of extraRevs) updateOrderRevision(r.id, { resolution: undefined });
+                        }}
+                        className="font-semibold text-primary hover:underline"
+                      >
+                        Change
+                      </button>
                     </div>
                   );
                 }
@@ -686,48 +667,27 @@ export default function Orders() {
                         variant="primary"
                         className="h-7 text-[11px]"
                         onClick={() => {
-                          const amt = Math.max(1, totalValue);
-                          if (existingQuote) {
-                            const updatedTitle = `Extra Revision (${totalExtraCount}x) — ${view.title}`;
-                            const updatedScope = `Out-of-scope revision fee (${totalExtraCount} extra round(s) beyond the ${viewScope.includedRevisions} included).`;
-                            updateQuote(existingQuote.id, {
-                              title: updatedTitle,
-                              scope: updatedScope,
-                              gross: amt,
-                              currency: view.currency,
-                              feePct: view.feePct,
-                            });
-                            for (const r of unresolvedRevs) {
-                              updateOrderRevision(r.id, { resolution: "quoted", quoteId: existingQuote.id });
-                            }
-                            const url = buildQuoteShareUrl(
-                              { ...existingQuote, title: updatedTitle, scope: updatedScope, gross: amt, currency: view.currency },
-                              data.settings.name,
-                            );
-                            void navigator.clipboard?.writeText(url);
-                            toast.success(`Existing quote updated (${money(amt, view.currency)}) & link copied!`);
-                          } else {
-                            const createdQ = addQuote({
-                              title: `Extra Revision (${totalExtraCount}x) — ${view.title}`,
-                              client: view.client,
-                              marketplace: view.marketplace,
-                              scope: `Out-of-scope revision fee (${totalExtraCount} extra round(s) beyond the ${viewScope.includedRevisions} included).`,
-                              gross: amt,
-                              currency: view.currency,
-                              feePct: view.feePct,
-                              status: "sent",
-                              notes: `Generated from revision tracker for order "${view.title}".`,
-                            });
-                            for (const r of unresolvedRevs) {
-                              updateOrderRevision(r.id, { resolution: "quoted", quoteId: createdQ.id });
-                            }
-                            const url = buildQuoteShareUrl(createdQ, data.settings.name);
-                            void navigator.clipboard?.writeText(url);
-                            toast.success(`Paid quote (${money(amt, view.currency)}) created & link copied!`);
+                          const amt = Math.max(1, estValue);
+                          const createdQ = addQuote({
+                            title: `Extra Revision (${actionCount}x) — ${view.title}`,
+                            client: view.client,
+                            marketplace: view.marketplace,
+                            scope: `Out-of-scope revision fee (${actionCount} extra round(s) beyond the ${viewScope.includedRevisions} included).`,
+                            gross: amt,
+                            currency: view.currency,
+                            feePct: view.feePct,
+                            status: "sent",
+                            notes: `Generated from revision tracker for order "${view.title}".`,
+                          });
+                          for (const r of unresolvedRevs) {
+                            updateOrderRevision(r.id, { resolution: "quoted", quoteId: createdQ.id });
                           }
+                          const url = buildQuoteShareUrl(createdQ, data.settings.name);
+                          void navigator.clipboard?.writeText(url);
+                          toast.success(`Paid quote (${money(amt, view.currency)}) created & link copied!`);
                         }}
                       >
-                        <FileCheck2 className="h-3 w-3" />{existingQuote ? "Update quote" : "Paid quote"}
+                        <FileCheck2 className="h-3 w-3" />Paid quote
                       </Button>
                     </div>
                   </div>
