@@ -54,6 +54,7 @@ set search_path = public
 as $$
 declare
   v_user_id uuid;
+  v_status text;
   v_id text;
 begin
   if p_order_id is null or char_length(btrim(p_order_id)) < 4 then
@@ -71,13 +72,17 @@ begin
     );
   end if;
 
-  select user_id into v_user_id
+  select user_id, delivery_status into v_user_id, v_status
     from public.orders
    where id::text = btrim(p_order_id)
    limit 1;
 
   if v_user_id is null then
     return jsonb_build_object('ok', false, 'error', 'Order not found.');
+  end if;
+
+  if coalesce(v_status, '') <> 'completed' then
+    return jsonb_build_object('ok', false, 'error', 'Reviews can only be submitted for completed orders.');
   end if;
 
   v_id := replace(gen_random_uuid()::text, '-', '');
@@ -108,5 +113,6 @@ end;
 $$;
 
 revoke all on function public.check_order_reviewed(text) from public;
+revoke all on function public.submit_public_testimonial(text, text, text, text, integer, text) from public;
 grant execute on function public.check_order_reviewed(text) to anon, authenticated;
 grant execute on function public.submit_public_testimonial(text, text, text, text, integer, text) to anon, authenticated;

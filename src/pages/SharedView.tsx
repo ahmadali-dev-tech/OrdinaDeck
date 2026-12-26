@@ -68,6 +68,7 @@ export default function SharedView() {
   const [agreedTerms, setAgreedTerms] = useState(false);
   const [hasDrawnSig, setHasDrawnSig] = useState(false);
   const [signedState, setSignedState] = useState<{ name: string; at: string; sig?: string } | null>(null);
+  const [contractSigning, setContractSigning] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const drawingRef = useRef(false);
 
@@ -434,54 +435,68 @@ export default function SharedView() {
             setHasDrawnSig(false);
           };
 
-          const signContract = (e: React.FormEvent) => {
+          const signContract = async (e: React.FormEvent) => {
             e.preventDefault();
+            if (contractSigning) return;
             const cleanName = signerName.trim();
             if (!cleanName) return toast.error("Please type your full legal name");
             if (!agreedTerms) return toast.error("Please check the agreement box");
-            const nowIso = new Date().toISOString();
-            const sigData = hasDrawnSig && canvasRef.current ? canvasRef.current.toDataURL("image/png") : undefined;
-            if (ct && cloudEnabled && supabase) {
-              void supabase.rpc("sign_shared_contract", {
-                p_token: ct,
-                p_name: cleanName,
-                p_email: signerEmail.trim() || null,
-                p_signature_data: sigData || null,
-              }).then(({ error }) => {
-                if (error) console.warn("Contract e-sign RPC failed:", error.message);
-              });
-            }
-
-            const updateExtrasKey = (key: string) => {
-              try {
-                const raw = JSON.parse(localStorage.getItem(key) || "{}");
-                if (Array.isArray(raw.contracts) && doc.contractId) {
-                  raw.contracts = raw.contracts.map((c: Record<string, unknown>) =>
-                    c.id === doc.contractId
-                      ? {
-                          ...c,
-                          status: "signed",
-                          signedByName: cleanName,
-                          signedByEmail: signerEmail.trim() || undefined,
-                          signedSignatureData: sigData,
-                          signedAt: nowIso,
-                        }
-                      : c,
-                  );
-                  localStorage.setItem(key, JSON.stringify(raw));
+            setContractSigning(true);
+            try {
+              const nowIso = new Date().toISOString();
+              const sigData = hasDrawnSig && canvasRef.current ? canvasRef.current.toDataURL("image/png") : undefined;
+              if (ct && cloudEnabled && supabase) {
+                const { data, error } = await supabase.rpc("sign_shared_contract", {
+                  p_token: ct,
+                  p_name: cleanName,
+                  p_email: signerEmail.trim() || null,
+                  p_signature_data: sigData || null,
+                });
+                const res = data as { ok?: boolean; alreadySigned?: boolean; error?: string } | null;
+                if (error || !res?.ok) {
+                  toast.error(res?.error || error?.message || "Could not sign agreement. Please try again.");
+                  return;
                 }
-              } catch {
-                // ignore
+                if (res.alreadySigned) {
+                  setSignedState({ name: cleanName, at: nowIso, sig: sigData });
+                  toast.info("This agreement has already been signed.");
+                  return;
+                }
+              } else {
+                const updateExtrasKey = (key: string) => {
+                  try {
+                    const raw = JSON.parse(localStorage.getItem(key) || "{}");
+                    if (Array.isArray(raw.contracts) && doc.contractId) {
+                      raw.contracts = raw.contracts.map((c: Record<string, unknown>) =>
+                        c.id === doc.contractId
+                          ? {
+                              ...c,
+                              status: "signed",
+                              signedByName: cleanName,
+                              signedByEmail: signerEmail.trim() || undefined,
+                              signedSignatureData: sigData,
+                              signedAt: nowIso,
+                            }
+                          : c,
+                      );
+                      localStorage.setItem(key, JSON.stringify(raw));
+                    }
+                  } catch {
+                    // ignore
+                  }
+                };
+                updateExtrasKey("ordinadeck:extras:v1");
+                for (let i = 0; i < localStorage.length; i++) {
+                  const k = localStorage.key(i);
+                  if (k && k.startsWith("ordinadeck:extras:v1:")) updateExtrasKey(k);
+                }
               }
-            };
-            updateExtrasKey("ordinadeck:extras:v1");
-            for (let i = 0; i < localStorage.length; i++) {
-              const k = localStorage.key(i);
-              if (k && k.startsWith("ordinadeck:extras:v1:")) updateExtrasKey(k);
-            }
 
-            setSignedState({ name: cleanName, at: nowIso, sig: sigData });
-            toast.success("Agreement signed successfully!");
+              setSignedState({ name: cleanName, at: nowIso, sig: sigData });
+              toast.success("Agreement signed successfully!");
+            } finally {
+              setContractSigning(false);
+            }
           };
 
           return (
@@ -551,8 +566,8 @@ export default function SharedView() {
                       <input type="checkbox" checked={agreedTerms} onChange={(e) => setAgreedTerms(e.target.checked)} className="mt-0.5" />
                       <span>I have read and agree to the scope, payment terms, and revision policy outlined above.</span>
                     </label>
-                    <Button type="submit" variant="primary" size="sm">
-                      <FileSignature className="h-4 w-4" />Sign Agreement
+                    <Button type="submit" variant="primary" size="sm" disabled={contractSigning}>
+                      <FileSignature className="h-4 w-4" />{contractSigning ? "Signing..." : "Sign Agreement"}
                     </Button>
                   </form>
                 )}
