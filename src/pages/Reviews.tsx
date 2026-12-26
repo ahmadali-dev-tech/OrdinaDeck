@@ -8,10 +8,13 @@ import { Field, sel, ta } from "@/components/ui/form";
 import { useStore } from "@/store/store";
 import { useExtras } from "@/lib/workspaceExtras";
 import { buildReviewShareUrl } from "@/lib/shareLink";
+import { useAuth } from "@/auth/AuthProvider";
 
 export default function Reviews() {
+  const { userId } = useAuth();
   const { data } = useStore();
   const { extras, addTestimonial, updateTestimonial, removeTestimonial, setPortfolioSettings } = useExtras();
+  const portfolioPath = userId ? `/portfolio?u=${encodeURIComponent(userId)}` : "/portfolio";
   const [modalOpen, setModalOpen] = useState(false);
   const [form, setForm] = useState({
     client: "",
@@ -30,7 +33,7 @@ export default function Reviews() {
   const completedOrders = data.orders.filter((o) => o.delivery === "completed");
 
   const copyPortfolioLink = () => {
-    const url = `${window.location.origin}/portfolio`;
+    const url = `${window.location.origin}${portfolioPath}`;
     void navigator.clipboard?.writeText(url);
     toast.success("Public portfolio link copied!");
   };
@@ -59,7 +62,7 @@ export default function Reviews() {
           <Button size="sm" onClick={copyPortfolioLink}>
             <Link2 className="h-4 w-4 text-primary" />Copy portfolio URL
           </Button>
-          <Link to="/portfolio" target="_blank" rel="noreferrer">
+          <Link to={portfolioPath} target="_blank" rel="noreferrer">
             <Button size="sm">
               <ExternalLink className="h-4 w-4" />View public page
             </Button>

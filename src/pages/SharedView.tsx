@@ -595,7 +595,7 @@ export default function SharedView() {
                   p_rating: entry.rating,
                   p_quote: entry.quote,
                 });
-                const res = data as { ok?: boolean; alreadyReviewed?: boolean; error?: string } | null;
+                const res = data as { ok?: boolean; id?: string; alreadyReviewed?: boolean; error?: string } | null;
                 if (res?.alreadyReviewed) {
                   markOrderReviewedLocally(doc.orderId);
                   setRevSubmitted(true);
@@ -603,21 +603,26 @@ export default function SharedView() {
                   toast.info("A review has already been submitted for this order.");
                   return;
                 }
-                if (error) console.warn("Submit testimonial RPC failed:", error.message);
-              }
-              const saveReviewKey = (key: string) => {
-                try {
-                  const raw = JSON.parse(localStorage.getItem(key) || "{}");
-                  raw.testimonials = Array.isArray(raw.testimonials) ? [entry, ...raw.testimonials] : [entry];
-                  localStorage.setItem(key, JSON.stringify(raw));
-                } catch {
-                  // ignore
+                if (error || !res?.ok) {
+                  toast.error(res?.error || error?.message || "Could not submit review. Please try again.");
+                  return;
                 }
-              };
-              saveReviewKey("ordinadeck:extras:v1");
-              for (let i = 0; i < localStorage.length; i++) {
-                const k = localStorage.key(i);
-                if (k && k.startsWith("ordinadeck:extras:v1:")) saveReviewKey(k);
+                if (res.id) entry.id = res.id;
+              } else {
+                const saveReviewKey = (key: string) => {
+                  try {
+                    const raw = JSON.parse(localStorage.getItem(key) || "{}");
+                    raw.testimonials = Array.isArray(raw.testimonials) ? [entry, ...raw.testimonials] : [entry];
+                    localStorage.setItem(key, JSON.stringify(raw));
+                  } catch {
+                    // ignore
+                  }
+                };
+                saveReviewKey("ordinadeck:extras:v1");
+                for (let i = 0; i < localStorage.length; i++) {
+                  const k = localStorage.key(i);
+                  if (k && k.startsWith("ordinadeck:extras:v1:")) saveReviewKey(k);
+                }
               }
               markOrderReviewedLocally(doc.orderId);
               setRevSubmitted(true);

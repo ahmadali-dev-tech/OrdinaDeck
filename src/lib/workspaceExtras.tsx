@@ -1140,7 +1140,34 @@ export function ExtrasProvider({ children }: { children: ReactNode }) {
         }
       },
       removeTestimonial: (id) => {
+        const target = extrasRef.current.testimonials.find((t) => t.id === id);
         setExtras((s) => ({ ...s, testimonials: s.testimonials.filter((t) => t.id !== id) }));
+        // Clean any stale localStorage ghost copies and allow re-review locally if deleted
+        try {
+          const cleanKey = (key: string) => {
+            const rawStr = localStorage.getItem(key);
+            if (!rawStr) return;
+            const raw = JSON.parse(rawStr);
+            if (Array.isArray(raw.testimonials)) {
+              raw.testimonials = raw.testimonials.filter((t: { id?: string; orderId?: string }) =>
+                t.id !== id && !(target?.orderId && t.orderId === target.orderId),
+              );
+              localStorage.setItem(key, JSON.stringify(raw));
+            }
+          };
+          cleanKey("ordinadeck:extras:v1");
+          if (target?.orderId) {
+            const reviewed = JSON.parse(localStorage.getItem("ordinadeck:reviewed-orders:v1") || "[]");
+            if (Array.isArray(reviewed)) {
+              localStorage.setItem(
+                "ordinadeck:reviewed-orders:v1",
+                JSON.stringify(reviewed.filter((x: string) => x !== target.orderId)),
+              );
+            }
+          }
+        } catch {
+          // ignore
+        }
         const uid_ = uidRef.current;
         if (cloudEnabled && supabase && uid_) {
           void supabase.from("testimonials").delete().eq("id", id).then(({ error }) => { if (error) console.warn("Sync testimonial delete failed:", error.message); });

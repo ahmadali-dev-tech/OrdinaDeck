@@ -66,16 +66,27 @@ function readLocalPortfolio(): PortfolioData {
 export default function Portfolio() {
   const localData = useMemo(() => readLocalPortfolio(), []);
   const [remoteData, setRemoteData] = useState<PortfolioData | null>(null);
+  const [remoteLoaded, setRemoteLoaded] = useState(!(cloudEnabled && supabase));
 
   useEffect(() => {
-    if (!cloudEnabled || !supabase) return;
+    if (!cloudEnabled || !supabase) {
+      setRemoteLoaded(true);
+      return;
+    }
     let live = true;
+    const params = new URLSearchParams(window.location.search);
+    const portfolioUid = params.get("u")?.trim() || null;
     void (async () => {
       try {
-        const { data, error } = await supabase!.rpc("get_public_portfolio");
-        if (!live || error || !data) return;
-        const res = data as Record<string, unknown>;
-        if (res.found) {
+        const { data, error } = await supabase!.rpc(
+          "get_public_portfolio",
+          portfolioUid ? { p_user_id: portfolioUid } : {},
+        );
+        if (!live) return;
+        if (!error && data) {
+          const res = data as Record<string, unknown>;
+          // Always trust Supabase response (even if found=false / 0 approved reviews)
+          // so deleted reviews never resurrect from stale localStorage.
           setRemoteData({
             workspaceName: String(res.workspaceName || "OrdinaDeck Studio"),
             completedCount: Number(res.completedCount || 0),
@@ -88,7 +99,9 @@ export default function Portfolio() {
           });
         }
       } catch {
-        // Fallback to localStorage snapshot
+        // Fallback to localStorage snapshot only if the RPC call itself fails
+      } finally {
+        if (live) setRemoteLoaded(true);
       }
     })();
     return () => { live = false; };
@@ -132,6 +145,10 @@ export default function Portfolio() {
         {!settings.publicEnabled ? (
           <div className="rounded-3xl border border-border bg-surface p-10 text-center text-sm text-subtle">
             This public portfolio is currently paused by the workspace owner.
+          </div>
+        ) : !remoteLoaded ? (
+          <div className="rounded-3xl border border-border bg-surface p-12 text-center text-sm text-subtle">
+            Loading verified reviews...
           </div>
         ) : testimonials.length === 0 ? (
           <div className="rounded-3xl border border-border bg-surface p-12 text-center">
