@@ -273,7 +273,7 @@ export default function Leads() {
                           <Button variant="ghost" size="iconSm" aria-label="Edit lead" onClick={() => openEdit(lead)}>
                             <Pencil className="h-3 w-3" />
                           </Button>
-                          <Button variant="ghost" size="iconSm" className="text-danger" aria-label="Delete lead" onClick={() => { removeLead(lead.id); toast.success("Lead deleted"); }}>
+                          <Button variant="ghost" size="iconSm" className="text-danger" aria-label="Delete lead" onClick={() => { if (!window.confirm("Delete this lead? This cannot be undone.")) return; removeLead(lead.id); toast.success("Lead deleted"); }}>
                             <Trash2 className="h-3 w-3" />
                           </Button>
                         </div>
@@ -351,7 +351,7 @@ export default function Leads() {
                         </Button>
                       )}
                       <Button variant="ghost" size="iconSm" aria-label="Edit" onClick={() => openEdit(lead)}><Pencil className="h-3.5 w-3.5" /></Button>
-                      <Button variant="ghost" size="iconSm" className="text-danger" aria-label="Delete" onClick={() => { removeLead(lead.id); toast.success("Lead deleted"); }}><Trash2 className="h-3.5 w-3.5" /></Button>
+                      <Button variant="ghost" size="iconSm" className="text-danger" aria-label="Delete" onClick={() => { if (!window.confirm("Delete this lead? This cannot be undone.")) return; removeLead(lead.id); toast.success("Lead deleted"); }}><Trash2 className="h-3.5 w-3.5" /></Button>
                     </td>
                   </tr>
                 ))}

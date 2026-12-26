@@ -104,6 +104,7 @@ Apply all **15 SQL migrations** in `supabase/migrations/` **in exact order** usi
 14. `20261222000000_leads_contracts_revisions_reviews_subcontractors.sql` — Creates `leads`, `contracts`, `order_scopes`, `order_revisions`, `testimonials`, and `subcontractor_payouts` tables with RLS policies
 15. `20261224000000_supabase_sync_and_portal_rpcs.sql` — Adds capacity/portfolio preferences, `order_scopes.estimated_hours`, and public portal RPCs (`get_shared_contract`, `sign_shared_contract`, `submit_public_testimonial`, `get_public_portfolio`)
 16. `20261226000000_one_review_per_order.sql` — Enforces **1 review per completed order** via unique index `testimonials_order_id_uidx`, adds `check_order_reviewed` RPC, and hardens `submit_public_testimonial` to reject incomplete orders and duplicate submissions
+17. `20261226000001_replace_marketplaces_rpc.sql` — Defines the `replace_marketplaces` RPC for fresh Supabase deployments
 
 > **Important:** Always run migration #14 (`20261222000000_...`) **before** migration #15 (`20261224000000_...`) and #16 (`20261226000000_...`), because #15 alters `public.order_scopes` and #16 replaces `submit_public_testimonial`.
 

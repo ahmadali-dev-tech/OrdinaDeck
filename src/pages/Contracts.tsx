@@ -372,7 +372,7 @@ export default function Contracts() {
                       <Button variant="ghost" size="iconSm" aria-label="Edit" onClick={() => openEdit(item)}>
                         <Pencil className="h-3.5 w-3.5" />
                       </Button>
-                      <Button variant="ghost" size="iconSm" className="text-danger" aria-label="Delete" onClick={() => { removeContract(item.id); toast.success("Contract deleted"); }}>
+                      <Button variant="ghost" size="iconSm" className="text-danger" aria-label="Delete" onClick={() => { if (!window.confirm("Delete this contract? This cannot be undone.")) return; removeContract(item.id); toast.success("Contract deleted"); }}>
                         <Trash2 className="h-3.5 w-3.5" />
                       </Button>
                     </td>

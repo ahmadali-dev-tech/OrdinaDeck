@@ -798,7 +798,7 @@ export function ExtrasProvider({ children }: { children: ReactNode }) {
         setExtras((s) => ({ ...s, timeLogs: s.timeLogs.filter((l) => l.id !== id) }));
         const uid_ = uidRef.current;
         if (cloudEnabled && supabase && uid_) {
-          void supabase.from("time_logs").delete().eq("id", id).then(({ error }) => { if (error) console.warn("Delete time log failed:", error.message); });
+          void supabase.from("time_logs").delete().eq("id", id).eq("user_id", uid_).then(({ error }) => { if (error) console.warn("Delete time log failed:", error.message); });
         }
       },
       addRetainer: (r) => {
@@ -830,7 +830,7 @@ export function ExtrasProvider({ children }: { children: ReactNode }) {
           if (patch.status !== undefined) row.status = patch.status;
           if (patch.autoCreateOrder !== undefined) row.auto_create_order = !!patch.autoCreateOrder;
           if (Object.keys(row).length) {
-            void supabase.from("retainers").update(row).eq("id", id).then(({ error }) => { if (error) console.warn("Update retainer failed:", error.message); });
+            void supabase.from("retainers").update(row).eq("id", id).eq("user_id", uid_).then(({ error }) => { if (error) console.warn("Update retainer failed:", error.message); });
           }
         }
       },
@@ -839,7 +839,7 @@ export function ExtrasProvider({ children }: { children: ReactNode }) {
         setExtras((s) => ({ ...s, retainers: s.retainers.filter((r) => r.id !== id) }));
         const uid_ = uidRef.current;
         if (cloudEnabled && supabase && uid_) {
-          void supabase.from("retainers").delete().eq("id", id).then(({ error }) => { if (error) console.warn("Delete retainer failed:", error.message); });
+          void supabase.from("retainers").delete().eq("id", id).eq("user_id", uid_).then(({ error }) => { if (error) console.warn("Delete retainer failed:", error.message); });
         }
       },
       addOrderPayment: (p) => {
@@ -858,7 +858,7 @@ export function ExtrasProvider({ children }: { children: ReactNode }) {
         setExtras((s) => ({ ...s, orderPayments: s.orderPayments.filter((x) => x.id !== id) }));
         const uid_ = uidRef.current;
         if (cloudEnabled && supabase && uid_) {
-          void supabase.from("order_payments").delete().eq("id", id).then(({ error }) => { if (error) console.warn("Delete order payment failed:", error.message); });
+          void supabase.from("order_payments").delete().eq("id", id).eq("user_id", uid_).then(({ error }) => { if (error) console.warn("Delete order payment failed:", error.message); });
         }
       },
       addQuote: (q) => {
@@ -896,7 +896,7 @@ export function ExtrasProvider({ children }: { children: ReactNode }) {
           if (patch.notes !== undefined) row.notes = patch.notes;
           if ("orderId" in patch) row.order_id = patch.orderId || null;
           if (Object.keys(row).length) {
-            void supabase.from("quotes").update(row).eq("id", id).then(({ error }) => { if (error) console.warn("Update quote failed:", error.message); });
+            void supabase.from("quotes").update(row).eq("id", id).eq("user_id", uid_).then(({ error }) => { if (error) console.warn("Update quote failed:", error.message); });
           }
         }
       },
@@ -904,7 +904,7 @@ export function ExtrasProvider({ children }: { children: ReactNode }) {
         setExtras((s) => ({ ...s, quotes: s.quotes.filter((q) => q.id !== id) }));
         const uid_ = uidRef.current;
         if (cloudEnabled && supabase && uid_) {
-          void supabase.from("quotes").delete().eq("id", id).then(({ error }) => { if (error) console.warn("Delete quote failed:", error.message); });
+          void supabase.from("quotes").delete().eq("id", id).eq("user_id", uid_).then(({ error }) => { if (error) console.warn("Delete quote failed:", error.message); });
         }
       },
       uploadAttachment: async (entityType, entityId, file) => {
@@ -950,7 +950,7 @@ export function ExtrasProvider({ children }: { children: ReactNode }) {
         const uid_ = uidRef.current;
         if (cloudEnabled && supabase && uid_) {
           await supabase.storage.from("attachments").remove([att.storagePath]);
-          await supabase.from("attachments").delete().eq("id", att.id);
+          await supabase.from("attachments").delete().eq("id", att.id).eq("user_id", uid_);
         }
       },
       addLead: (l) => {
@@ -987,14 +987,14 @@ export function ExtrasProvider({ children }: { children: ReactNode }) {
           if (patch.stage !== undefined) row.stage = patch.stage;
           if (patch.notes !== undefined) row.notes = patch.notes;
           if ("quoteId" in patch) row.quote_id = patch.quoteId || null;
-          void supabase.from("leads").update(row).eq("id", id).then(({ error }) => { if (error) console.warn("Sync lead update failed:", error.message); });
+          void supabase.from("leads").update(row).eq("id", id).eq("user_id", uid_).then(({ error }) => { if (error) console.warn("Sync lead update failed:", error.message); });
         }
       },
       removeLead: (id) => {
         setExtras((s) => ({ ...s, leads: s.leads.filter((l) => l.id !== id) }));
         const uid_ = uidRef.current;
         if (cloudEnabled && supabase && uid_) {
-          void supabase.from("leads").delete().eq("id", id).then(({ error }) => { if (error) console.warn("Sync lead delete failed:", error.message); });
+          void supabase.from("leads").delete().eq("id", id).eq("user_id", uid_).then(({ error }) => { if (error) console.warn("Sync lead delete failed:", error.message); });
         }
       },
       addContract: (c) => {
@@ -1036,7 +1036,7 @@ export function ExtrasProvider({ children }: { children: ReactNode }) {
           if (patch.body !== undefined) row.body = patch.body;
           if (patch.status !== undefined) row.status = patch.status;
           if (Object.keys(row).length) {
-            void supabase.from("contracts").update(row).eq("id", id).then(({ error }) => { if (error) console.warn("Sync contract update failed:", error.message); });
+            void supabase.from("contracts").update(row).eq("id", id).eq("user_id", uid_).then(({ error }) => { if (error) console.warn("Sync contract update failed:", error.message); });
           }
         }
       },
@@ -1044,7 +1044,7 @@ export function ExtrasProvider({ children }: { children: ReactNode }) {
         setExtras((s) => ({ ...s, contracts: s.contracts.filter((c) => c.id !== id) }));
         const uid_ = uidRef.current;
         if (cloudEnabled && supabase && uid_) {
-          void supabase.from("contracts").delete().eq("id", id).then(({ error }) => { if (error) console.warn("Sync contract delete failed:", error.message); });
+          void supabase.from("contracts").delete().eq("id", id).eq("user_id", uid_).then(({ error }) => { if (error) console.warn("Sync contract delete failed:", error.message); });
         }
       },
       addOrderRevision: (r) => {
@@ -1073,7 +1073,7 @@ export function ExtrasProvider({ children }: { children: ReactNode }) {
           if (patch.isExtra !== undefined) row.is_extra = patch.isExtra;
           if ("quoteId" in patch) row.quote_id = patch.quoteId || null;
           if (Object.keys(row).length) {
-            void supabase.from("order_revisions").update(row).eq("id", id).then(({ error }) => { if (error) console.warn("Sync revision update failed:", error.message); });
+            void supabase.from("order_revisions").update(row).eq("id", id).eq("user_id", uid_).then(({ error }) => { if (error) console.warn("Sync revision update failed:", error.message); });
           }
         }
       },
@@ -1081,7 +1081,7 @@ export function ExtrasProvider({ children }: { children: ReactNode }) {
         setExtras((s) => ({ ...s, orderRevisions: s.orderRevisions.filter((r) => r.id !== id) }));
         const uid_ = uidRef.current;
         if (cloudEnabled && supabase && uid_) {
-          void supabase.from("order_revisions").delete().eq("id", id).then(({ error }) => { if (error) console.warn("Sync revision delete failed:", error.message); });
+          void supabase.from("order_revisions").delete().eq("id", id).eq("user_id", uid_).then(({ error }) => { if (error) console.warn("Sync revision delete failed:", error.message); });
         }
       },
       setOrderScope: (orderId, scope) => {
@@ -1135,7 +1135,7 @@ export function ExtrasProvider({ children }: { children: ReactNode }) {
           if (patch.quote !== undefined) row.quote = patch.quote;
           if (patch.approved !== undefined) row.approved = patch.approved;
           if (Object.keys(row).length) {
-            void supabase.from("testimonials").update(row).eq("id", id).then(({ error }) => { if (error) console.warn("Sync testimonial update failed:", error.message); });
+            void supabase.from("testimonials").update(row).eq("id", id).eq("user_id", uid_).then(({ error }) => { if (error) console.warn("Sync testimonial update failed:", error.message); });
           }
         }
       },
@@ -1170,7 +1170,7 @@ export function ExtrasProvider({ children }: { children: ReactNode }) {
         }
         const uid_ = uidRef.current;
         if (cloudEnabled && supabase && uid_) {
-          void supabase.from("testimonials").delete().eq("id", id).then(({ error }) => { if (error) console.warn("Sync testimonial delete failed:", error.message); });
+          void supabase.from("testimonials").delete().eq("id", id).eq("user_id", uid_).then(({ error }) => { if (error) console.warn("Sync testimonial delete failed:", error.message); });
         }
       },
       setPortfolioSettings: (patch) => {
@@ -1214,7 +1214,7 @@ export function ExtrasProvider({ children }: { children: ReactNode }) {
           if ("paidDate" in patch) row.paid_date = patch.paidDate || null;
           if (patch.notes !== undefined) row.notes = patch.notes;
           if (Object.keys(row).length) {
-            void supabase.from("subcontractor_payouts").update(row).eq("id", id).then(({ error }) => { if (error) console.warn("Sync subcontractor update failed:", error.message); });
+            void supabase.from("subcontractor_payouts").update(row).eq("id", id).eq("user_id", uid_).then(({ error }) => { if (error) console.warn("Sync subcontractor update failed:", error.message); });
           }
         }
       },
@@ -1222,7 +1222,7 @@ export function ExtrasProvider({ children }: { children: ReactNode }) {
         setExtras((s) => ({ ...s, subcontractorPayouts: s.subcontractorPayouts.filter((sp) => sp.id !== id) }));
         const uid_ = uidRef.current;
         if (cloudEnabled && supabase && uid_) {
-          void supabase.from("subcontractor_payouts").delete().eq("id", id).then(({ error }) => { if (error) console.warn("Sync subcontractor delete failed:", error.message); });
+          void supabase.from("subcontractor_payouts").delete().eq("id", id).eq("user_id", uid_).then(({ error }) => { if (error) console.warn("Sync subcontractor delete failed:", error.message); });
         }
       },
       setWeeklyCapacityHours: (hours) => {

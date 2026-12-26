@@ -251,7 +251,7 @@ export default function Quotes() {
                       }}><Link2 className="h-3.5 w-3.5 text-primary" /></Button>
                       <Button variant="ghost" size="iconSm" title="Export PDF" aria-label="Export PDF" onClick={() => setPreview(item)}><FileText className="h-3.5 w-3.5" /></Button>
                       <Button variant="ghost" size="iconSm" aria-label="Edit" onClick={() => openEdit(item)}><Pencil className="h-3.5 w-3.5" /></Button>
-                      <Button variant="ghost" size="iconSm" className="text-danger" aria-label="Delete" onClick={() => { removeQuote(item.id); toast.success("Quote deleted"); }}><Trash2 className="h-3.5 w-3.5" /></Button>
+                      <Button variant="ghost" size="iconSm" className="text-danger" aria-label="Delete" onClick={() => { if (!window.confirm("Delete this quote? This cannot be undone.")) return; removeQuote(item.id); toast.success("Quote deleted"); }}><Trash2 className="h-3.5 w-3.5" /></Button>
                     </td>
                   </tr>
                 ))}
