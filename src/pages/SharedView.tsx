@@ -758,12 +758,21 @@ export default function SharedView() {
                     rawStore.orders = [newOrder, ...rawStore.orders];
                     localStorage.setItem("ordinadeck:v1", JSON.stringify(rawStore));
                   }
-                  const rawExtras = JSON.parse(localStorage.getItem("ordinadeck:extras:v1") || "{}");
-                  if (Array.isArray(rawExtras.quotes) && doc.quoteId) {
-                    rawExtras.quotes = rawExtras.quotes.map((q: Record<string, unknown>) =>
-                      q.id === doc.quoteId ? { ...q, status: "converted", orderId, acceptedAt: nowIso } : q,
-                    );
-                    localStorage.setItem("ordinadeck:extras:v1", JSON.stringify(rawExtras));
+                  const updateQuoteKey = (key: string) => {
+                    const rawStr = localStorage.getItem(key);
+                    if (!rawStr) return;
+                    const rawExtras = JSON.parse(rawStr);
+                    if (Array.isArray(rawExtras.quotes) && doc.quoteId) {
+                      rawExtras.quotes = rawExtras.quotes.map((q: Record<string, unknown>) =>
+                        q.id === doc.quoteId ? { ...q, status: "converted", orderId, acceptedAt: nowIso } : q,
+                      );
+                      localStorage.setItem(key, JSON.stringify(rawExtras));
+                    }
+                  };
+                  updateQuoteKey("ordinadeck:extras:v1");
+                  for (let i = 0; i < localStorage.length; i++) {
+                    const k = localStorage.key(i);
+                    if (k && k.startsWith("ordinadeck:extras:v1:")) updateQuoteKey(k);
                   }
                 } catch {
                   // ignore storage errors

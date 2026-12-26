@@ -176,7 +176,7 @@ export default function Reviews() {
                     variant="ghost"
                     className="text-danger"
                     aria-label="Delete review"
-                    onClick={() => { removeTestimonial(t.id); toast.success("Review deleted"); }}
+                    onClick={() => { if (!window.confirm("Delete this review? This cannot be undone.")) return; removeTestimonial(t.id); toast.success("Review deleted"); }}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </Button>
