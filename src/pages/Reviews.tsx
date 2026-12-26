@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { CheckCircle2, ExternalLink, Eye, EyeOff, Link2, MessageSquareQuote, Plus, Star, Trash2 } from "lucide-react";
 import { Badge, Button, Card, Checkbox, EmptyState, Input } from "@/components/ui/primitives";
-import { Modal, modalActions } from "@/components/ui/dialog";
+import { ConfirmModal, Modal, modalActions } from "@/components/ui/dialog";
 import { Field, sel, ta } from "@/components/ui/form";
 import { useStore } from "@/store/store";
 import { useExtras } from "@/lib/workspaceExtras";
@@ -14,6 +14,7 @@ export default function Reviews() {
   const { userId } = useAuth();
   const { data } = useStore();
   const { extras, addTestimonial, updateTestimonial, removeTestimonial, setPortfolioSettings } = useExtras();
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; client?: string } | null>(null);
   const portfolioPath = userId ? `/portfolio?u=${encodeURIComponent(userId)}` : "/portfolio";
   const [modalOpen, setModalOpen] = useState(false);
   const [form, setForm] = useState({
@@ -176,7 +177,7 @@ export default function Reviews() {
                     variant="ghost"
                     className="text-danger"
                     aria-label="Delete review"
-                    onClick={() => { if (!window.confirm("Delete this review? This cannot be undone.")) return; removeTestimonial(t.id); toast.success("Review deleted"); }}
+                    onClick={() => setDeleteTarget({ id: t.id, client: t.client })}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </Button>
@@ -209,6 +210,19 @@ export default function Reviews() {
           </div>
         </form>
       </Modal>
+      <ConfirmModal
+        open={Boolean(deleteTarget)}
+        onOpenChange={(o) => { if (!o) setDeleteTarget(null); }}
+        title="Delete review?"
+        description={deleteTarget?.client ? `Are you sure you want to delete the review from "${deleteTarget.client}"? This cannot be undone.` : "Are you sure you want to delete this review? This cannot be undone."}
+        confirmLabel="Delete review"
+        onConfirm={() => {
+          if (!deleteTarget) return;
+          removeTestimonial(deleteTarget.id);
+          toast.success("Review deleted");
+          setDeleteTarget(null);
+        }}
+      />
     </div>
   );
 }

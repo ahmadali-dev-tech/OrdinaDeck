@@ -4,7 +4,7 @@ import { format, parseISO } from "date-fns";
 import { toast } from "sonner";
 import { ArrowRight, CheckCircle2, FileCheck2, LayoutGrid, List, Pencil, Plus, Search, Trash2, TrendingUp, XCircle } from "lucide-react";
 import { Badge, Button, Card, EmptyState, Input } from "@/components/ui/primitives";
-import { Modal, modalActions } from "@/components/ui/dialog";
+import { ConfirmModal, Modal, modalActions } from "@/components/ui/dialog";
 import { Field, sel, ta } from "@/components/ui/form";
 import { useStore } from "@/store/store";
 import { useExtras, type Lead, type LeadStage } from "@/lib/workspaceExtras";
@@ -25,6 +25,7 @@ const SOURCES = ["Direct", "Referral", "WhatsApp", "Website", "Upwork", "Fiverr"
 export default function Leads() {
   const { data } = useStore();
   const { extras, addLead, updateLead, removeLead, addQuote } = useExtras();
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; name?: string } | null>(null);
   const nav = useNavigate();
 
   const [view, setView] = useState<"board" | "list">("board");
@@ -273,7 +274,7 @@ export default function Leads() {
                           <Button variant="ghost" size="iconSm" aria-label="Edit lead" onClick={() => openEdit(lead)}>
                             <Pencil className="h-3 w-3" />
                           </Button>
-                          <Button variant="ghost" size="iconSm" className="text-danger" aria-label="Delete lead" onClick={() => { if (!window.confirm("Delete this lead? This cannot be undone.")) return; removeLead(lead.id); toast.success("Lead deleted"); }}>
+                          <Button variant="ghost" size="iconSm" className="text-danger" aria-label="Delete lead" onClick={() => setDeleteTarget({ id: lead.id, name: lead.title || lead.client })}>
                             <Trash2 className="h-3 w-3" />
                           </Button>
                         </div>
@@ -351,7 +352,7 @@ export default function Leads() {
                         </Button>
                       )}
                       <Button variant="ghost" size="iconSm" aria-label="Edit" onClick={() => openEdit(lead)}><Pencil className="h-3.5 w-3.5" /></Button>
-                      <Button variant="ghost" size="iconSm" className="text-danger" aria-label="Delete" onClick={() => { if (!window.confirm("Delete this lead? This cannot be undone.")) return; removeLead(lead.id); toast.success("Lead deleted"); }}><Trash2 className="h-3.5 w-3.5" /></Button>
+                      <Button variant="ghost" size="iconSm" className="text-danger" aria-label="Delete" onClick={() => setDeleteTarget({ id: lead.id, name: lead.title || lead.client })}><Trash2 className="h-3.5 w-3.5" /></Button>
                     </td>
                   </tr>
                 ))}
@@ -398,6 +399,19 @@ export default function Leads() {
           </div>
         </form>
       </Modal>
+      <ConfirmModal
+        open={Boolean(deleteTarget)}
+        onOpenChange={(o) => { if (!o) setDeleteTarget(null); }}
+        title="Delete lead?"
+        description={deleteTarget?.name ? `Are you sure you want to delete "${deleteTarget.name}"? This cannot be undone.` : "Are you sure you want to delete this lead? This cannot be undone."}
+        confirmLabel="Delete lead"
+        onConfirm={() => {
+          if (!deleteTarget) return;
+          removeLead(deleteTarget.id);
+          toast.success("Lead deleted");
+          setDeleteTarget(null);
+        }}
+      />
     </div>
   );
 }

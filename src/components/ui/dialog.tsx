@@ -1,6 +1,7 @@
 import * as D from "@radix-ui/react-dialog";
-import { X } from "lucide-react";
+import { AlertTriangle, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/primitives";
 
 interface Props { open: boolean; onOpenChange: (o: boolean) => void; title: string; description?: string; side?: boolean; children: React.ReactNode }
 export function Modal({ open, onOpenChange, title, description, side, children }: Props) {
@@ -21,5 +22,70 @@ export function Modal({ open, onOpenChange, title, description, side, children }
     </D.Root>
   );
 }
+
+interface ConfirmModalProps {
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  title: string;
+  description?: string;
+  confirmLabel?: string;
+  cancelLabel?: string;
+  destructive?: boolean;
+  onConfirm: () => void;
+}
+export function ConfirmModal({
+  open,
+  onOpenChange,
+  title,
+  description = "This action cannot be undone.",
+  confirmLabel = "Delete",
+  cancelLabel = "Cancel",
+  destructive = true,
+  onConfirm,
+}: ConfirmModalProps) {
+  return (
+    <D.Root open={open} onOpenChange={onOpenChange}>
+      <D.Portal>
+        <D.Overlay className="animate__animated animate__fadeIn fixed inset-0 z-50 bg-[hsl(200_62%_5%/.55)] backdrop-blur-sm" style={{ ["--animate-duration" as string]: ".18s" }} />
+        <D.Content
+          aria-describedby={undefined}
+          className="animate__animated animate__fadeIn fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-2xl border bg-surface p-5 shadow-2xl focus:outline-none"
+          style={{ ["--animate-duration" as string]: ".2s" }}
+        >
+          <div className="flex items-start gap-3.5">
+            <div className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl", destructive ? "bg-danger/10 text-danger" : "bg-primary-soft text-primary")}>
+              <AlertTriangle className="h-5 w-5" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <D.Title className="font-display text-base font-bold text-fg">{title}</D.Title>
+              <p className="mt-1 text-sm text-subtle">{description}</p>
+            </div>
+            <D.Close className="rounded-lg p-1 text-subtle transition hover:bg-muted" aria-label="Close">
+              <X className="h-4 w-4" />
+            </D.Close>
+          </div>
+          <div className={cn(modalActions, "mt-5 border-t pt-4")}>
+            <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)}>
+              {cancelLabel}
+            </Button>
+            <Button
+              type="button"
+              variant={destructive ? "outline" : "primary"}
+              size="sm"
+              className={destructive ? "border-transparent bg-danger text-white hover:bg-danger/90 hover:text-white" : undefined}
+              onClick={() => {
+                onConfirm();
+                onOpenChange(false);
+              }}
+            >
+              {confirmLabel}
+            </Button>
+          </div>
+        </D.Content>
+      </D.Portal>
+    </D.Root>
+  );
+}
+
 /** Standard modal / side-panel footer: secondary first, primary last; stacks full-width on mobile. Put a destructive button first with `sm:mr-auto`. */
 export const modalActions = "mt-1 flex flex-col-reverse gap-2 border-t pt-4 sm:flex-row sm:items-center sm:justify-end [&>button]:w-full sm:[&>button]:w-auto";

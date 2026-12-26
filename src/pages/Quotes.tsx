@@ -5,7 +5,7 @@ import { format, parseISO } from "date-fns";
 import { toast } from "sonner";
 import { ArrowRightCircle, FileCheck2, FileText, Link2, MessageCircle, Pencil, Plus, Printer, Search, Trash2 } from "lucide-react";
 import { Badge, Button, Card, EmptyState, Input } from "@/components/ui/primitives";
-import { Modal, modalActions } from "@/components/ui/dialog";
+import { ConfirmModal, Modal, modalActions } from "@/components/ui/dialog";
 import { Field, sel, ta } from "@/components/ui/form";
 import { useStore } from "@/store/store";
 import { useExtras, type Quote, type QuoteStatus } from "@/lib/workspaceExtras";
@@ -26,6 +26,7 @@ const TONES: Record<QuoteStatus, "muted" | "primary" | "success" | "danger" | "w
 export default function Quotes() {
   const { data, add } = useStore();
   const { extras, addQuote, updateQuote, removeQuote } = useExtras();
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; title?: string } | null>(null);
   const nav = useNavigate();
   const [q, setQ] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
@@ -251,7 +252,7 @@ export default function Quotes() {
                       }}><Link2 className="h-3.5 w-3.5 text-primary" /></Button>
                       <Button variant="ghost" size="iconSm" title="Export PDF" aria-label="Export PDF" onClick={() => setPreview(item)}><FileText className="h-3.5 w-3.5" /></Button>
                       <Button variant="ghost" size="iconSm" aria-label="Edit" onClick={() => openEdit(item)}><Pencil className="h-3.5 w-3.5" /></Button>
-                      <Button variant="ghost" size="iconSm" className="text-danger" aria-label="Delete" onClick={() => { if (!window.confirm("Delete this quote? This cannot be undone.")) return; removeQuote(item.id); toast.success("Quote deleted"); }}><Trash2 className="h-3.5 w-3.5" /></Button>
+                      <Button variant="ghost" size="iconSm" className="text-danger" aria-label="Delete" onClick={() => setDeleteTarget({ id: item.id, title: item.title })}><Trash2 className="h-3.5 w-3.5" /></Button>
                     </td>
                   </tr>
                 ))}
@@ -318,6 +319,19 @@ export default function Quotes() {
           </div>
         )}
       </Modal>
+      <ConfirmModal
+        open={Boolean(deleteTarget)}
+        onOpenChange={(o) => { if (!o) setDeleteTarget(null); }}
+        title="Delete quote?"
+        description={deleteTarget?.title ? `Are you sure you want to delete "${deleteTarget.title}"? This cannot be undone.` : "Are you sure you want to delete this quote? This cannot be undone."}
+        confirmLabel="Delete quote"
+        onConfirm={() => {
+          if (!deleteTarget) return;
+          removeQuote(deleteTarget.id);
+          toast.success("Quote deleted");
+          setDeleteTarget(null);
+        }}
+      />
     </div>
   );
 }

@@ -3,7 +3,7 @@ import { format, parseISO } from "date-fns";
 import { toast } from "sonner";
 import { CheckCircle2, FileSignature, FileText, Link2, Pencil, Plus, Printer, Search, Trash2 } from "lucide-react";
 import { Badge, Button, Card, EmptyState, Input } from "@/components/ui/primitives";
-import { Modal, modalActions } from "@/components/ui/dialog";
+import { ConfirmModal, Modal, modalActions } from "@/components/ui/dialog";
 import { Field, sel, ta } from "@/components/ui/form";
 import { useStore } from "@/store/store";
 import { useExtras, type Contract, type ContractStatus } from "@/lib/workspaceExtras";
@@ -117,6 +117,7 @@ This retainer renews monthly until cancelled by either party with at least 14 da
 export default function Contracts() {
   const { data } = useStore();
   const { extras, addContract, updateContract, removeContract } = useExtras();
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; title?: string } | null>(null);
 
   const [q, setQ] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
@@ -372,7 +373,7 @@ export default function Contracts() {
                       <Button variant="ghost" size="iconSm" aria-label="Edit" onClick={() => openEdit(item)}>
                         <Pencil className="h-3.5 w-3.5" />
                       </Button>
-                      <Button variant="ghost" size="iconSm" className="text-danger" aria-label="Delete" onClick={() => { if (!window.confirm("Delete this contract? This cannot be undone.")) return; removeContract(item.id); toast.success("Contract deleted"); }}>
+                      <Button variant="ghost" size="iconSm" className="text-danger" aria-label="Delete" onClick={() => setDeleteTarget({ id: item.id, title: item.title })}>
                         <Trash2 className="h-3.5 w-3.5" />
                       </Button>
                     </td>
@@ -496,6 +497,19 @@ export default function Contracts() {
           </div>
         )}
       </Modal>
+      <ConfirmModal
+        open={Boolean(deleteTarget)}
+        onOpenChange={(o) => { if (!o) setDeleteTarget(null); }}
+        title="Delete contract?"
+        description={deleteTarget?.title ? `Are you sure you want to delete "${deleteTarget.title}"? This cannot be undone.` : "Are you sure you want to delete this contract? This cannot be undone."}
+        confirmLabel="Delete contract"
+        onConfirm={() => {
+          if (!deleteTarget) return;
+          removeContract(deleteTarget.id);
+          toast.success("Contract deleted");
+          setDeleteTarget(null);
+        }}
+      />
     </div>
   );
 }
