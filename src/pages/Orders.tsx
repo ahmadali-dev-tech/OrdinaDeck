@@ -168,7 +168,7 @@ export default function Orders() {
   const viewAttachments = useMemo(() => view ? extras.attachments.filter((a) => a.entityType === "order" && a.entityId === view.id) : [], [view, extras.attachments]);
   const viewPaidSum = viewPayments.reduce((s, p) => s + p.amount, 0);
   const viewRemaining = view ? Math.max(0, view.net - (view.payment === "paid" ? view.net : viewPaidSum)) : 0;
-  const viewRevisions = useMemo(() => view ? extras.orderRevisions.filter((r) => r.orderId === view.id) : [], [view, extras.orderRevisions]);
+  const viewRevisions = useMemo(() => view ? extras.orderRevisions.filter((r) => r.orderId === view.id).sort((a, b) => a.createdAt.localeCompare(b.createdAt)) : [], [view, extras.orderRevisions]);
   const viewScope = view ? (extras.orderScopes[view.id] ?? { includedRevisions: 2, extraRevisionFee: 25 }) : { includedRevisions: 2, extraRevisionFee: 25 };
   const viewOverScope = viewRevisions.length > viewScope.includedRevisions;
   const viewSubs = useMemo(() => view ? extras.subcontractorPayouts.filter((sp) => sp.orderId === view.id) : [], [view, extras.subcontractorPayouts]);
@@ -585,19 +585,50 @@ export default function Orders() {
               </div>
               {viewOverScope && (() => {
                 const extraRevs = viewRevisions.filter((r) => r.isExtra);
-                const extraCount = Math.max(1, viewRevisions.length - viewScope.includedRevisions);
-                const freeCount = viewRevisions.filter((r) => r.resolution === "complimentary").length;
-                const estValue = extraCount * viewScope.extraRevisionFee;
+                const unresolvedRevs = extraRevs.filter((r) => !r.resolution);
+                const allResolved = extraRevs.length > 0 && unresolvedRevs.length === 0;
+                const actionCount = unresolvedRevs.length || Math.max(1, viewRevisions.length - viewScope.includedRevisions);
+                const totalExtraCount = Math.max(1, viewRevisions.length - viewScope.includedRevisions);
+                const freeCount = extraRevs.filter((r) => r.resolution === "complimentary").length;
+                const noticeCount = extraRevs.filter((r) => r.resolution === "courtesy_sent").length;
+                const quotedCount = extraRevs.filter((r) => r.resolution === "quoted").length;
+                const estValue = actionCount * viewScope.extraRevisionFee;
+                const totalValue = totalExtraCount * viewScope.extraRevisionFee;
                 const courtesyMsg = `Hi ${view.client || "there"}, just a quick note on "${view.title}" — this latest revision is technically outside the ${viewScope.includedRevisions} included rounds, but I'm happy to cover it free this time as a courtesy! For any further rounds after this, the standard extra revision rate is ${money(viewScope.extraRevisionFee, view.currency)} per round. Thanks!`;
+
+                if (allResolved) {
+                  const summaryParts = [
+                    freeCount > 0 ? `${freeCount} free` : "",
+                    noticeCount > 0 ? `${noticeCount} notice sent` : "",
+                    quotedCount > 0 ? `${quotedCount} quoted` : "",
+                  ].filter(Boolean).join(" · ");
+                  return (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border/70 bg-surface px-2.5 py-1.5 text-[11px] text-subtle">
+                      <span>
+                        Extra revisions handled: <strong className="text-fg">{summaryParts}</strong> ({money(totalValue, view.currency)} est. value)
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          for (const r of extraRevs) updateOrderRevision(r.id, { resolution: undefined });
+                        }}
+                        className="font-semibold text-primary hover:underline"
+                      >
+                        Change
+                      </button>
+                    </div>
+                  );
+                }
+
                 return (
                   <div className="space-y-2 rounded-md border border-warn/40 bg-warn/10 px-2.5 py-2.5 text-xs">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-warn">
                       <span className="flex items-center gap-1.5 font-medium">
                         <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-                        {extraCount} extra revision{extraCount === 1 ? "" : "s"} beyond included scope
+                        {actionCount} extra revision{actionCount === 1 ? "" : "s"} beyond included scope
                       </span>
                       <span className="text-[11px] font-semibold">
-                        Est. value: {money(estValue, view.currency)}{freeCount > 0 ? ` · ${freeCount} free` : ""}
+                        Est. value: {money(estValue, view.currency)}
                       </span>
                     </div>
                     <div className="flex flex-wrap gap-1.5">
@@ -606,8 +637,8 @@ export default function Orders() {
                         variant="outline"
                         className="h-7 bg-surface text-[11px]"
                         onClick={() => {
-                          for (const r of extraRevs) {
-                            if (r.resolution !== "quoted") updateOrderRevision(r.id, { resolution: "complimentary" });
+                          for (const r of unresolvedRevs) {
+                            updateOrderRevision(r.id, { resolution: "complimentary" });
                           }
                           toast.success(`Marked as complimentary (internal value: ${money(estValue, view.currency)})`);
                         }}
@@ -619,8 +650,8 @@ export default function Orders() {
                         variant="outline"
                         className="h-7 bg-surface text-[11px]"
                         onClick={() => {
-                          for (const r of extraRevs) {
-                            if (!r.resolution) updateOrderRevision(r.id, { resolution: "courtesy_sent" });
+                          for (const r of unresolvedRevs) {
+                            updateOrderRevision(r.id, { resolution: "courtesy_sent" });
                           }
                           void navigator.clipboard?.writeText(courtesyMsg);
                           const cp = view.client ? extras.clientProfiles[view.client.trim().toLowerCase()] : undefined;
@@ -638,17 +669,17 @@ export default function Orders() {
                         onClick={() => {
                           const amt = Math.max(1, estValue);
                           const createdQ = addQuote({
-                            title: `Extra Revision (${extraCount}x) — ${view.title}`,
+                            title: `Extra Revision (${actionCount}x) — ${view.title}`,
                             client: view.client,
                             marketplace: view.marketplace,
-                            scope: `Out-of-scope revision fee (${extraCount} extra round(s) beyond the ${viewScope.includedRevisions} included).`,
+                            scope: `Out-of-scope revision fee (${actionCount} extra round(s) beyond the ${viewScope.includedRevisions} included).`,
                             gross: amt,
                             currency: view.currency,
                             feePct: view.feePct,
                             status: "sent",
                             notes: `Generated from revision tracker for order "${view.title}".`,
                           });
-                          for (const r of extraRevs) {
+                          for (const r of unresolvedRevs) {
                             updateOrderRevision(r.id, { resolution: "quoted", quoteId: createdQ.id });
                           }
                           const url = buildQuoteShareUrl(createdQ, data.settings.name);
