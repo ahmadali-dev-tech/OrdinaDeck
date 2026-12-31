@@ -1,3 +1,4 @@
+import { scanFileBeforeUpload } from "@/lib/fileSecurity";
 import { toast } from "sonner";
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Cycle } from "@/store/types";
@@ -1035,9 +1036,14 @@ export function ExtrasProvider({ children }: { children: ReactNode }) {
         }
       },
       uploadAttachment: async (entityType, entityId, file) => {
+        const scan = await scanFileBeforeUpload(file);
+        if (!scan.safe) {
+          toast.error(scan.reason || "File blocked by security scan.");
+          throw new Error(scan.reason || "File blocked by security scan.");
+        }
         const id = uid();
         const uid_ = uidRef.current;
-        const safeName = file.name.replace(/[^\w.\-() ]+/g, "_");
+        const safeName = scan.safeName;
         const storagePath = uid_ ? `${uid_}/${entityType}/${entityId}/${id}-${safeName}` : `local/${entityType}/${entityId}/${id}-${safeName}`;
         let localDataUrl: string | undefined;
 
