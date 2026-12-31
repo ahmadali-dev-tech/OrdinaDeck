@@ -148,12 +148,14 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
   return (
     <header className="glass sticky top-0 z-30 flex h-16 shrink-0 items-center gap-3 border-x-0 border-t-0 px-4 md:px-7">
       <Button variant="ghost" size="icon" className="h-9 w-9 rounded-lg text-subtle hover:bg-muted hover:text-fg focus-visible:ring-2 focus-visible:ring-primary/50 md:hidden" onClick={onMenu} aria-label="Open menu"><MenuIcon className="h-5 w-5" /></Button>
-      <div className="hidden shrink-0 sm:block">
-        <nav className="flex items-center gap-1 whitespace-nowrap text-xs text-subtle" aria-label="Breadcrumb">
-          <Link to="/" className="hover:text-fg">OrdinaDeck</Link><ChevronRight className="h-3 w-3" /><span>{page?.label ?? "Page"}</span>
-        </nav>
-        <h1 className="font-display truncate text-base font-bold leading-tight">{page?.label ?? "Page"}</h1>
-      </div>
+      <nav className="hidden shrink-0 items-center gap-1.5 whitespace-nowrap font-display text-base leading-none sm:flex" aria-label="Breadcrumb">
+        <Link to="/" className="group relative inline-grid shrink-0 items-center">
+          <span aria-hidden="true" className="invisible col-start-1 row-start-1 font-bold">OrdinaDeck</span>
+          <span className="col-start-1 row-start-1 font-normal text-subtle transition-colors group-hover:font-bold group-hover:text-fg">OrdinaDeck</span>
+        </Link>
+        <ChevronRight className="h-4 w-4 text-subtle/70" />
+        <h1 className="truncate font-bold text-fg">{page?.label ?? "Page"}</h1>
+      </nav>
       <div className="relative mx-auto w-full min-w-0 max-w-md">
         <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle" />
         <Input className="h-9 rounded-full bg-muted/60 pl-10 pr-16" placeholder="Search orders, tasks, notes…" value={q} onChange={(e) => setQ(e.target.value)} onBlur={() => setTimeout(() => setQ(""), 150)} />
