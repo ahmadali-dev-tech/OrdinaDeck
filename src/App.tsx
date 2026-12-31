@@ -1,11 +1,12 @@
 import { lazy, Suspense } from "react";
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { Toaster } from "sonner";
 import { AppShell } from "@/components/layout/AppShell";
 import { StoreProvider, useStore } from "@/store/store";
 import { AuthProvider, useAuth } from "@/auth/AuthProvider";
 import { ExtrasProvider } from "@/lib/workspaceExtras";
 import { BrandLoader } from "@/components/brand/BrandLoader";
+import { ErrorBoundary } from "@/components/ui/ErrorBoundary";
 import { Button } from "@/components/ui/primitives";
 import Auth from "@/pages/Auth";
 
@@ -39,10 +40,6 @@ function Gate({ children }: { children: React.ReactNode }) {
   const auth = useAuth();
   const { status, initializing, error, reload } = useStore();
 
-  // Remember an invite across sign-in / sign-up, then send the user back to it.
-  const invite = new URLSearchParams(window.location.search).get("invite");
-  if (invite) localStorage.setItem("ordinadeck:invite", invite);
-
   if (auth.enabled && auth.loading) return <BrandLoader />;
   if (auth.enabled && (auth.recovery || !auth.session)) return <Auth />;
   if (initializing || status === "loading") return <BrandLoader />;
@@ -53,13 +50,12 @@ function Gate({ children }: { children: React.ReactNode }) {
       <Button onClick={reload}>Try again</Button>
     </div>
   );
-  const pending = localStorage.getItem("ordinadeck:invite");
-  if (auth.enabled && pending) return <Navigate to={`/invite?token=${encodeURIComponent(pending)}`} replace />;
   return <>{children}</>;
 }
 
 export default function App() {
   return (
+    <ErrorBoundary>
     <AuthProvider>
       <StoreProvider>
         <ExtrasProvider>
@@ -108,5 +104,6 @@ export default function App() {
         </ExtrasProvider>
       </StoreProvider>
     </AuthProvider>
+    </ErrorBoundary>
   );
 }

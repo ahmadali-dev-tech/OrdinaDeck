@@ -177,17 +177,19 @@ export interface SubcontractorPayout {
 export type TeamRole = "owner" | "partner" | "assistant" | "viewer";
 export type TeamMemberStatus = "invited" | "active" | "disabled";
 
+export type TeamScopeType = "workspace" | "order" | "task";
+
 export interface TeamMember {
   id: string;
+  ownerId?: string;
   email: string;
   name: string;
   role: TeamRole;
   status: TeamMemberStatus;
+  scopeType?: TeamScopeType;
+  scopeId?: string;
+  scopeLabel?: string;
   inviteToken: string;
-  allOrders: boolean;
-  allTasks: boolean;
-  orderIds: string[];
-  taskIds: string[];
   invitedAt: string;
   createdAt: string;
 }
@@ -410,7 +412,6 @@ interface ExtrasCtx {
   updateOrderRevision: (id: string, patch: Partial<OrderRevision>) => void;
   removeOrderRevision: (id: string) => void;
   setOrderScope: (orderId: string, scope: OrderScope) => void;
-  refreshTestimonials: () => Promise<void>;
   addTestimonial: (t: Omit<Testimonial, "id" | "createdAt">) => Testimonial;
   updateTestimonial: (id: string, patch: Partial<Testimonial>) => void;
   removeTestimonial: (id: string) => void;
@@ -620,7 +621,7 @@ export function ExtrasProvider({ children }: { children: ReactNode }) {
             sb.from("testimonials").select("id, order_id, client_name, company, project_title, rating, quote, approved, created_at").order("created_at", { ascending: false }),
             sb.from("subcontractor_payouts").select("id, order_id, subcontractor_name, role, amount, currency, status, paid_date, notes, created_at").order("created_at", { ascending: false }),
             sb.from("user_preferences").select("weekly_capacity_hours, portfolio_headline, portfolio_bio, portfolio_public_enabled").eq("user_id", userId).maybeSingle(),
-            sb.from("team_members").select("id, email, name, role, status, invite_token, invited_at, created_at, all_orders, all_tasks, order_ids, task_ids").eq("user_id", userId).order("created_at", { ascending: false }),
+            sb.from("team_members").select("id, user_id, email, name, role, status, scope_type, scope_id, scope_label, invite_token, invited_at, created_at").order("created_at", { ascending: false }),
             sb.from("booking_settings").select("enabled, headline, bio, duration_min, start_hour, end_hour, working_days, timezone, meeting_location").eq("user_id", userId).maybeSingle(),
             sb.from("bookings").select("id, booking_type, client_name, client_email, company, notes, slot_date, slot_time, duration_min, status, created_at").order("slot_date", { ascending: true }).order("slot_time", { ascending: true }),
           ]);
@@ -707,15 +708,15 @@ export function ExtrasProvider({ children }: { children: ReactNode }) {
             if (!teamRes.error && teamRes.data) {
               next.teamMembers = teamRes.data.map((r) => ({
                 id: String(r.id),
+                ownerId: r.user_id ? String(r.user_id) : undefined,
                 email: String(r.email),
                 name: String(r.name ?? ""),
                 role: (r.role as TeamRole) ?? "assistant",
                 status: (r.status as TeamMemberStatus) ?? "invited",
+                scopeType: (r.scope_type as TeamScopeType) ?? "workspace",
+                scopeId: r.scope_id ? String(r.scope_id) : undefined,
+                scopeLabel: r.scope_label ? String(r.scope_label) : "Full workspace",
                 inviteToken: String(r.invite_token ?? ""),
-                allOrders: Boolean(r.all_orders),
-                allTasks: Boolean(r.all_tasks),
-                orderIds: (r.order_ids as string[] | null) ?? [],
-                taskIds: (r.task_ids as string[] | null) ?? [],
                 invitedAt: String(r.invited_at ?? r.created_at),
                 createdAt: String(r.created_at),
               }));
@@ -1232,23 +1233,6 @@ export function ExtrasProvider({ children }: { children: ReactNode }) {
           ).then(({ error }) => { if (error) console.warn("Sync order scope failed:", error.message); });
         }
       },
-      refreshTestimonials: async () => {
-        if (!cloudEnabled || !supabase || !uidRef.current) return;
-        const { data, error } = await supabase.from("testimonials")
-          .select("id, order_id, client_name, company, project_title, rating, quote, approved, created_at")
-          .eq("user_id", uidRef.current)
-          .order("created_at", { ascending: false });
-        if (error) { toast.error(`Could not load reviews: ${error.message}`); return; }
-        setExtras((s) => ({
-          ...s,
-          testimonials: (data ?? []).map((r) => ({
-            id: String(r.id), orderId: r.order_id ? String(r.order_id) : undefined,
-            client: String(r.client_name), company: r.company ? String(r.company) : undefined,
-            projectTitle: String(r.project_title ?? "Client Project"), rating: Number(r.rating ?? 5),
-            quote: String(r.quote ?? ""), approved: !!r.approved, createdAt: String(r.created_at),
-          })),
-        }));
-      },
       addTestimonial: (t) => {
         const created: Testimonial = { ...t, id: uid(), createdAt: new Date().toISOString() };
         setExtras((s) => ({ ...s, testimonials: [created, ...s.testimonials] }));
@@ -1264,6 +1248,7 @@ export function ExtrasProvider({ children }: { children: ReactNode }) {
         return created;
       },
       updateTestimonial: (id, patch) => {
+        const prev = extrasRef.current.testimonials.find((t) => t.id === id);
         setExtras((s) => ({
           ...s,
           testimonials: s.testimonials.map((t) => (t.id === id ? { ...t, ...patch } : t)),
@@ -1278,7 +1263,12 @@ export function ExtrasProvider({ children }: { children: ReactNode }) {
           if (patch.quote !== undefined) row.quote = patch.quote;
           if (patch.approved !== undefined) row.approved = patch.approved;
           if (Object.keys(row).length) {
-            void supabase.from("testimonials").update(row).eq("id", id).eq("user_id", uid_).then(({ error }) => { if (error) console.warn("Sync testimonial update failed:", error.message); });
+            void supabase.from("testimonials").update(row).eq("id", id).eq("user_id", uid_).then(({ error }) => {
+              if (error) {
+                if (prev) setExtras((s) => ({ ...s, testimonials: s.testimonials.map((t) => (t.id === id ? prev : t)) }));
+                toast.error(`Failed to update review: ${error.message}`);
+              }
+            });
           }
         }
       },
@@ -1395,23 +1385,28 @@ export function ExtrasProvider({ children }: { children: ReactNode }) {
       },
       addTeamMember: (m) => {
         const now = new Date().toISOString();
+        const uid_ = uidRef.current;
         const created: TeamMember = {
           ...m,
           id: uid(),
+          ownerId: uid_ ?? undefined,
           email: m.email.trim().toLowerCase(),
           name: m.name.trim(),
+          scopeType: m.scopeType ?? "workspace",
+          scopeId: m.scopeId || undefined,
+          scopeLabel: m.scopeLabel || "Full workspace",
           inviteToken: (typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID().replace(/-/g, "") : uid() + uid()),
           invitedAt: now,
           createdAt: now,
         };
         setExtras((s) => ({ ...s, teamMembers: [created, ...s.teamMembers] }));
-        const uid_ = uidRef.current;
         if (cloudEnabled && supabase && uid_) {
           void supabase.from("team_members").insert({
             id: created.id, user_id: uid_, email: created.email, name: created.name,
-            role: created.role, status: created.status, invite_token: created.inviteToken,
+            role: created.role, status: created.status,
+            scope_type: created.scopeType, scope_id: created.scopeId || null, scope_label: created.scopeLabel || "Full workspace",
+            invite_token: created.inviteToken,
             invited_at: created.invitedAt, created_at: created.createdAt,
-            all_orders: created.allOrders, all_tasks: created.allTasks, order_ids: created.orderIds, task_ids: created.taskIds,
           }).then(({ error }) => {
             if (error) {
               console.warn("Sync team member insert failed:", error.message);
@@ -1423,6 +1418,7 @@ export function ExtrasProvider({ children }: { children: ReactNode }) {
         return created;
       },
       updateTeamMember: (id, patch) => {
+        const prev = extrasRef.current.teamMembers.find((m) => m.id === id);
         setExtras((s) => ({
           ...s,
           teamMembers: s.teamMembers.map((m) => (m.id === id ? { ...m, ...patch } : m)),
@@ -1434,20 +1430,27 @@ export function ExtrasProvider({ children }: { children: ReactNode }) {
           if (patch.email !== undefined) row.email = patch.email.trim().toLowerCase();
           if (patch.role !== undefined) row.role = patch.role;
           if (patch.status !== undefined) row.status = patch.status;
-          if (patch.allOrders !== undefined) row.all_orders = patch.allOrders;
-          if (patch.allTasks !== undefined) row.all_tasks = patch.allTasks;
-          if (patch.orderIds !== undefined) row.order_ids = patch.orderIds;
-          if (patch.taskIds !== undefined) row.task_ids = patch.taskIds;
           if (Object.keys(row).length) {
-            void supabase.from("team_members").update(row).eq("id", id).eq("user_id", uid_).then(({ error }) => { if (error) console.warn("Sync team member update failed:", error.message); });
+            void supabase.from("team_members").update(row).eq("id", id).eq("user_id", uid_).then(({ error }) => {
+              if (error) {
+                if (prev) setExtras((s) => ({ ...s, teamMembers: s.teamMembers.map((m) => (m.id === id ? prev : m)) }));
+                toast.error(`Failed to update member: ${error.message}`);
+              }
+            });
           }
         }
       },
       removeTeamMember: (id) => {
+        const prev = extrasRef.current.teamMembers.find((m) => m.id === id);
         setExtras((s) => ({ ...s, teamMembers: s.teamMembers.filter((m) => m.id !== id) }));
         const uid_ = uidRef.current;
         if (cloudEnabled && supabase && uid_) {
-          void supabase.from("team_members").delete().eq("id", id).eq("user_id", uid_).then(({ error }) => { if (error) console.warn("Sync team member delete failed:", error.message); });
+          void supabase.from("team_members").delete().eq("id", id).eq("user_id", uid_).then(({ error }) => {
+            if (error) {
+              if (prev) setExtras((s) => ({ ...s, teamMembers: [prev, ...s.teamMembers] }));
+              toast.error(`Failed to remove member: ${error.message}`);
+            }
+          });
         }
       },
       setBookingSettings: (patch) => {
@@ -1485,6 +1488,7 @@ export function ExtrasProvider({ children }: { children: ReactNode }) {
         return created;
       },
       updateBooking: (id, patch) => {
+        const prev = extrasRef.current.bookings.find((b) => b.id === id);
         setExtras((s) => ({
           ...s,
           bookings: s.bookings.map((b) => (b.id === id ? { ...b, ...patch } : b)),
@@ -1495,15 +1499,26 @@ export function ExtrasProvider({ children }: { children: ReactNode }) {
           if (patch.status !== undefined) row.status = patch.status;
           if (patch.notes !== undefined) row.notes = patch.notes;
           if (Object.keys(row).length) {
-            void supabase.from("bookings").update(row).eq("id", id).eq("user_id", uid_).then(({ error }) => { if (error) console.warn("Sync booking update failed:", error.message); });
+            void supabase.from("bookings").update(row).eq("id", id).eq("user_id", uid_).then(({ error }) => {
+              if (error) {
+                if (prev) setExtras((s) => ({ ...s, bookings: s.bookings.map((b) => (b.id === id ? prev : b)) }));
+                toast.error(`Failed to update booking: ${error.message}`);
+              }
+            });
           }
         }
       },
       removeBooking: (id) => {
+        const prev = extrasRef.current.bookings.find((b) => b.id === id);
         setExtras((s) => ({ ...s, bookings: s.bookings.filter((b) => b.id !== id) }));
         const uid_ = uidRef.current;
         if (cloudEnabled && supabase && uid_) {
-          void supabase.from("bookings").delete().eq("id", id).eq("user_id", uid_).then(({ error }) => { if (error) console.warn("Sync booking delete failed:", error.message); });
+          void supabase.from("bookings").delete().eq("id", id).eq("user_id", uid_).then(({ error }) => {
+            if (error) {
+              if (prev) setExtras((s) => ({ ...s, bookings: [prev, ...s.bookings] }));
+              toast.error(`Failed to delete booking: ${error.message}`);
+            }
+          });
         }
       },
     }),

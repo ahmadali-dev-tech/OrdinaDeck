@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Calendar, CalendarCheck2, CheckCircle2, Clock, Download, Globe, Video } from "lucide-react";
 import { BrandMark } from "@/components/brand/BrandMark";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { Button, Card, Input } from "@/components/ui/primitives";
 import { Field, ta } from "@/components/ui/form";
 import { cloudEnabled, supabase } from "@/lib/supabase";
@@ -281,7 +282,26 @@ export default function BookPublic() {
         </header>
 
         {loading ? (
-          <Card className="p-12 text-center text-sm text-subtle">Loading available slots...</Card>
+          <div className="grid min-h-[420px] gap-4 lg:grid-cols-5" aria-label="Loading available slots">
+            <Card className="space-y-5 p-5 lg:col-span-3">
+              <div className="grid gap-2 sm:grid-cols-3">
+                {[0, 1, 2].map((i) => <Skeleton key={i} className="h-16 w-full" />)}
+              </div>
+              <div className="grid grid-cols-3 gap-2 sm:grid-cols-5 md:grid-cols-7">
+                {[0, 1, 2, 3, 4, 5, 6].map((i) => <Skeleton key={i} className="h-14 w-full" />)}
+              </div>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
+                {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => <Skeleton key={i} className="h-11 w-full" />)}
+              </div>
+            </Card>
+            <Card className="space-y-4 p-5 lg:col-span-2">
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-24 w-full" />
+              <Skeleton className="h-10 w-full" />
+            </Card>
+          </div>
         ) : !config.enabled ? (
           <Card className="p-10 text-center text-sm text-subtle">
             This booking page is currently paused. Please check back later.
@@ -351,7 +371,7 @@ export default function BookPublic() {
                 <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-subtle">
                   <Calendar className="h-3.5 w-3.5 text-primary" />2. Pick a date
                 </p>
-                <div className="grid grid-cols-4 gap-2 sm:grid-cols-7">
+                <div className="grid grid-cols-3 gap-2 sm:grid-cols-5 md:grid-cols-7">
                   {availableDates.map((d) => (
                     <button
                       key={d.value}
@@ -379,13 +399,13 @@ export default function BookPublic() {
                     No free slots left on this date. Please pick another day.
                   </p>
                 ) : (
-                  <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
                     {timeSlots.map((slot) => (
                       <button
                         key={slot}
                         type="button"
                         onClick={() => setSelectedTime(slot)}
-                        className={`rounded-lg border px-2 py-2 text-xs font-semibold transition ${
+                        className={`min-h-[44px] rounded-lg border px-2 py-2 text-xs font-semibold transition ${
                           selectedTime === slot
                             ? "border-primary bg-primary-soft text-primary"
                             : "border-border bg-surface hover:bg-muted/30"

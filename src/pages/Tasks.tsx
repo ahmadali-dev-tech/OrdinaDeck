@@ -1,4 +1,3 @@
-import { SharedWithMe } from "@/components/team";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { format, parseISO } from "date-fns";
@@ -130,7 +129,6 @@ export default function Tasks() {
 
   return (
     <div className="space-y-4">
-      <SharedWithMe only="task" />
       <div className="flex flex-wrap items-center gap-2">
         <form onSubmit={quickAdd} className="flex min-w-[260px] flex-1 gap-2">
           <Input className="h-9" placeholder="Quick add a task and press Enter…" value={quick} onChange={(e) => setQuick(e.target.value)} />

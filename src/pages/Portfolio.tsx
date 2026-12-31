@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Award, CheckCircle2, MessageSquareQuote, Star } from "lucide-react";
 import { BrandMark } from "@/components/brand/BrandMark";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { cloudEnabled, supabase } from "@/lib/supabase";
 import type { PortfolioSettings, Testimonial } from "@/lib/workspaceExtras";
 
@@ -147,8 +148,20 @@ export default function Portfolio() {
             This public portfolio is currently paused by the workspace owner.
           </div>
         ) : !remoteLoaded ? (
-          <div className="rounded-3xl border border-border bg-surface p-12 text-center text-sm text-subtle">
-            Loading verified reviews...
+          <div className="grid min-h-[260px] gap-4 sm:grid-cols-2" aria-label="Loading verified reviews">
+            {[0, 1].map((i) => (
+              <div key={i} className="flex flex-col justify-between rounded-2xl border border-border bg-surface p-6 shadow-sm">
+                <div className="space-y-3">
+                  <Skeleton className="h-4 w-28" />
+                  <Skeleton className="h-3.5 w-full" />
+                  <Skeleton className="h-3.5 w-5/6" />
+                </div>
+                <div className="mt-5 space-y-1.5 border-t border-border/60 pt-3">
+                  <Skeleton className="h-3.5 w-32" />
+                  <Skeleton className="h-3 w-24" />
+                </div>
+              </div>
+            ))}
           </div>
         ) : testimonials.length === 0 ? (
           <div className="rounded-3xl border border-border bg-surface p-12 text-center">

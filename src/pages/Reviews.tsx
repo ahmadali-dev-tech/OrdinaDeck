@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { CheckCircle2, ExternalLink, Eye, EyeOff, Link2, MessageSquareQuote, Plus, Star, Trash2 } from "lucide-react";
@@ -13,18 +13,7 @@ import { useAuth } from "@/auth/AuthProvider";
 export default function Reviews() {
   const { userId } = useAuth();
   const { data } = useStore();
-  const { extras, addTestimonial, updateTestimonial, removeTestimonial, setPortfolioSettings, refreshTestimonials } = useExtras();
-  const { userId: signedInId } = useAuth();
-
-  // Clients submit from their own device, so reload when this page opens or regains focus.
-  const refreshRef = useRef(refreshTestimonials);
-  refreshRef.current = refreshTestimonials;
-  useEffect(() => {
-    const load = () => void refreshRef.current();
-    load();
-    window.addEventListener("focus", load);
-    return () => window.removeEventListener("focus", load);
-  }, [signedInId]);
+  const { extras, addTestimonial, updateTestimonial, removeTestimonial, setPortfolioSettings } = useExtras();
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; client?: string } | null>(null);
   const portfolioPath = userId ? `/portfolio?u=${encodeURIComponent(userId)}` : "/portfolio";
   const [modalOpen, setModalOpen] = useState(false);
@@ -229,8 +218,22 @@ export default function Reviews() {
         confirmLabel="Delete review"
         onConfirm={() => {
           if (!deleteTarget) return;
+          const prev = extras.testimonials.find((t) => t.id === deleteTarget.id);
           removeTestimonial(deleteTarget.id);
-          toast.success("Review deleted");
+          toast.success("Review deleted", prev ? {
+            action: {
+              label: "Undo",
+              onClick: () => addTestimonial({
+                orderId: prev.orderId,
+                client: prev.client,
+                company: prev.company,
+                projectTitle: prev.projectTitle,
+                rating: prev.rating,
+                quote: prev.quote,
+                approved: prev.approved,
+              }),
+            },
+          } : undefined);
           setDeleteTarget(null);
         }}
       />

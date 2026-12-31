@@ -623,9 +623,6 @@ export default function SharedView() {
                   return;
                 }
                 if (res.id) entry.id = res.id;
-              } else if (cloudEnabled) {
-                toast.error("This review link is incomplete. Please ask for a new link.");
-                return;
               } else {
                 const saveReviewKey = (key: string) => {
                   try {

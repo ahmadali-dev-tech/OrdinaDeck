@@ -27,7 +27,7 @@ const STATUS_TONE: Record<BookingStatus, "warn" | "success" | "primary" | "muted
 
 export default function Bookings() {
   const { userId } = useAuth();
-  const { extras, setBookingSettings, updateBooking, removeBooking, addLead } = useExtras();
+  const { extras, setBookingSettings, addBooking, updateBooking, removeBooking, addLead } = useExtras();
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; client: string } | null>(null);
 
   const bs = extras.bookingSettings;
@@ -55,8 +55,8 @@ export default function Bookings() {
         <p className="text-sm text-subtle">
           Share your Slotly-style public booking link so clients can book calls or project kickoff slots directly.
         </p>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button size="sm" onClick={copyLink}>
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
+          <Button size="sm" className="w-full sm:w-auto" onClick={copyLink}>
             <Link2 className="h-4 w-4 text-primary" />Copy booking URL
           </Button>
           <Link to={bookingPath} target="_blank" rel="noreferrer">
@@ -294,8 +294,24 @@ export default function Bookings() {
         confirmLabel="Delete booking"
         onConfirm={() => {
           if (!deleteTarget) return;
+          const prev = extras.bookings.find((b) => b.id === deleteTarget.id);
           removeBooking(deleteTarget.id);
-          toast.success("Booking deleted");
+          toast.success("Booking deleted", prev ? {
+            action: {
+              label: "Undo",
+              onClick: () => addBooking({
+                bookingType: prev.bookingType,
+                clientName: prev.clientName,
+                clientEmail: prev.clientEmail,
+                company: prev.company,
+                notes: prev.notes,
+                slotDate: prev.slotDate,
+                slotTime: prev.slotTime,
+                durationMin: prev.durationMin,
+                status: prev.status,
+              }),
+            },
+          } : undefined);
           setDeleteTarget(null);
         }}
       />

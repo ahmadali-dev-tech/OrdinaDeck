@@ -22,6 +22,7 @@
   --success: 156 62% 46%; --danger: 4 82% 62%; --warn: 34 94% 56%;
   --ink: 200 62% 5%; --glow: 176 80% 50%;
 }
+html { scrollbar-gutter: stable; }
 html, body, #root { height: 100%; }
 body { @apply bg-bg text-fg font-sans antialiased; font-size: 14px; background-image: url(/bg/dots.svg); background-attachment: fixed; }
 h1, h2, h3, .font-display { font-family: 'Bricolage Grotesque Variable', 'DM Sans Variable', ui-sans-serif, system-ui, sans-serif; letter-spacing: -0.02em; }
