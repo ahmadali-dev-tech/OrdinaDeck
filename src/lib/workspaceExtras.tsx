@@ -410,6 +410,7 @@ interface ExtrasCtx {
   updateOrderRevision: (id: string, patch: Partial<OrderRevision>) => void;
   removeOrderRevision: (id: string) => void;
   setOrderScope: (orderId: string, scope: OrderScope) => void;
+  refreshTestimonials: () => Promise<void>;
   addTestimonial: (t: Omit<Testimonial, "id" | "createdAt">) => Testimonial;
   updateTestimonial: (id: string, patch: Partial<Testimonial>) => void;
   removeTestimonial: (id: string) => void;
@@ -1230,6 +1231,23 @@ export function ExtrasProvider({ children }: { children: ReactNode }) {
             { onConflict: "user_id,order_id" },
           ).then(({ error }) => { if (error) console.warn("Sync order scope failed:", error.message); });
         }
+      },
+      refreshTestimonials: async () => {
+        if (!cloudEnabled || !supabase || !uidRef.current) return;
+        const { data, error } = await supabase.from("testimonials")
+          .select("id, order_id, client_name, company, project_title, rating, quote, approved, created_at")
+          .eq("user_id", uidRef.current)
+          .order("created_at", { ascending: false });
+        if (error) { toast.error(`Could not load reviews: ${error.message}`); return; }
+        setExtras((s) => ({
+          ...s,
+          testimonials: (data ?? []).map((r) => ({
+            id: String(r.id), orderId: r.order_id ? String(r.order_id) : undefined,
+            client: String(r.client_name), company: r.company ? String(r.company) : undefined,
+            projectTitle: String(r.project_title ?? "Client Project"), rating: Number(r.rating ?? 5),
+            quote: String(r.quote ?? ""), approved: !!r.approved, createdAt: String(r.created_at),
+          })),
+        }));
       },
       addTestimonial: (t) => {
         const created: Testimonial = { ...t, id: uid(), createdAt: new Date().toISOString() };

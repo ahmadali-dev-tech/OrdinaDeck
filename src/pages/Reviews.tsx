@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { CheckCircle2, ExternalLink, Eye, EyeOff, Link2, MessageSquareQuote, Plus, Star, Trash2 } from "lucide-react";
@@ -13,7 +13,18 @@ import { useAuth } from "@/auth/AuthProvider";
 export default function Reviews() {
   const { userId } = useAuth();
   const { data } = useStore();
-  const { extras, addTestimonial, updateTestimonial, removeTestimonial, setPortfolioSettings } = useExtras();
+  const { extras, addTestimonial, updateTestimonial, removeTestimonial, setPortfolioSettings, refreshTestimonials } = useExtras();
+  const { userId: signedInId } = useAuth();
+
+  // Clients submit from their own device, so reload when this page opens or regains focus.
+  const refreshRef = useRef(refreshTestimonials);
+  refreshRef.current = refreshTestimonials;
+  useEffect(() => {
+    const load = () => void refreshRef.current();
+    load();
+    window.addEventListener("focus", load);
+    return () => window.removeEventListener("focus", load);
+  }, [signedInId]);
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; client?: string } | null>(null);
   const portfolioPath = userId ? `/portfolio?u=${encodeURIComponent(userId)}` : "/portfolio";
   const [modalOpen, setModalOpen] = useState(false);
