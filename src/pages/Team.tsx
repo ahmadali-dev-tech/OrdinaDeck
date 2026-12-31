@@ -361,7 +361,7 @@ export default function Team() {
 
       <Modal open={modalOpen} onOpenChange={setModalOpen} title="Invite team member(s)" description="Each invite link is locked strictly to its invited email address.">
         <form onSubmit={invite} className="space-y-4">
-          <Field label="Email address(es) *" hint="Add one email, or separate multiple emails with commas or new lines.">
+          <Field label="Email address(es) *">
             <textarea
               required
               rows={2}
@@ -370,6 +370,7 @@ export default function Team() {
               onChange={(e) => setForm({ ...form, emails: e.target.value })}
               placeholder={"partner@studio.com, assistant@studio.com"}
             />
+            <p className="mt-1 text-[11px] text-subtle">Add one email, or separate multiple emails with commas or new lines.</p>
           </Field>
           <Field label="Name (optional, for single invite)">
             <Input
