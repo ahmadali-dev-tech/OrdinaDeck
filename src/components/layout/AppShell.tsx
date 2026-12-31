@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { PageSkeleton } from "@/components/ui/Skeleton";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Sidebar } from "./Sidebar";
@@ -132,7 +133,9 @@ export function AppShell() {
         </Modal>
         <main className="flex-1 overflow-y-auto p-4 pb-28 md:p-7 md:pb-7">
           <motion.div key={pathname} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.18 }} className="mx-auto max-w-7xl">
-            <Outlet />
+            <Suspense fallback={<PageSkeleton />}>
+              <Outlet />
+            </Suspense>
           </motion.div>
         </main>
       </div>
