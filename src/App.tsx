@@ -17,6 +17,9 @@ const Quotes = lazy(() => import("@/pages/Quotes"));
 const Contracts = lazy(() => import("@/pages/Contracts"));
 const Reviews = lazy(() => import("@/pages/Reviews"));
 const Portfolio = lazy(() => import("@/pages/Portfolio"));
+const Team = lazy(() => import("@/pages/Team"));
+const Bookings = lazy(() => import("@/pages/Bookings"));
+const BookPublic = lazy(() => import("@/pages/BookPublic"));
 const Clients = lazy(() => import("@/pages/Clients"));
 const Income = lazy(() => import("@/pages/Income"));
 const Expenses = lazy(() => import("@/pages/Expenses"));
@@ -58,6 +61,7 @@ export default function App() {
               <Routes>
                 <Route path="/share" element={<SharedView />} />
                 <Route path="/portfolio" element={<Portfolio />} />
+                <Route path="/book" element={<BookPublic />} />
                 <Route path="*" element={
             <Gate>
               <Suspense fallback={<BrandLoader />}>
@@ -69,6 +73,8 @@ export default function App() {
                     <Route path="quotes" element={<Quotes />} />
                     <Route path="contracts" element={<Contracts />} />
                     <Route path="reviews" element={<Reviews />} />
+                    <Route path="bookings" element={<Bookings />} />
+                    <Route path="team" element={<Team />} />
                     <Route path="clients" element={<Clients />} />
                     <Route path="income" element={<Income />} />
                     <Route path="expenses" element={<Expenses />} />

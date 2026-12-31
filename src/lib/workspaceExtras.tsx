@@ -173,6 +173,48 @@ export interface SubcontractorPayout {
   createdAt: string;
 }
 
+export type TeamRole = "owner" | "partner" | "assistant" | "viewer";
+export type TeamMemberStatus = "invited" | "active" | "disabled";
+
+export interface TeamMember {
+  id: string;
+  email: string;
+  name: string;
+  role: TeamRole;
+  status: TeamMemberStatus;
+  inviteToken: string;
+  invitedAt: string;
+  createdAt: string;
+}
+
+export type BookingStatus = "pending" | "confirmed" | "completed" | "cancelled";
+
+export interface BookingSettings {
+  enabled: boolean;
+  headline: string;
+  bio: string;
+  durationMin: 15 | 30 | 45 | 60;
+  startHour: number;
+  endHour: number;
+  workingDays: number[]; // 0=Sun..6=Sat
+  timezone: string;
+  meetingLocation: string;
+}
+
+export interface Booking {
+  id: string;
+  bookingType: string;
+  clientName: string;
+  clientEmail: string;
+  company?: string;
+  notes: string;
+  slotDate: string; // YYYY-MM-DD
+  slotTime: string; // HH:MM
+  durationMin: number;
+  status: BookingStatus;
+  createdAt: string;
+}
+
 export interface WorkspaceExtras {
   taxRatePct: number;
   useConversion: boolean;
@@ -210,6 +252,9 @@ export interface WorkspaceExtras {
   subcontractorPayouts: SubcontractorPayout[];
   weeklyCapacityHours: number;
   orderEstimatedHours: Record<string, number>;
+  teamMembers: TeamMember[];
+  bookingSettings: BookingSettings;
+  bookings: Booking[];
 }
 
 const AUTO_RET_KEY = "ordinadeck:auto-retainers:v1";
@@ -268,6 +313,19 @@ const DEFAULT_EXTRAS: WorkspaceExtras = {
   subcontractorPayouts: [],
   weeklyCapacityHours: 40,
   orderEstimatedHours: {},
+  teamMembers: [],
+  bookingSettings: {
+    enabled: true,
+    headline: "Book a Discovery Call",
+    bio: "Pick a time slot that works for you to discuss your project scope and timeline.",
+    durationMin: 30,
+    startHour: 10,
+    endHour: 18,
+    workingDays: [1, 2, 3, 4, 5],
+    timezone: "UTC",
+    meetingLocation: "Google Meet / Zoom link will be sent after confirmation",
+  },
+  bookings: [],
 };
 
 function loadExtras(userId: string | null): WorkspaceExtras {
@@ -295,6 +353,13 @@ function loadExtras(userId: string | null): WorkspaceExtras {
       subcontractorPayouts: Array.isArray(raw.subcontractorPayouts) ? raw.subcontractorPayouts : [],
       weeklyCapacityHours: typeof raw.weeklyCapacityHours === "number" && raw.weeklyCapacityHours > 0 ? raw.weeklyCapacityHours : 40,
       orderEstimatedHours: raw.orderEstimatedHours && typeof raw.orderEstimatedHours === "object" ? raw.orderEstimatedHours : {},
+      teamMembers: Array.isArray(raw.teamMembers) ? raw.teamMembers : [],
+      bookingSettings: {
+        ...DEFAULT_EXTRAS.bookingSettings,
+        ...(raw.bookingSettings || {}),
+        workingDays: Array.isArray(raw.bookingSettings?.workingDays) ? raw.bookingSettings.workingDays : DEFAULT_EXTRAS.bookingSettings.workingDays,
+      },
+      bookings: Array.isArray(raw.bookings) ? raw.bookings : [],
       activeTimer: raw.activeTimer || null,
     };
   } catch {
@@ -349,6 +414,13 @@ interface ExtrasCtx {
   removeSubcontractorPayout: (id: string) => void;
   setWeeklyCapacityHours: (hours: number) => void;
   setOrderEstimatedHours: (orderId: string, hours: number) => void;
+  addTeamMember: (m: Omit<TeamMember, "id" | "inviteToken" | "invitedAt" | "createdAt">) => TeamMember;
+  updateTeamMember: (id: string, patch: Partial<TeamMember>) => void;
+  removeTeamMember: (id: string) => void;
+  setBookingSettings: (patch: Partial<BookingSettings>) => void;
+  addBooking: (b: Omit<Booking, "id" | "createdAt">) => Booking;
+  updateBooking: (id: string, patch: Partial<Booking>) => void;
+  removeBooking: (id: string) => void;
 }
 
 const Ctx = createContext<ExtrasCtx>(null!);
@@ -534,7 +606,7 @@ export function ExtrasProvider({ children }: { children: ReactNode }) {
 
         // Hydrate Leads, Contracts, Revisions, Scopes, Testimonials, Subcontractor Payouts (optional until migrations applied)
         try {
-          const [leadsRes, contractsRes, revsRes, scopesRes, testRes, subsRes, capRes] = await Promise.all([
+          const [leadsRes, contractsRes, revsRes, scopesRes, testRes, subsRes, capRes, teamRes, bSetRes, bListRes] = await Promise.all([
             sb.from("leads").select("id, title, client_name, email, phone, source, estimated_value, currency, stage, notes, quote_id, created_at, updated_at").order("created_at", { ascending: false }),
             sb.from("contracts").select("id, title, client_name, template_name, order_id, quote_id, scope, payment_terms, included_revisions, total_amount, currency, body, status, share_token, signed_by_name, signed_by_email, signed_signature_data, signed_at, created_at").order("created_at", { ascending: false }),
             sb.from("order_revisions").select("id, order_id, summary, requested_by, status, is_extra, quote_id, created_at").order("created_at", { ascending: false }),
@@ -542,6 +614,9 @@ export function ExtrasProvider({ children }: { children: ReactNode }) {
             sb.from("testimonials").select("id, order_id, client_name, company, project_title, rating, quote, approved, created_at").order("created_at", { ascending: false }),
             sb.from("subcontractor_payouts").select("id, order_id, subcontractor_name, role, amount, currency, status, paid_date, notes, created_at").order("created_at", { ascending: false }),
             sb.from("user_preferences").select("weekly_capacity_hours, portfolio_headline, portfolio_bio, portfolio_public_enabled").eq("user_id", userId).maybeSingle(),
+            sb.from("team_members").select("id, email, name, role, status, invite_token, invited_at, created_at").order("created_at", { ascending: false }),
+            sb.from("booking_settings").select("enabled, headline, bio, duration_min, start_hour, end_hour, working_days, timezone, meeting_location").eq("user_id", userId).maybeSingle(),
+            sb.from("bookings").select("id, booking_type, client_name, client_email, company, notes, slot_date, slot_time, duration_min, status, created_at").order("slot_date", { ascending: true }).order("slot_time", { ascending: true }),
           ]);
 
           if (live) {
@@ -622,6 +697,47 @@ export function ExtrasProvider({ children }: { children: ReactNode }) {
                 bio: String(capRes.data.portfolio_bio ?? next.portfolioSettings.bio),
                 publicEnabled: capRes.data.portfolio_public_enabled !== undefined ? !!capRes.data.portfolio_public_enabled : next.portfolioSettings.publicEnabled,
               };
+            }
+            if (!teamRes.error && teamRes.data) {
+              next.teamMembers = teamRes.data.map((r) => ({
+                id: String(r.id),
+                email: String(r.email),
+                name: String(r.name ?? ""),
+                role: (r.role as TeamRole) ?? "assistant",
+                status: (r.status as TeamMemberStatus) ?? "invited",
+                inviteToken: String(r.invite_token ?? ""),
+                invitedAt: String(r.invited_at ?? r.created_at),
+                createdAt: String(r.created_at),
+              }));
+            }
+            if (!bSetRes.error && bSetRes.data) {
+              const bs = bSetRes.data;
+              next.bookingSettings = {
+                enabled: bs.enabled !== undefined ? !!bs.enabled : next.bookingSettings.enabled,
+                headline: String(bs.headline ?? next.bookingSettings.headline),
+                bio: String(bs.bio ?? next.bookingSettings.bio),
+                durationMin: ([15, 30, 45, 60].includes(Number(bs.duration_min)) ? Number(bs.duration_min) : 30) as 15 | 30 | 45 | 60,
+                startHour: typeof bs.start_hour === "number" ? bs.start_hour : next.bookingSettings.startHour,
+                endHour: typeof bs.end_hour === "number" ? bs.end_hour : next.bookingSettings.endHour,
+                workingDays: Array.isArray(bs.working_days) ? bs.working_days.map(Number) : next.bookingSettings.workingDays,
+                timezone: String(bs.timezone ?? next.bookingSettings.timezone),
+                meetingLocation: String(bs.meeting_location ?? next.bookingSettings.meetingLocation),
+              };
+            }
+            if (!bListRes.error && bListRes.data) {
+              next.bookings = bListRes.data.map((r) => ({
+                id: String(r.id),
+                bookingType: String(r.booking_type ?? "Discovery Call"),
+                clientName: String(r.client_name),
+                clientEmail: String(r.client_email),
+                company: r.company ? String(r.company) : undefined,
+                notes: String(r.notes ?? ""),
+                slotDate: String(r.slot_date),
+                slotTime: String(r.slot_time),
+                durationMin: Number(r.duration_min ?? 30),
+                status: (r.status as BookingStatus) ?? "pending",
+                createdAt: String(r.created_at),
+              }));
             }
           }
         } catch {
@@ -1248,6 +1364,108 @@ export function ExtrasProvider({ children }: { children: ReactNode }) {
             },
             { onConflict: "user_id,order_id" },
           ).then(({ error }) => { if (error) console.warn("Sync estimated hours failed:", error.message); });
+        }
+      },
+      addTeamMember: (m) => {
+        const now = new Date().toISOString();
+        const created: TeamMember = {
+          ...m,
+          id: uid(),
+          email: m.email.trim().toLowerCase(),
+          name: m.name.trim(),
+          inviteToken: (typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID().replace(/-/g, "") : uid() + uid()),
+          invitedAt: now,
+          createdAt: now,
+        };
+        setExtras((s) => ({ ...s, teamMembers: [created, ...s.teamMembers] }));
+        const uid_ = uidRef.current;
+        if (cloudEnabled && supabase && uid_) {
+          void supabase.from("team_members").insert({
+            id: created.id, user_id: uid_, email: created.email, name: created.name,
+            role: created.role, status: created.status, invite_token: created.inviteToken,
+            invited_at: created.invitedAt, created_at: created.createdAt,
+          }).then(({ error }) => { if (error) console.warn("Sync team member insert failed:", error.message); });
+        }
+        return created;
+      },
+      updateTeamMember: (id, patch) => {
+        setExtras((s) => ({
+          ...s,
+          teamMembers: s.teamMembers.map((m) => (m.id === id ? { ...m, ...patch } : m)),
+        }));
+        const uid_ = uidRef.current;
+        if (cloudEnabled && supabase && uid_) {
+          const row: Record<string, unknown> = {};
+          if (patch.name !== undefined) row.name = patch.name;
+          if (patch.email !== undefined) row.email = patch.email.trim().toLowerCase();
+          if (patch.role !== undefined) row.role = patch.role;
+          if (patch.status !== undefined) row.status = patch.status;
+          if (Object.keys(row).length) {
+            void supabase.from("team_members").update(row).eq("id", id).eq("user_id", uid_).then(({ error }) => { if (error) console.warn("Sync team member update failed:", error.message); });
+          }
+        }
+      },
+      removeTeamMember: (id) => {
+        setExtras((s) => ({ ...s, teamMembers: s.teamMembers.filter((m) => m.id !== id) }));
+        const uid_ = uidRef.current;
+        if (cloudEnabled && supabase && uid_) {
+          void supabase.from("team_members").delete().eq("id", id).eq("user_id", uid_).then(({ error }) => { if (error) console.warn("Sync team member delete failed:", error.message); });
+        }
+      },
+      setBookingSettings: (patch) => {
+        const merged = { ...extrasRef.current.bookingSettings, ...patch };
+        setExtras((s) => ({ ...s, bookingSettings: { ...s.bookingSettings, ...patch } }));
+        const uid_ = uidRef.current;
+        if (cloudEnabled && supabase && uid_) {
+          void supabase.from("booking_settings").upsert({
+            user_id: uid_,
+            enabled: merged.enabled,
+            headline: merged.headline,
+            bio: merged.bio,
+            duration_min: merged.durationMin,
+            start_hour: merged.startHour,
+            end_hour: merged.endHour,
+            working_days: merged.workingDays,
+            timezone: merged.timezone,
+            meeting_location: merged.meetingLocation,
+          }, { onConflict: "user_id" }).then(({ error }) => { if (error) console.warn("Sync booking settings failed:", error.message); });
+        }
+      },
+      addBooking: (b) => {
+        const created: Booking = { ...b, id: uid(), createdAt: new Date().toISOString() };
+        setExtras((s) => ({ ...s, bookings: [created, ...s.bookings] }));
+        const uid_ = uidRef.current;
+        if (cloudEnabled && supabase && uid_) {
+          void supabase.from("bookings").insert({
+            id: created.id, user_id: uid_, booking_type: created.bookingType,
+            client_name: created.clientName, client_email: created.clientEmail.trim().toLowerCase(),
+            company: created.company || null, notes: created.notes,
+            slot_date: created.slotDate, slot_time: created.slotTime,
+            duration_min: created.durationMin, status: created.status, created_at: created.createdAt,
+          }).then(({ error }) => { if (error) console.warn("Sync booking insert failed:", error.message); });
+        }
+        return created;
+      },
+      updateBooking: (id, patch) => {
+        setExtras((s) => ({
+          ...s,
+          bookings: s.bookings.map((b) => (b.id === id ? { ...b, ...patch } : b)),
+        }));
+        const uid_ = uidRef.current;
+        if (cloudEnabled && supabase && uid_) {
+          const row: Record<string, unknown> = {};
+          if (patch.status !== undefined) row.status = patch.status;
+          if (patch.notes !== undefined) row.notes = patch.notes;
+          if (Object.keys(row).length) {
+            void supabase.from("bookings").update(row).eq("id", id).eq("user_id", uid_).then(({ error }) => { if (error) console.warn("Sync booking update failed:", error.message); });
+          }
+        }
+      },
+      removeBooking: (id) => {
+        setExtras((s) => ({ ...s, bookings: s.bookings.filter((b) => b.id !== id) }));
+        const uid_ = uidRef.current;
+        if (cloudEnabled && supabase && uid_) {
+          void supabase.from("bookings").delete().eq("id", id).eq("user_id", uid_).then(({ error }) => { if (error) console.warn("Sync booking delete failed:", error.message); });
         }
       },
     }),
