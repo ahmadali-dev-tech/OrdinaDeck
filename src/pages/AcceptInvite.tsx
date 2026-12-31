@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { CheckCircle2, LogIn, Shield, UsersRound, XCircle } from "lucide-react";
+import { CheckCircle2, Lock, LogIn, Shield, UsersRound, XCircle } from "lucide-react";
 import { BrandMark } from "@/components/brand/BrandMark";
 import { Badge, Button, Card } from "@/components/ui/primitives";
 import { useAuth } from "@/auth/AuthProvider";
@@ -14,6 +14,8 @@ interface InviteInfo {
   name?: string;
   role?: string;
   status?: string;
+  scopeType?: string;
+  scopeLabel?: string;
   error?: string;
 }
 
@@ -27,6 +29,7 @@ export default function AcceptInvite() {
   const [info, setInfo] = useState<InviteInfo | null>(null);
   const [accepting, setAccepting] = useState(false);
   const [accepted, setAccepted] = useState(false);
+  const [emailError, setEmailError] = useState("");
 
   useEffect(() => {
     if (!token) {
@@ -41,6 +44,7 @@ export default function AcceptInvite() {
         workspaceName: "OrdinaDeck Workspace (Local)",
         role: "assistant",
         status: "invited",
+        scopeLabel: "Full workspace",
       });
       setLoading(false);
       return;
@@ -65,8 +69,13 @@ export default function AcceptInvite() {
     return () => { live = false; };
   }, [token]);
 
+  const signedEmail = auth.session?.user?.email?.trim().toLowerCase() || "";
+  const invitedEmail = info?.email?.trim().toLowerCase() || "";
+  const isEmailMismatch = Boolean(signedEmail && invitedEmail && signedEmail !== invitedEmail);
+
   async function handleAccept() {
     if (!token) return;
+    setEmailError("");
     setAccepting(true);
     try {
       if (!cloudEnabled || !supabase) {
@@ -75,10 +84,15 @@ export default function AcceptInvite() {
         return;
       }
       const { data, error } = await supabase.rpc("accept_team_invite", { p_token: token });
-      const res = data as { ok?: boolean; requiresAuth?: boolean; alreadyActive?: boolean; error?: string } | null;
+      const res = data as { ok?: boolean; requiresAuth?: boolean; emailMismatch?: boolean; alreadyActive?: boolean; error?: string } | null;
       if (res?.requiresAuth) {
         toast.info("Please sign in or create an account first to accept this invite.");
         nav(`/?invite=${encodeURIComponent(token)}`);
+        return;
+      }
+      if (res?.emailMismatch) {
+        setEmailError(res.error || `Please sign in with ${info?.email} to accept this invitation.`);
+        toast.error(res.error || "Email does not match this invitation.");
         return;
       }
       if (error || !res?.ok) {
@@ -119,7 +133,8 @@ export default function AcceptInvite() {
             <h1 className="font-display text-lg font-bold">Invitation accepted!</h1>
             <p className="text-sm text-subtle">
               You have joined <strong className="text-fg">{info.workspaceName}</strong> as{" "}
-              <strong className="capitalize text-fg">{info.role}</strong>.
+              <strong className="capitalize text-fg">{info.role}</strong>
+              {info.scopeLabel ? ` for ${info.scopeLabel}` : ""}.
             </p>
             <Button variant="primary" size="sm" onClick={() => nav("/")}>Open OrdinaDeck</Button>
           </div>
@@ -138,30 +153,55 @@ export default function AcceptInvite() {
             </div>
             <div className="space-y-1">
               <p className="text-xs font-bold uppercase tracking-[.16em] text-primary">{info.workspaceName}</p>
-              <h1 className="font-display text-xl font-bold">You’re invited to join the team</h1>
+              <h1 className="font-display text-xl font-bold">You’re invited to collaborate</h1>
               <p className="text-sm text-subtle">
-                {info.name ? `Hi ${info.name}, ` : ""}accept this invitation to collaborate inside this workspace.
+                {info.name ? `Hi ${info.name}, ` : ""}review the access details below before accepting.
               </p>
             </div>
-            <div className="flex flex-wrap items-center justify-center gap-2 rounded-xl border border-border bg-muted/25 p-3 text-xs">
-              <span className="inline-flex items-center gap-1 font-medium text-fg">
-                <Shield className="h-3.5 w-3.5 text-primary" /> Role:
-              </span>
-              <Badge tone="primary">{info.role}</Badge>
-              {info.email && <span className="text-subtle">({info.email})</span>}
+
+            <div className="space-y-2 rounded-xl border border-border bg-muted/25 p-3.5 text-left text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-subtle">
+                  <Shield className="h-3.5 w-3.5 text-primary" />Role
+                </span>
+                <Badge tone="primary">{info.role}</Badge>
+              </div>
+              <div className="flex items-center justify-between gap-2 border-t border-border/50 pt-2">
+                <span className="text-subtle">Access to</span>
+                <span className="font-semibold text-fg">{info.scopeLabel || "Full workspace"}</span>
+              </div>
+              {info.email && (
+                <div className="flex items-center justify-between gap-2 border-t border-border/50 pt-2">
+                  <span className="inline-flex items-center gap-1 text-subtle">
+                    <Lock className="h-3 w-3 text-primary" />Locked to
+                  </span>
+                  <span className="font-mono text-[11px] font-semibold text-fg">{info.email}</span>
+                </div>
+              )}
             </div>
+
+            {(isEmailMismatch || emailError) && (
+              <div className="rounded-xl border border-danger/30 bg-danger/10 p-3 text-xs text-danger">
+                {emailError || `You are signed in as ${signedEmail}, but this invite is locked to ${info.email}. Please switch accounts to accept.`}
+              </div>
+            )}
 
             {auth.enabled && !auth.session ? (
               <div className="space-y-2 pt-1">
                 <p className="text-xs text-subtle">
-                  Please sign in (or create an account with your invited email) to accept this invite.
+                  Sign in with <strong className="text-fg">{info.email}</strong> to accept this locked invite.
                 </p>
                 <Button variant="primary" className="w-full" onClick={() => nav(`/?invite=${encodeURIComponent(token)}`)}>
                   <LogIn className="h-4 w-4" />Sign in to accept
                 </Button>
               </div>
             ) : (
-              <Button variant="primary" className="w-full" disabled={accepting} onClick={handleAccept}>
+              <Button
+                variant="primary"
+                className="w-full"
+                disabled={accepting || isEmailMismatch}
+                onClick={handleAccept}
+              >
                 <CheckCircle2 className="h-4 w-4" />{accepting ? "Accepting..." : "Accept invitation"}
               </Button>
             )}
