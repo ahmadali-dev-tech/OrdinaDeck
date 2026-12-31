@@ -165,6 +165,7 @@ export default function Team() {
           />
         </Card>
       ) : (
+        <>
         <div className="space-y-3 md:hidden">
           {extras.teamMembers.map((m) => {
             const isOwner = !m.ownerId || !userId || m.ownerId === userId;
@@ -355,6 +356,7 @@ export default function Team() {
             </table>
           </div>
         </Card>
+        </>
       )}
 
       <Modal open={modalOpen} onOpenChange={setModalOpen} title="Invite team member(s)" description="Each invite link is locked strictly to its invited email address.">
