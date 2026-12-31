@@ -46,6 +46,12 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
   const { extras, stopTimer } = useExtras();
   const avatarUrl = extras.avatarUrl || (auth.session?.user?.user_metadata?.avatar_url as string | undefined) || "";
   const [q, setQ] = useState("");
+  const [debouncedQ, setDebouncedQ] = useState("");
+  useEffect(() => {
+    if (!q.trim()) { setDebouncedQ(""); return; }
+    const id = window.setTimeout(() => setDebouncedQ(q), 250);
+    return () => window.clearTimeout(id);
+  }, [q]);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [tick, setTick] = useState(0);
   const [dismissed, setDismissed] = useState<Record<string, string>>(() => readDismissedAlerts());
@@ -82,7 +88,7 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
   }, [extras.activeTimer, tick]);
 
   const results = useMemo(() => {
-    const s = q.trim().toLowerCase();
+    const s = debouncedQ.trim().toLowerCase();
     if (s.length < 2) return [];
     const m = (t: string) => t.toLowerCase().includes(s);
     return [
@@ -91,7 +97,7 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
       ...data.notes.filter((n) => m(n.title) || m(n.body)).map((n) => ({ id: n.id, label: n.title || "Untitled", kind: "Note", to: "/notes" })),
       ...data.subscriptions.filter((x) => m(x.name)).map((x) => ({ id: x.id, label: x.name, kind: "Subscription", to: "/subscriptions" })),
     ].slice(0, 8);
-  }, [q, data]);
+  }, [debouncedQ, data]);
 
   const alerts = useMemo(() => {
     const m = compute(data, "month", new Date(), { useConversion: extras.useConversion, exchangeRates: extras.exchangeRates });
@@ -167,7 +173,7 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
         >
           {typeof navigator !== "undefined" && /Mac|iPhone|iPad/i.test(navigator.platform) ? "⌘K" : "Ctrl K"}
         </button>
-        {q.trim().length >= 2 && (
+        {debouncedQ.trim().length >= 2 && (
           <div className="glass animate__animated animate__fadeInUp absolute z-40 mt-2 w-full rounded-2xl p-1.5 shadow-lift" style={{ ["--animate-duration" as string]: ".2s" }}>
             {results.length === 0 && <p className="px-2 py-3 text-center text-xs text-subtle">No matches</p>}
             {results.map((r) => (
