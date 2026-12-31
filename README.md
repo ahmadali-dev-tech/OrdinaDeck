@@ -108,7 +108,6 @@ Apply all **15 SQL migrations** in `supabase/migrations/` **in exact order** usi
 18. `20261226000002_team_roles_and_public_booking.sql` — Creates `team_members`, `booking_settings`, `bookings` tables with RLS policies and public booking RPCs (`get_public_booking_config`, `submit_public_booking`)
 19. `20261231000000_team_invite_accept_rpcs.sql` — Adds `get_team_invite` and `accept_team_invite` RPCs for `/invite?token=...` links
 20. `20261231000001_grant_team_and_booking_perms.sql` — Grants explicit `select/insert/update/delete` privileges to `authenticated` on `team_members`, `booking_settings`, and `bookings`
-21. `20261231000002_team_invite_security_and_scope.sql` — Locks invite acceptance to the exact invited email, adds `scope_type/scope_id/scope_label` columns, and enforces owner-only role/status edits
 
 > **Important:** Always run migration #14 (`20261222000000_...`) **before** migration #15 (`20261224000000_...`) and #16 (`20261226000000_...`), because #15 alters `public.order_scopes` and #16 replaces `submit_public_testimonial`.
 
