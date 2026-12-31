@@ -169,10 +169,12 @@ export default function Team() {
                           {copiedId === m.id ? "Copied" : "Invite link"}
                         </Button>
                         <a
-                          href={`mailto:${encodeURIComponent(m.email)}?subject=${encodeURIComponent("You're invited to join my OrdinaDeck workspace")}&body=${encodeURIComponent(`Hi ${m.name || ""},\n\nYou've been invited to join my OrdinaDeck workspace as ${ROLE_META[m.role].label}.\n\nAccept your invite here:\n${window.location.origin}/invite?token=${encodeURIComponent(m.inviteToken)}`)}`}
+                          href={`https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(m.email)}&su=${encodeURIComponent("You're invited to join my OrdinaDeck workspace")}&body=${encodeURIComponent(`Hi ${m.name || ""},\n\nYou've been invited to join my OrdinaDeck workspace as ${ROLE_META[m.role].label}.\n\nAccept your invite here:\n${window.location.origin}/invite?token=${encodeURIComponent(m.inviteToken)}`)}`}
+                          target="_blank"
+                          rel="noreferrer"
                           className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-fg transition hover:bg-primary-soft hover:text-primary"
                         >
-                          <Mail className="h-3.5 w-3.5" />Email
+                          <Mail className="h-3.5 w-3.5" />Send Gmail
                         </a>
                         <Button
                           size="iconSm"

@@ -1,3 +1,4 @@
+import { toast } from "sonner";
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Cycle } from "@/store/types";
 import { uid } from "./utils";
@@ -1384,7 +1385,13 @@ export function ExtrasProvider({ children }: { children: ReactNode }) {
             id: created.id, user_id: uid_, email: created.email, name: created.name,
             role: created.role, status: created.status, invite_token: created.inviteToken,
             invited_at: created.invitedAt, created_at: created.createdAt,
-          }).then(({ error }) => { if (error) console.warn("Sync team member insert failed:", error.message); });
+          }).then(({ error }) => {
+            if (error) {
+              console.warn("Sync team member insert failed:", error.message);
+              setExtras((s) => ({ ...s, teamMembers: s.teamMembers.filter((tm) => tm.id !== created.id) }));
+              toast.error(`Invite not saved to Supabase: ${error.message}`);
+            }
+          });
         }
         return created;
       },
