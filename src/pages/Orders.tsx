@@ -1,3 +1,4 @@
+import { SharedWithMe } from "@/components/team";
 import { FaWhatsapp } from "react-icons/fa6";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -296,6 +297,7 @@ export default function Orders() {
 
   return (
     <div className="space-y-4">
+      <SharedWithMe only="order" />
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {[
           ["Gross revenue", tot.gross, ""],

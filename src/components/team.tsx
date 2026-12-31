@@ -50,7 +50,7 @@ export function AccessPicker({ value, onChange }: { value: Access; onChange: (a:
 interface Item { id: string; title: string; client?: string; due?: string; done: boolean; amount?: number; currency?: string }
 interface Shared { membershipId: string; role: string; workspaceName: string; orders: Item[]; tasks: Item[] }
 
-export function SharedWithMe() {
+export function SharedWithMe({ only }: { only?: "order" | "task" }) {
   const [list, setList] = useState<Shared[]>([]);
   const load = useCallback(async () => {
     if (!cloudEnabled || !supabase) return;
@@ -67,18 +67,18 @@ export function SharedWithMe() {
 
   return (
     <>
-      {list.map((m) => (
+      {list.filter((m) => !only || (only === "order" ? m.orders : m.tasks).length > 0).map((m) => (
         <Card key={m.membershipId} className="space-y-2 p-4">
           <div className="flex items-center gap-2">
-            <h2 className="text-sm font-semibold">Shared with me: {m.workspaceName}</h2>
+            <h2 className="text-sm font-semibold">{only ? `Shared ${only}s from` : "Shared with me:"} {m.workspaceName}</h2>
             <Badge tone="primary">{m.role}</Badge>
           </div>
-          {m.orders.length + m.tasks.length === 0 && <p className="text-xs text-subtle">Nothing has been shared yet.</p>}
-          {(["order", "task"] as const).flatMap((kind) =>
+          {!only && m.orders.length + m.tasks.length === 0 && <p className="text-xs text-subtle">Nothing has been shared yet.</p>}
+          {(only ? [only] : (["order", "task"] as const)).flatMap((kind) =>
             (kind === "order" ? m.orders : m.tasks).map((i) => (
               <label key={i.id} className="flex items-center gap-2 border-t border-border/60 pt-2 text-sm">
                 <input type="checkbox" checked={i.done} disabled={m.role === "viewer"} onChange={() => void toggle(m, kind, i)} />
-                <Badge tone="muted">{kind}</Badge>
+                {!only && <Badge tone="muted">{kind}</Badge>}
                 <span className="flex-1">{i.title}{i.client ? ` — ${i.client}` : ""}</span>
                 {i.amount != null && <span className="text-xs">{i.currency} {i.amount}</span>}
                 {i.due && <span className="text-xs text-subtle">{i.due}</span>}

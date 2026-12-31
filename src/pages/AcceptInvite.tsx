@@ -130,7 +130,7 @@ export default function AcceptInvite() {
               You have joined <strong className="text-fg">{info.workspaceName}</strong> as{" "}
               <strong className="capitalize text-fg">{info.role}</strong>.
             </p>
-            <Button variant="primary" size="sm" onClick={() => nav("/team")}>See what's shared</Button>
+            <Button variant="primary" size="sm" onClick={() => nav(info.allOrders || info.orderCount ? "/orders" : "/tasks")}>See what's shared</Button>
           </div>
         ) : info.status === "disabled" ? (
           <div className="space-y-3">
