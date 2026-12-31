@@ -13,12 +13,6 @@ const ROLE_META: Record<TeamRole, { label: string; desc: string; tone: "primary"
   viewer: { label: "Viewer", desc: "Read-only access to workspace overview", tone: "muted" },
 };
 
-const STATUS_TONE: Record<TeamMemberStatus, "warn" | "success" | "muted"> = {
-  invited: "warn",
-  active: "success",
-  disabled: "muted",
-};
-
 export default function Team() {
   const { extras, addTeamMember, updateTeamMember, removeTeamMember } = useExtras();
   const [modalOpen, setModalOpen] = useState(false);
@@ -48,11 +42,11 @@ export default function Team() {
     });
     setForm({ name: "", email: "", role: "assistant" });
     setModalOpen(false);
-    toast.success("Team invite created! Share the invite link with them.");
+    toast.success("Invite link created! Use Copy or Email to send it.");
   }
 
   function copyInvite(id: string, token: string) {
-    const url = `${window.location.origin}/?invite=${encodeURIComponent(token)}`;
+    const url = `${window.location.origin}/invite?token=${encodeURIComponent(token)}`;
     void navigator.clipboard?.writeText(url);
     setCopiedId(id);
     toast.success("Invite link copied!");
@@ -158,9 +152,7 @@ export default function Team() {
                         <option value="active">Active</option>
                         <option value="disabled">Disabled</option>
                       </select>
-                      <div className="mt-1">
-                        <Badge tone={STATUS_TONE[m.status]}>{m.status}</Badge>
-                      </div>
+
                     </td>
                     <td className="px-4 py-3 text-xs text-subtle">
                       {new Date(m.invitedAt).toLocaleDateString()}
@@ -176,6 +168,12 @@ export default function Team() {
                           {copiedId === m.id ? <Check className="h-3.5 w-3.5 text-success" /> : <Copy className="h-3.5 w-3.5" />}
                           {copiedId === m.id ? "Copied" : "Invite link"}
                         </Button>
+                        <a
+                          href={`mailto:${encodeURIComponent(m.email)}?subject=${encodeURIComponent("You're invited to join my OrdinaDeck workspace")}&body=${encodeURIComponent(`Hi ${m.name || ""},\n\nYou've been invited to join my OrdinaDeck workspace as ${ROLE_META[m.role].label}.\n\nAccept your invite here:\n${window.location.origin}/invite?token=${encodeURIComponent(m.inviteToken)}`)}`}
+                          className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-fg transition hover:bg-primary-soft hover:text-primary"
+                        >
+                          <Mail className="h-3.5 w-3.5" />Email
+                        </a>
                         <Button
                           size="iconSm"
                           variant="ghost"
@@ -226,7 +224,7 @@ export default function Team() {
           </Field>
           <div className={modalActions}>
             <Button type="button" variant="outline" size="sm" onClick={() => setModalOpen(false)}>Cancel</Button>
-            <Button type="submit" variant="primary" size="sm"><UserPlus className="h-4 w-4" />Send invite</Button>
+            <Button type="submit" variant="primary" size="sm"><UserPlus className="h-4 w-4" />Create invite</Button>
           </div>
         </form>
       </Modal>

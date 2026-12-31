@@ -106,6 +106,7 @@ Apply all **15 SQL migrations** in `supabase/migrations/` **in exact order** usi
 16. `20261226000000_one_review_per_order.sql` — Enforces **1 review per completed order** via unique index `testimonials_order_id_uidx`, adds `check_order_reviewed` RPC, and hardens `submit_public_testimonial` to reject incomplete orders and duplicate submissions
 17. `20261226000001_replace_marketplaces_rpc.sql` — Defines the `replace_marketplaces` RPC for fresh Supabase deployments
 18. `20261226000002_team_roles_and_public_booking.sql` — Creates `team_members`, `booking_settings`, `bookings` tables with RLS policies and public booking RPCs (`get_public_booking_config`, `submit_public_booking`)
+19. `20261231000000_team_invite_accept_rpcs.sql` — Adds `get_team_invite` and `accept_team_invite` RPCs for `/invite?token=...` links
 
 > **Important:** Always run migration #14 (`20261222000000_...`) **before** migration #15 (`20261224000000_...`) and #16 (`20261226000000_...`), because #15 alters `public.order_scopes` and #16 replaces `submit_public_testimonial`.
 
