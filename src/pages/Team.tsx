@@ -6,15 +6,15 @@ import { ConfirmModal, Modal, modalActions } from "@/components/ui/dialog";
 import { Field, sel } from "@/components/ui/form";
 import { useExtras, type TeamMemberStatus, type TeamRole } from "@/lib/workspaceExtras";
 
-const ROLE_META: Record<TeamRole, { label: string; desc: string; tone: "primary" | "success" | "warning" | "muted" }> = {
+const ROLE_META: Record<TeamRole, { label: string; desc: string; tone: "primary" | "success" | "warn" | "muted" }> = {
   owner: { label: "Owner", desc: "Full access, billing, settings & team", tone: "primary" },
   partner: { label: "Partner", desc: "Manage orders, leads, quotes & contracts", tone: "success" },
-  assistant: { label: "Assistant", desc: "Tasks, calendar, clients & order updates", tone: "warning" },
+  assistant: { label: "Assistant", desc: "Tasks, calendar, clients & order updates", tone: "warn" },
   viewer: { label: "Viewer", desc: "Read-only access to workspace overview", tone: "muted" },
 };
 
-const STATUS_TONE: Record<TeamMemberStatus, "warning" | "success" | "muted"> = {
-  invited: "warning",
+const STATUS_TONE: Record<TeamMemberStatus, "warn" | "success" | "muted"> = {
+  invited: "warn",
   active: "success",
   disabled: "muted",
 };

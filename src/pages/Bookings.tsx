@@ -18,8 +18,8 @@ const DAYS = [
   { id: 0, label: "Sun" },
 ];
 
-const STATUS_TONE: Record<BookingStatus, "warning" | "success" | "primary" | "muted"> = {
-  pending: "warning",
+const STATUS_TONE: Record<BookingStatus, "warn" | "success" | "primary" | "muted"> = {
+  pending: "warn",
   confirmed: "success",
   completed: "primary",
   cancelled: "muted",
