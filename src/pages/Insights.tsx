@@ -136,12 +136,12 @@ export default function Insights() {
                 <div className="rounded-xl border bg-muted/30 p-3">
                   <p className="flex items-center gap-1.5 text-xs text-subtle"><Repeat className="h-3.5 w-3.5 text-primary" />Repeat-client rate</p>
                   <p className="mt-1 font-display text-2xl font-bold text-primary">{ins.clientInsights.repeatRate.toFixed(0)}%</p>
-                  <p className="text-[11px] text-subtle">{ins.clientInsights.repeatClients} of {ins.clientInsights.totalOrderClients} client(s)</p>
+                  <p className="text-[12px] text-subtle">{ins.clientInsights.repeatClients} of {ins.clientInsights.totalOrderClients} client(s)</p>
                 </div>
                 <div className="rounded-xl border bg-muted/30 p-3">
                   <p className="flex items-center gap-1.5 text-xs text-subtle"><Users className="h-3.5 w-3.5 text-success" />Top client</p>
                   <p className="mt-1 truncate font-display text-base font-bold">{ins.clientInsights.topClients[0]?.name ?? "—"}</p>
-                  <p className="text-[11px] text-subtle">
+                  <p className="text-[12px] text-subtle">
                     {ins.clientInsights.topClients[0]
                       ? `${money(ins.clientInsights.topClients[0].net, c)} (${ins.clientInsights.topShare.toFixed(0)}% share)`
                       : "No orders"}

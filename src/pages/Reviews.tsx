@@ -74,7 +74,7 @@ export default function Reviews() {
         </div>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <Card className="p-4"><p className="text-xs text-subtle">Average rating</p><p className="mt-1 flex items-center gap-1.5 text-xl font-semibold"><Star className="h-4 w-4 fill-amber-400 text-amber-400" />{avgRating}</p></Card>
         <Card className="p-4"><p className="text-xs text-subtle">Published on portfolio</p><p className="mt-1 text-xl font-semibold text-success">{approvedCount}</p></Card>
         <Card className="p-4"><p className="text-xs text-subtle">Total reviews</p><p className="mt-1 text-xl font-semibold">{extras.testimonials.length}</p></Card>
@@ -157,7 +157,7 @@ export default function Reviews() {
               <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2.5">
                 <div>
                   <p className="text-xs font-semibold">{t.client}</p>
-                  <p className="text-[11px] text-subtle">{[t.company, t.projectTitle].filter(Boolean).join(" · ")}</p>
+                  <p className="text-[12px] text-subtle">{[t.company, t.projectTitle].filter(Boolean).join(" · ")}</p>
                 </div>
                 <div className="flex items-center gap-1">
                   <Button

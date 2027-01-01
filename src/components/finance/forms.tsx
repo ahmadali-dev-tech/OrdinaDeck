@@ -95,7 +95,7 @@ export function ExpenseForm({ initial, onSubmit, onCancel, onReceiptFile }: { in
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-primary/40 bg-primary-soft/50 px-3 py-2.5">
         <div className="min-w-0">
           <p className="text-xs font-semibold text-fg">AI Receipt Scanner</p>
-          <p className="truncate text-[11px] text-subtle">{receiptName ? `Attached: ${receiptName}` : "Upload a receipt photo to auto-fill amount & category"}</p>
+          <p className="truncate text-[12px] text-subtle">{receiptName ? `Attached: ${receiptName}` : "Upload a receipt photo to auto-fill amount & category"}</p>
         </div>
         <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border bg-surface px-3 py-1.5 text-xs font-semibold text-primary shadow-sm transition hover:bg-muted focus-within:ring-2 focus-within:ring-primary focus-within:ring-offset-1">
           {scanning ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Camera className="h-3.5 w-3.5" />}

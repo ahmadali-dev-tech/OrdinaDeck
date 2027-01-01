@@ -350,3 +350,8 @@ table tbody tr:hover { background: hsl(var(--primary) / .045); }
 .auth-form-side { background: radial-gradient(ellipse at 85% 0%, rgba(20,184,166,.16), transparent 40%), radial-gradient(ellipse at 0% 100%, rgba(255,181,71,.12), transparent 40%), #FFFFFF; }
 .auth-feature-card { animation: floaty 7s ease-in-out infinite; }
 @keyframes floaty { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+
+/* Easier tapping on touch screens */
+@media (pointer: coarse) {
+  button.h-8:not(.w-8), button.h-9:not(.w-9), select, input:not([type="checkbox"]):not([type="radio"]) { min-height: 40px; }
+}

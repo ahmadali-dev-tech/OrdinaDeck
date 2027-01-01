@@ -88,4 +88,4 @@ export function ConfirmModal({
 }
 
 /** Standard modal / side-panel footer: secondary first, primary last; stacks full-width on mobile. Put a destructive button first with `sm:mr-auto`. */
-export const modalActions = "mt-1 flex flex-col-reverse gap-2 border-t pt-4 sm:flex-row sm:items-center sm:justify-end [&>button]:w-full sm:[&>button]:w-auto";
+export const modalActions = "sticky bottom-0 z-10 bg-surface pb-1 mt-1 flex flex-col-reverse gap-2 border-t pt-4 sm:flex-row sm:items-center sm:justify-end [&>button]:w-full sm:[&>button]:w-auto";

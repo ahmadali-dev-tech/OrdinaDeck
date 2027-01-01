@@ -121,7 +121,7 @@ export default function Team() {
         </Button>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <Card className="p-4">
           <p className="text-xs text-subtle">Total team members</p>
           <p className="mt-1 text-xl font-semibold">{extras.teamMembers.length}</p>
@@ -142,7 +142,7 @@ export default function Team() {
             <Shield className="h-4 w-4 text-primary" />
             <h2 className="text-sm font-semibold">Role permissions & security</h2>
           </div>
-          <span className="inline-flex items-center gap-1 rounded-full border border-border bg-muted/30 px-2.5 py-0.5 text-[11px] text-subtle">
+          <span className="inline-flex items-center gap-1 rounded-full border border-border bg-muted/30 px-2.5 py-0.5 text-[12px] text-subtle">
             <Lock className="h-3 w-3 text-primary" />Invites are locked to each email · Only Owner can edit roles
           </span>
         </div>
@@ -370,7 +370,7 @@ export default function Team() {
               onChange={(e) => setForm({ ...form, emails: e.target.value })}
               placeholder={"partner@studio.com, assistant@studio.com"}
             />
-            <p className="mt-1 text-[11px] text-subtle">Add one email, or separate multiple emails with commas or new lines.</p>
+            <p className="mt-1 text-[12px] text-subtle">Add one email, or separate multiple emails with commas or new lines.</p>
           </Field>
           <Field label="Name (optional, for single invite)">
             <Input

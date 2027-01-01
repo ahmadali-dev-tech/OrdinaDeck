@@ -241,7 +241,7 @@ export function WhatsAppAgentSection() {
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className="text-base font-bold">WhatsApp AI Agent</h3>
-                <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${statusInfo.tone}`}>
+                <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${statusInfo.tone}`}>
                   {isConnected ? <CheckCircle2 className="h-3 w-3" /> : <AlertTriangle className="h-3 w-3" />}
                   {statusInfo.label}
                 </span>
@@ -250,7 +250,7 @@ export function WhatsAppAgentSection() {
                 Connect your personal WhatsApp Agent (<span className="font-medium text-ink">Settings → Agents</span>) to query business metrics, manage orders &amp; tasks, and receive automated reminders.
               </p>
               {connection.last_verified_at && (
-                <p className="mt-1 text-[11px] text-subtle">
+                <p className="mt-1 text-[12px] text-subtle">
                   Last verified: {new Date(connection.last_verified_at).toLocaleString()}
                   {connection.key_last4 ? ` · Key ••••${connection.key_last4}` : ""}
                 </p>
@@ -352,7 +352,7 @@ export function WhatsAppAgentSection() {
                 {isConnected ? "Agent Connected" : "Connect Agent"}
               </Button>
               {isConnected && (
-                <p className="text-[11px] text-subtle">
+                <p className="text-[12px] text-subtle">
                   Disconnect the current agent first before connecting a different Agent API key.
                 </p>
               )}
@@ -368,7 +368,7 @@ export function WhatsAppAgentSection() {
             <div className="flex items-center gap-2 text-sm font-bold">
               <Bell className="h-4 w-4 text-primary" /> Notification Preferences
             </div>
-            {savingPrefs && <span className="text-[11px] text-subtle">Saving…</span>}
+            {savingPrefs && <span className="text-[12px] text-subtle">Saving…</span>}
           </div>
           <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
             {NOTIFICATION_TOGGLES.map((item) => {
@@ -380,7 +380,7 @@ export function WhatsAppAgentSection() {
                 >
                   <div>
                     <div className="text-xs font-semibold">{item.label}</div>
-                    <div className="mt-0.5 text-[11px] leading-snug text-subtle">{item.desc}</div>
+                    <div className="mt-0.5 text-[12px] leading-snug text-subtle">{item.desc}</div>
                   </div>
                   <Checkbox
                     className="mt-0.5"
@@ -524,7 +524,7 @@ export function WhatsAppAgentSection() {
                     </span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold uppercase">{r.delivery_status}</span>
+                    <span className="rounded-full bg-muted px-2 py-0.5 text-[12px] font-semibold uppercase">{r.delivery_status}</span>
                     {r.delivery_status === "scheduled" && (
                       <button
                         type="button"
@@ -555,7 +555,7 @@ export function WhatsAppAgentSection() {
             <div className="flex items-center gap-1.5 text-xs font-bold">
               <History className="h-3.5 w-3.5 text-primary" /> Delivery &amp; Connection Logs
             </div>
-            <div className="max-h-44 space-y-1.5 overflow-y-auto text-[11px]">
+            <div className="max-h-44 space-y-1.5 overflow-y-auto text-[12px]">
               {logs.map((l) => (
                 <div key={l.id} className="flex items-center justify-between gap-2 rounded-lg bg-muted/30 px-2.5 py-1.5">
                   <span className="truncate">
@@ -573,7 +573,7 @@ export function WhatsAppAgentSection() {
             <div className="flex items-center gap-1.5 text-xs font-bold">
               <ShieldCheck className="h-3.5 w-3.5 text-primary" /> AI Action Audit Log
             </div>
-            <div className="max-h-44 space-y-1.5 overflow-y-auto text-[11px]">
+            <div className="max-h-44 space-y-1.5 overflow-y-auto text-[12px]">
               {audit.map((a) => (
                 <div key={a.id} className="flex items-center justify-between gap-2 rounded-lg bg-muted/30 px-2.5 py-1.5">
                   <span className="truncate">{a.summary || `${a.action_type} (${a.entity_type})`}</span>

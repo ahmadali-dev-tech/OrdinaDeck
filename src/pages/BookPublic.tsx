@@ -318,7 +318,7 @@ export default function BookPublic() {
             <div className="rounded-xl border border-border bg-muted/30 p-4 text-sm space-y-1">
               <p className="font-semibold">{done.date} at {done.time} ({done.durationMin} min)</p>
               <p className="text-xs text-subtle">{config.meetingLocation}</p>
-              <p className="text-[11px] text-subtle">Ref: {done.id.slice(0, 8).toUpperCase()}</p>
+              <p className="text-[12px] text-subtle">Ref: {done.id.slice(0, 8).toUpperCase()}</p>
             </div>
             <div className="flex flex-wrap justify-center gap-2 pt-2">
               <Button
@@ -361,7 +361,7 @@ export default function BookPublic() {
                       }`}
                     >
                       <p className="text-xs font-semibold text-fg">{t.id}</p>
-                      <p className="mt-0.5 text-[11px] text-subtle">{t.desc}</p>
+                      <p className="mt-0.5 text-[12px] text-subtle">{t.desc}</p>
                     </button>
                   ))}
                 </div>
@@ -383,7 +383,7 @@ export default function BookPublic() {
                           : "border-border bg-surface hover:bg-muted/30"
                       }`}
                     >
-                      <p className="text-[10px] uppercase opacity-80">{d.weekday}</p>
+                      <p className="text-[12px] uppercase opacity-80">{d.weekday}</p>
                       <p className="text-xs font-bold">{d.label}</p>
                     </button>
                   ))}

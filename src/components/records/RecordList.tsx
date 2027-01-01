@@ -11,7 +11,7 @@ interface Props<T extends { id: string }> {
   filters?: { label: string; get: (r: T) => string }[]; defaultSort: { key: string; dir: 1 | -1 };
   onEdit: (r: T) => void; onDelete: (r: T) => void; deleteNote?: string;
   locked?: (r: T) => string | undefined; extra?: (r: T) => ReactNode;
-  empty: { icon: React.ElementType; title: string; hint: string }; toolbar?: ReactNode;
+  empty: { icon: React.ElementType; title: string; hint: string; action?: { label: string; onClick: () => void } }; toolbar?: ReactNode;
 }
 const PAGE = 10;
 
@@ -53,7 +53,7 @@ export function RecordList<T extends { id: string }>(p: Props<T>) {
         {active && <Button size="sm" variant="ghost" onClick={() => { setQ(""); setSel({}); setFrom(""); setTo(""); }}>Clear</Button>}
         {p.toolbar}
       </div>
-      {rows.length === 0 ? <EmptyState icon={p.empty.icon} title={p.rows.length === 0 ? p.empty.title : "Nothing matches"} hint={p.rows.length === 0 ? p.empty.hint : "Try clearing the filters."} /> : (
+      {rows.length === 0 ? <EmptyState action={p.rows.length === 0 ? p.empty.action : undefined} icon={p.empty.icon} title={p.rows.length === 0 ? p.empty.title : "Nothing matches"} hint={p.rows.length === 0 ? p.empty.hint : "Try clearing the filters."} /> : (
         <div className="overflow-x-auto px-3 pt-3"><table className="w-full text-left text-sm">
           <thead className="text-xs text-subtle"><tr>
             {p.cols.map((c) => (<th key={c.key} className={"pb-2 pr-4 font-medium " + (c.className || "")}>

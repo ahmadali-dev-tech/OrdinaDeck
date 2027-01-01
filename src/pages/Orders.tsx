@@ -296,7 +296,7 @@ export default function Orders() {
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[
           ["Gross revenue", tot.gross, ""],
           ["Platform commission", tot.fee, "text-danger"],
@@ -379,7 +379,7 @@ export default function Orders() {
         </div>
 
         {rows.length === 0 ? (
-          <EmptyState icon={Briefcase} title={data.orders.length === 0 ? "No orders yet" : tab === "overdue" ? "No overdue invoices" : "No orders match"} hint={data.orders.length === 0 ? "Create your first order to track fees and net earnings." : tab === "overdue" ? "All unpaid invoices are within their due dates." : "Try a different tab or clear the filters."} />
+          <EmptyState action={{ label: "New order", onClick: () => setForm("new") }} icon={Briefcase} title={data.orders.length === 0 ? "No orders yet" : tab === "overdue" ? "No overdue invoices" : "No orders match"} hint={data.orders.length === 0 ? "Create your first order to track fees and net earnings." : tab === "overdue" ? "All unpaid invoices are within their due dates." : "Try a different tab or clear the filters."} />
         ) : (
           <div className="overflow-x-auto px-3 pt-3"><table className="w-full text-left text-sm">
             <thead className="text-xs text-subtle"><tr>{head("title", "Order")}<th className="pb-2 pr-4 font-medium">Platform</th>{head("gross", "Gross")}<th className="pb-2 pr-4 font-medium">Fee</th>{head("net", "Net")}{head("dueDate", "Due")}<th className="pb-2 pr-4 font-medium">Status</th><th className="pb-2 font-medium">Payment</th>{tab === "overdue" && <th className="pb-2 pl-4 text-right font-medium">Actions</th>}</tr></thead>
@@ -395,7 +395,7 @@ export default function Orders() {
                       {(() => {
                         const rCount = extras.orderRevisions.filter((r) => r.orderId === o.id).length;
                         const inc = extras.orderScopes[o.id]?.includedRevisions ?? 2;
-                        return rCount > inc ? <Badge tone="danger" className="text-[10px]">+{rCount - inc} rev</Badge> : null;
+                        return rCount > inc ? <Badge tone="danger" className="text-[12px]">+{rCount - inc} rev</Badge> : null;
                       })()}
                     </div>
                     <p className="text-xs text-subtle">{o.client || "—"}</p>
@@ -405,7 +405,7 @@ export default function Orders() {
                     <div>{money(o.net, o.currency)}</div>
                     {(() => {
                       const subSum = extras.subcontractorPayouts.filter((sp) => sp.orderId === o.id).reduce((s, sp) => s + sp.amount, 0);
-                      return subSum > 0 ? <div className="text-[11px] font-medium text-warn">Sub: −{money(subSum, o.currency)} · Profit: {money(o.net - subSum, o.currency)}</div> : null;
+                      return subSum > 0 ? <div className="text-[12px] font-medium text-warn">Sub: −{money(subSum, o.currency)} · Profit: {money(o.net - subSum, o.currency)}</div> : null;
                     })()}
                     {(o.currency !== base || extras.withdrawalFeePct > 0 || extras.withdrawalFixedFee > 0 || extras.fxSpreadPct > 0) && (() => {
                       const th = calcBankTakeHome(o.net, o.currency, base, extras.exchangeRates, {
@@ -414,7 +414,7 @@ export default function Orders() {
                         fxSpreadPct: extras.fxSpreadPct,
                       });
                       return (
-                        <div className="text-[11px] font-semibold text-success" title={`After ${extras.withdrawalFeePct}% + ${extras.withdrawalFixedFee} withdrawal & ${extras.fxSpreadPct}% FX spread (rate ${th.effectiveFxRate})`}>
+                        <div className="text-[12px] font-semibold text-success" title={`After ${extras.withdrawalFeePct}% + ${extras.withdrawalFixedFee} withdrawal & ${extras.fxSpreadPct}% FX spread (rate ${th.effectiveFxRate})`}>
                           ≈ {money(th.bankAmount, base)} bank
                         </div>
                       );
@@ -541,7 +541,7 @@ export default function Orders() {
                     <Input type="number" step="0.01" min="0.01" placeholder="Amount" className="h-9 w-24 text-xs" value={msAmt} onChange={(e) => setMsAmt(e.target.value)} required />
                     <Button size="sm" type="submit" disabled={!msAmt}>Add</Button>
                   </div>
-                  <Checkbox label="Also log in Income" labelClassName="text-[11px] text-subtle" checked={msRecordInc} onChange={(e) => setMsRecordInc(e.target.checked)} />
+                  <Checkbox label="Also log in Income" labelClassName="text-[12px] text-subtle" checked={msRecordInc} onChange={(e) => setMsRecordInc(e.target.checked)} />
                 </form>
               )}
             </div>
@@ -560,7 +560,7 @@ export default function Orders() {
                   style={{ width: `${Math.min(100, viewScope.includedRevisions > 0 ? (viewRevisions.length / viewScope.includedRevisions) * 100 : 100)}%` }}
                 />
               </div>
-              <div className="grid grid-cols-2 gap-2 text-[11px]">
+              <div className="grid grid-cols-2 gap-2 text-[12px]">
                 <label className="flex items-center justify-between gap-1 rounded border bg-surface px-2 py-1">
                   <span className="text-subtle">Included</span>
                   <input
@@ -606,7 +606,7 @@ export default function Orders() {
                     quotedCount > 0 ? `${quotedCount} quoted` : "",
                   ].filter(Boolean).join(" · ");
                   return (
-                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border/70 bg-surface px-2.5 py-1.5 text-[11px] text-subtle">
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border/70 bg-surface px-2.5 py-1.5 text-[12px] text-subtle">
                       <span>
                         Extra revisions handled: <strong className="text-fg">{summaryParts}</strong> ({money(totalValue, view.currency)} est. value)
                       </span>
@@ -646,7 +646,7 @@ export default function Orders() {
                         <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
                         {actionCount} extra revision{actionCount === 1 ? "" : "s"} beyond included scope
                       </span>
-                      <span className="text-[11px] font-semibold">
+                      <span className="text-[12px] font-semibold">
                         Est. value: {money(estValue, view.currency)}
                       </span>
                     </div>
@@ -654,7 +654,7 @@ export default function Orders() {
                       <Button
                         size="sm"
                         variant="outline"
-                        className="h-7 bg-surface text-[11px]"
+                        className="h-7 bg-surface text-[12px]"
                         onClick={() => {
                           for (const r of unresolvedRevs) {
                             updateOrderRevision(r.id, { resolution: "complimentary" });
@@ -667,7 +667,7 @@ export default function Orders() {
                       <Button
                         size="sm"
                         variant="outline"
-                        className="h-7 bg-surface text-[11px]"
+                        className="h-7 bg-surface text-[12px]"
                         onClick={() => {
                           for (const r of unresolvedRevs) {
                             updateOrderRevision(r.id, { resolution: "courtesy_sent" });
@@ -684,7 +684,7 @@ export default function Orders() {
                       <Button
                         size="sm"
                         variant="primary"
-                        className="h-7 text-[11px]"
+                        className="h-7 text-[12px]"
                         onClick={() => {
                           const amt = Math.max(1, totalValue);
                           if (existingQuote) {
@@ -746,7 +746,7 @@ export default function Orders() {
                         {r.isExtra && (
                           <Badge
                             tone={r.resolution === "complimentary" ? "success" : r.resolution === "courtesy_sent" ? "warn" : r.resolution === "quoted" ? "primary" : "danger"}
-                            className="ml-1.5 text-[9px]"
+                            className="ml-1.5 text-[12px]"
                           >
                             {r.resolution === "complimentary" ? "free" : r.resolution === "courtesy_sent" ? "notice sent" : r.resolution === "quoted" ? "quoted" : "extra"}
                           </Badge>
@@ -809,7 +809,7 @@ export default function Orders() {
                             updateSubcontractorPayout(sp.id, { status: nextStatus, paidDate: nextStatus === "paid" ? format(new Date(), "yyyy-MM-dd") : undefined });
                             toast.success(`Marked ${nextStatus}`);
                           }}
-                          className={cn("rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase", sp.status === "paid" ? "bg-success/15 text-success" : "bg-warn/15 text-warn")}
+                          className={cn("rounded px-1.5 py-0.5 text-[12px] font-semibold uppercase", sp.status === "paid" ? "bg-success/15 text-success" : "bg-warn/15 text-warn")}
                         >
                           {sp.status}
                         </button>
@@ -865,7 +865,7 @@ export default function Orders() {
                   <Input type="number" step="0.01" min="0.01" placeholder={subMode === "pct" ? "e.g. 30" : "Amount"} className="h-8 flex-1 text-xs" value={subValue} onChange={(e) => setSubValue(e.target.value)} />
                   <Button size="sm" type="submit" disabled={!subName.trim() || !subValue}>Add</Button>
                 </div>
-                <Checkbox label="Also log payout in Expenses" labelClassName="text-[11px] text-subtle" checked={subRecordExp} onChange={(e) => setSubRecordExp(e.target.checked)} />
+                <Checkbox label="Also log payout in Expenses" labelClassName="text-[12px] text-subtle" checked={subRecordExp} onChange={(e) => setSubRecordExp(e.target.checked)} />
               </form>
             </div>
 

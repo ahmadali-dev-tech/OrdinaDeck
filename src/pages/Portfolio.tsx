@@ -191,7 +191,7 @@ export default function Portfolio() {
                       {[t.company, t.projectTitle].filter(Boolean).join(" · ")}
                     </p>
                   </div>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-success/10 px-2.5 py-0.5 text-[10px] font-semibold text-success">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-success/10 px-2.5 py-0.5 text-[12px] font-semibold text-success">
                     <CheckCircle2 className="h-3 w-3" />Verified
                   </span>
                 </div>

@@ -200,7 +200,7 @@ export default function Quotes() {
         <Button variant="primary" size="sm" onClick={openNew}><Plus className="h-4 w-4" />New quote</Button>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <Card className="p-4"><p className="text-xs text-subtle">Open pipeline ({base})</p><p className="mt-1 text-xl font-semibold text-primary">{money(openTotal, base)}</p></Card>
         <Card className="p-4"><p className="text-xs text-subtle">Accepted / ready</p><p className="mt-1 text-xl font-semibold text-success">{extras.quotes.filter((x) => x.status === "accepted").length}</p></Card>
         <Card className="p-4"><p className="text-xs text-subtle">Converted to orders</p><p className="mt-1 text-xl font-semibold">{extras.quotes.filter((x) => x.status === "converted").length}</p></Card>
@@ -216,7 +216,7 @@ export default function Quotes() {
         </div>
 
         {rows.length === 0 ? (
-          <EmptyState icon={FileCheck2} title="No quotes yet" hint="Draft a proposal with scope and pricing, export a PDF, or convert it to an order." />
+          <EmptyState action={{ label: "New quote", onClick: openNew }} icon={FileCheck2} title="No quotes yet" hint="Draft a proposal with scope and pricing, export a PDF, or convert it to an order." />
         ) : (
           <div className="overflow-x-auto px-3 pt-3">
             <table className="w-full text-left text-sm">
@@ -237,7 +237,7 @@ export default function Quotes() {
                     <td className="pr-4">{item.marketplace}</td>
                     <td className="pr-4 font-medium">{money(item.gross, item.currency)}</td>
                     <td className="pr-4 text-subtle">{item.validUntil ? format(parseISO(item.validUntil), "MMM d, yyyy") : "—"}</td>
-                    <td className="pr-4"><Badge tone={TONES[item.status]}>{item.status}</Badge>{item.acceptedAt && <p className="mt-0.5 text-[10px] text-success">Client accepted</p>}</td>
+                    <td className="pr-4"><Badge tone={TONES[item.status]}>{item.status}</Badge>{item.acceptedAt && <p className="mt-0.5 text-[12px] text-success">Client accepted</p>}</td>
                     <td className="whitespace-nowrap text-right">
                       {item.status !== "converted" && (
                         <Button variant="ghost" size="sm" className="h-8 text-primary" title="Convert to Order" onClick={() => convertToOrder(item)}>

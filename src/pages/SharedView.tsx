@@ -237,7 +237,7 @@ export default function SharedView() {
           <div className="flex items-center gap-3">
             <BrandMark className="h-9 w-9" />
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-[.16em] text-primary">
+              <p className="text-[12px] font-bold uppercase tracking-[.16em] text-primary">
                 {isPortal ? "Client Portal · Read-Only" : isContract ? "Contract · E-Sign" : isReview ? "Client Feedback" : isQuote ? "Proposal / Quote" : "Invoice"}
               </p>
               <h1 className="text-xl font-bold tracking-tight">{doc.workspaceName || "OrdinaDeck Workspace"}</h1>
@@ -245,7 +245,7 @@ export default function SharedView() {
           </div>
           <div className="text-right">
             <p className="font-mono text-xs font-semibold text-subtle">{doc.number}</p>
-            <span className={`mt-1 inline-block rounded-full px-3 py-0.5 text-[11px] font-semibold uppercase ${payBadgeClass}`}>
+            <span className={`mt-1 inline-block rounded-full px-3 py-0.5 text-[12px] font-semibold uppercase ${payBadgeClass}`}>
               {doc.paymentStatus || doc.status}
             </span>
           </div>
@@ -269,7 +269,7 @@ export default function SharedView() {
                   return (
                     <div key={step.id} className="space-y-1.5">
                       <div className={`h-1.5 w-full rounded-full ${done ? "bg-primary" : "bg-border"}`} />
-                      <p className={`text-[11px] font-medium ${done ? "text-fg" : "text-subtle"}`}>{step.label}</p>
+                      <p className={`text-[12px] font-medium ${done ? "text-fg" : "text-subtle"}`}>{step.label}</p>
                     </div>
                   );
                 })}
@@ -280,7 +280,7 @@ export default function SharedView() {
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="rounded-2xl bg-muted/40 p-4">
-            <p className="text-[10px] font-bold uppercase tracking-[.12em] text-subtle">
+            <p className="text-[12px] font-bold uppercase tracking-[.12em] text-subtle">
               {isQuote ? "Prepared For" : "Billed To"}
             </p>
             <p className="mt-1 text-sm font-bold">{doc.client || "Client"}</p>
@@ -288,7 +288,7 @@ export default function SharedView() {
             {doc.clientEmail && <p className="text-xs text-subtle">{doc.clientEmail}</p>}
           </div>
           <div className="rounded-2xl bg-muted/40 p-4">
-            <p className="text-[10px] font-bold uppercase tracking-[.12em] text-subtle">Details</p>
+            <p className="text-[12px] font-bold uppercase tracking-[.12em] text-subtle">Details</p>
             <p className="mt-1 text-xs text-fg">
               Issued: <span className="font-semibold">{doc.date}</span>
             </p>
@@ -307,7 +307,7 @@ export default function SharedView() {
 
         <div className="overflow-hidden rounded-2xl border border-border/70">
           <table className="w-full text-left text-sm">
-            <thead className="bg-muted/50 text-[11px] uppercase tracking-wider text-subtle">
+            <thead className="bg-muted/50 text-[12px] uppercase tracking-wider text-subtle">
               <tr>
                 <th className="px-4 py-3">Description</th>
                 <th className="px-4 py-3 text-right">Amount</th>
@@ -333,7 +333,7 @@ export default function SharedView() {
 
         {isPortal && doc.milestones && doc.milestones.length > 0 && (
           <div className="rounded-2xl border border-border/70 p-4">
-            <p className="mb-2.5 text-[11px] font-bold uppercase tracking-[.12em] text-subtle">Payment History &amp; Milestones</p>
+            <p className="mb-2.5 text-[12px] font-bold uppercase tracking-[.12em] text-subtle">Payment History &amp; Milestones</p>
             <ul className="divide-y divide-border/60 text-xs">
               {doc.milestones.map((m, idx) => (
                 <li key={idx} className="flex items-center justify-between py-2">
@@ -547,7 +547,7 @@ export default function SharedView() {
                       />
                     </div>
                     <div className="space-y-1">
-                      <div className="flex items-center justify-between text-[11px] text-subtle">
+                      <div className="flex items-center justify-between text-[12px] text-subtle">
                         <span>Draw signature (optional)</span>
                         {hasDrawnSig && <button type="button" onClick={clearSig} className="text-primary hover:underline">Clear</button>}
                       </div>

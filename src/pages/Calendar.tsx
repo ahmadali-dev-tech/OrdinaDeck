@@ -113,7 +113,7 @@ export default function CalendarPage() {
       <section className="calendar-hero">
         <div className="calendar-hero-copy">
           <div className="calendar-eyebrow"><CalendarDays className="h-4 w-4" /> WORKSPACE PLANNER</div>
-          <h1>Plan the month ahead</h1>
+          <h2>Plan the month ahead</h2>
           <p>Tasks, meetings and renewals—organized in one clear view.</p>
         </div>
         <Button variant="primary" className="calendar-add-button" onClick={() => setAdding(true)}><Plus className="h-4 w-4" /> New event</Button>
@@ -146,27 +146,27 @@ export default function CalendarPage() {
             </div>
             <div aria-label="Filter calendar events by type" className="flex flex-wrap items-center gap-1.5">
               <button type="button" aria-pressed={!activeEventType} onClick={() => setSelectedEventType(null)}
-                className={cn("rounded-full border px-2.5 py-1.5 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60",
+                className={cn("rounded-full border px-2.5 py-1.5 text-[12px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60",
                   !activeEventType ? "border-primary/20 bg-primary-soft text-primary" : "text-subtle hover:border-primary/30 hover:text-fg")}>
-                All <span className="ml-1 min-w-4 rounded-full bg-muted px-1 text-center text-[10px] text-subtle">{monthEvents.length}</span>
+                All <span className="ml-1 min-w-4 rounded-full bg-muted px-1 text-center text-[12px] text-subtle">{monthEvents.length}</span>
               </button>
               {eventTypes.map((option) => {
                 const meta = eventTone({ id: option.key, title: "", date: "", eventTypeKey: option.key, source: "task" });
                 const active = activeEventType === option.key;
                 return <button key={option.key} type="button" aria-pressed={active} onClick={() => setSelectedEventType(option.key)}
-                  className={cn("flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60",
+                  className={cn("flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[12px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60",
                     active ? cn("bg-surface", meta.color, meta.soft.split(" ").find((token) => token.startsWith("border-"))) : "text-subtle hover:border-primary/30 hover:text-fg")}>
                   <span className={cn("h-2 w-2 rounded-full", meta.dot, !active && "opacity-35")} />
                   {option.label}
-                  <span className="min-w-4 rounded-full bg-muted px-1 text-center text-[10px] text-subtle">{counts.get(option.key) ?? 0}</span>
+                  <span className="min-w-4 rounded-full bg-muted px-1 text-center text-[12px] text-subtle">{counts.get(option.key) ?? 0}</span>
                 </button>;
               })}
             </div>
           </div>
           <div className="overflow-x-auto">
-          <div className="min-w-[700px]">
+          <div className="min-w-0">
           <div className="grid grid-cols-7 border-b bg-muted/30">
-            {["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"].map((day) => <div key={day} className="px-3 py-3 text-[10px] font-semibold tracking-[0.12em] text-subtle">{day}</div>)}
+            {["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"].map((day) => <div key={day} className="px-3 py-3 text-[12px] font-semibold tracking-[0.12em] text-subtle">{day}</div>)}
           </div>
           <div className="grid grid-cols-7">
             {days.map((day, index) => {
@@ -189,11 +189,11 @@ export default function CalendarPage() {
                     !isSameMonth(day, month) && "text-subtle/60")}>{format(day, "d")}</span>
                   <div className="mt-1.5 space-y-1">
                     {dayEvents.slice(0, 2).map((event) => (
-                      <div key={`${event.source}-${event.id}`} className={cn("truncate rounded-md border px-1.5 py-1.5 text-[9px] font-semibold leading-none sm:text-[10px]", eventTone(event).soft, eventTone(event).color, event.done && "opacity-50 line-through")}>
+                      <div key={`${event.source}-${event.id}`} className={cn("truncate rounded-md border px-1.5 py-1.5 text-[12px] font-semibold leading-none sm:text-[12px]", eventTone(event).soft, eventTone(event).color, event.done && "opacity-50 line-through")}>
                         {event.source === "subscription" ? "↻ " : ""}{event.title}
                       </div>
                     ))}
-                    {dayEvents.length > 2 && <p className="px-1 text-[9px] font-medium text-subtle">+{dayEvents.length - 2} more</p>}
+                    {dayEvents.length > 2 && <p className="px-1 text-[12px] font-medium text-subtle">+{dayEvents.length - 2} more</p>}
                   </div>
                   {dayEvents.length > 0 && <span className="absolute bottom-2 right-2 h-1.5 w-1.5 rounded-full bg-primary/50" />}
                 </button>
@@ -202,7 +202,7 @@ export default function CalendarPage() {
           </div>
           </div>
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t bg-muted/20 px-4 py-3 text-[11px] text-subtle">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t bg-muted/20 px-4 py-3 text-[12px] text-subtle">
             <span>{visibleMonthEvents.length} item{visibleMonthEvents.length === 1 ? "" : "s"} shown this month</span>
             <span>{monthEvents.length} total event{monthEvents.length === 1 ? "" : "s"}</span>
           </div>
@@ -212,7 +212,7 @@ export default function CalendarPage() {
           <div className="flex items-center justify-between gap-2 border-b px-5 py-4">
             <div>
               <p className="text-sm font-semibold">{format(selected, "EEE, MMM d")}</p>
-              <p className="mt-1 text-[11px] text-subtle">{selectedEvents.length} item{selectedEvents.length === 1 ? "" : "s"} scheduled</p>
+              <p className="mt-1 text-[12px] text-subtle">{selectedEvents.length} item{selectedEvents.length === 1 ? "" : "s"} scheduled</p>
             </div>
             <Button size="sm" variant="outline" onClick={() => setAdding(true)}><Plus className="h-3.5 w-3.5" /> Add</Button>
           </div>
@@ -231,8 +231,8 @@ export default function CalendarPage() {
                     <div className={cn("mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg", meta.soft, meta.color)}><CalendarDays className="h-4 w-4" /></div>
                     <div className="min-w-0 flex-1">
                       <p className={cn("truncate text-sm font-medium", event.done && "line-through opacity-60")}>{event.title}</p>
-                      <p className="mt-1 text-[11px] text-subtle">{event.detail}</p>
-                      <p className="mt-1 text-[10px] font-medium text-subtle">{event.eventType ?? (event.source === "order" ? "Order" : "Subscription")}</p>
+                      <p className="mt-1 text-[12px] text-subtle">{event.detail}</p>
+                      <p className="mt-1 text-[12px] font-medium text-subtle">{event.eventType ?? (event.source === "order" ? "Order" : "Subscription")}</p>
                     </div>
                     {event.source === "task" && <button type="button" aria-label={event.done ? "Mark task incomplete" : "Mark task complete"} aria-pressed={!!event.done} onClick={() => toggleTask(event)}
                       className="group mt-1 flex h-9 w-9 shrink-0 items-center justify-center self-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 focus-visible:ring-offset-surface">
@@ -248,7 +248,7 @@ export default function CalendarPage() {
               </div>
             )}
           </div>
-          <div className="border-t px-5 py-3 text-[11px] text-subtle"><Clock3 className="mr-1.5 inline h-3.5 w-3.5" /> Events are linked to your tasks, orders and subscriptions.</div>
+          <div className="border-t px-5 py-3 text-[12px] text-subtle"><Clock3 className="mr-1.5 inline h-3.5 w-3.5" /> Events are linked to your tasks, orders and subscriptions.</div>
         </Card>
       </div>
 

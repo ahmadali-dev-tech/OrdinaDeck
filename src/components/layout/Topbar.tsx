@@ -152,7 +152,7 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
     status === "ready" ? "text-success" : "text-subtle";
 
   return (
-    <header className="glass sticky top-0 z-30 flex h-16 shrink-0 items-center gap-3 border-x-0 border-t-0 px-4 md:px-7">
+    <header className="glass sticky top-0 z-30 flex h-16 shrink-0 items-center gap-1.5 border-x-0 border-t-0 px-2 md:gap-3 md:px-7">
       <Button variant="ghost" size="icon" className="h-9 w-9 rounded-lg text-subtle hover:bg-muted hover:text-fg focus-visible:ring-2 focus-visible:ring-primary/50 md:hidden" onClick={onMenu} aria-label="Open menu"><MenuIcon className="h-5 w-5" /></Button>
       <nav className="hidden shrink-0 items-center gap-1.5 whitespace-nowrap font-display text-base leading-none sm:flex" aria-label="Breadcrumb">
         <Link to="/" className="group relative inline-grid shrink-0 items-center">
@@ -160,16 +160,18 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
           <span className="col-start-1 row-start-1 font-normal text-subtle transition-colors group-hover:font-bold group-hover:text-fg">OrdinaDeck</span>
         </Link>
         <ChevronRight className="h-4 w-4 text-subtle/70" />
-        <h1 className="truncate font-bold text-fg">{page?.label ?? "Page"}</h1>
+        <h1 className="truncate font-bold text-fg">{page?.label ?? "Page not found"}</h1>
       </nav>
-      <div className="relative mx-auto w-full min-w-0 max-w-md">
+      <h1 className="min-w-0 flex-1 truncate text-sm font-bold text-fg md:hidden">{page?.label ?? "Page not found"}</h1>
+      <button type="button" aria-label="Search" onClick={() => setPaletteOpen(true)} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-muted/70 text-subtle md:hidden"><Search className="h-4 w-4" /></button>
+      <div className="relative mx-auto hidden w-full min-w-0 max-w-md md:block">
         <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle" />
         <Input className="h-9 rounded-full bg-muted/60 pl-10 pr-16" placeholder="Search orders, tasks, notes…" value={q} onChange={(e) => setQ(e.target.value)} onBlur={() => setTimeout(() => setQ(""), 150)} />
         <button
           type="button"
           onClick={() => setPaletteOpen(true)}
           title="Open Command Palette"
-          className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full border border-border/70 bg-surface/80 px-2 py-0.5 text-[10px] font-semibold text-subtle transition-colors hover:text-fg"
+          className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full border border-border/70 bg-surface/80 px-2 py-0.5 text-[12px] font-semibold text-subtle transition-colors hover:text-fg"
         >
           {typeof navigator !== "undefined" && /Mac|iPhone|iPad/i.test(navigator.platform) ? "⌘K" : "Ctrl K"}
         </button>
@@ -222,7 +224,7 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
                 <button
                   type="button"
                   onClick={(e) => { e.preventDefault(); e.stopPropagation(); clearAllAlerts(); }}
-                  className="text-[11px] font-medium text-primary hover:underline"
+                  className="text-[12px] font-medium text-primary hover:underline"
                 >
                   Clear all
                 </button>

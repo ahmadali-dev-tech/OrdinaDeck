@@ -80,7 +80,7 @@ export default function IncomePage() {
             return (
               <div className="text-xs">
                 <span className="font-medium text-warn">{money(taxAmt, r.currency)}</span>
-                <p className="text-[11px] text-subtle">Net {money(r.amount - taxAmt, r.currency)}</p>
+                <p className="text-[12px] text-subtle">Net {money(r.amount - taxAmt, r.currency)}</p>
               </div>
             );
           },
@@ -163,7 +163,7 @@ export default function IncomePage() {
           <Button variant="primary" size="sm" onClick={() => setForm("new")}><Plus className="h-4 w-4" />Add income</Button>
         </div>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <StatCard label="This month" value={money(s.cur, c)} sub={vsLast(s.cur, s.prev)} tone="text-success" />
         <StatCard label="Last month" value={money(s.prev, c)} />
         <StatCard label={`Tax reserve (${taxYear} · ${taxPct}%)`} value={money(s.ytdTax, c)} sub={taxPct > 0 ? `After-tax ${taxYear}: ${money(s.ytd - s.ytdTax, c)}` : "Set tax % in Settings"} tone="text-warn" />

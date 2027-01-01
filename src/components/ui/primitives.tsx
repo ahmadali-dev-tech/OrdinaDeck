@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 
 /* shadcn/ui-style variants + Uiverse-style shimmer on the primary button */
 const button = cva(
-  "inline-flex items-center justify-center gap-2 rounded-xl text-sm font-semibold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 focus-visible:ring-offset-bg active:scale-[.97] disabled:opacity-50 disabled:pointer-events-none",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl text-sm font-semibold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 focus-visible:ring-offset-bg active:scale-[.97] disabled:opacity-50 disabled:pointer-events-none",
   {
     variants: {
       variant: {
@@ -77,7 +77,7 @@ export const Badge = ({ className, tone = "muted", ...p }: HTMLAttributes<HTMLSp
   <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize before:h-1.5 before:w-1.5 before:rounded-full before:bg-current before:content-['']",
     { muted: "bg-muted text-subtle", success: "bg-success/10 text-success", danger: "bg-danger/10 text-danger", warn: "bg-warn/15 text-warn", primary: "bg-primary-soft text-primary" }[tone], className)} {...p} />
 );
-export const EmptyState = ({ icon: Icon, title, hint }: { icon: React.ElementType; title: string; hint?: string }) => (
+export const EmptyState = ({ icon: Icon, title, hint, action }: { icon: React.ElementType; title: string; hint?: string; action?: { label: string; onClick: () => void } }) => (
   <div className="flex flex-col items-center justify-center gap-2 py-10 text-center">
     <span className="relative flex h-14 w-14 items-center justify-center rounded-2xl bg-primary-soft text-primary">
       <span className="absolute inset-0 animate-pulseRing rounded-2xl" />
@@ -85,6 +85,7 @@ export const EmptyState = ({ icon: Icon, title, hint }: { icon: React.ElementTyp
     </span>
     <p className="font-display text-sm font-semibold">{title}</p>
     {hint && <p className="max-w-xs text-xs text-subtle">{hint}</p>}
+    {action && <button type="button" onClick={action.onClick} className="mt-2 min-h-10 rounded-xl bg-primary-soft px-4 text-sm font-semibold text-primary hover:underline">{action.label}</button>}
   </div>
 );
 

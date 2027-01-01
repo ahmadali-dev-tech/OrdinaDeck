@@ -10,7 +10,7 @@ import { fetchWhatsAppAgentStatus, type AgentConnectionStatus } from "@/lib/what
 
 type Range = "week" | "month";
 
-const card = "rounded-2xl border border-white/10 bg-white/[.04] p-4 backdrop-blur-md";
+const card = "rounded-2xl border border-slate-800 bg-[#060b16] p-4";
 const title = "text-sm font-semibold tracking-tight text-white";
 const link = "text-xs font-medium text-cyan-300 hover:text-cyan-200";
 
@@ -73,7 +73,7 @@ function TodayTasks() {
               <span className={cn("min-w-0 flex-1 truncate text-[13px]", t.done ? "text-slate-500 line-through" : "text-slate-100")}>
                 {t.title}
               </span>
-              <span className="shrink-0 text-[11px] tabular-nums text-slate-400">{timeLabel(t.reminder) || timeLabel(t.due)}</span>
+              <span className="shrink-0 text-[12px] tabular-nums text-slate-400">{timeLabel(t.reminder) || timeLabel(t.due)}</span>
             </li>
           ))}
         </ul>
@@ -185,7 +185,7 @@ function Integrations() {
             >
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0d1526]">{r.icon}</span>
               <span className="flex-1 text-[13px] font-medium text-slate-100">{r.name}</span>
-              <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-medium", TONE[r.tone])}>{r.label}</span>
+              <span className={cn("rounded-full px-2 py-0.5 text-[12px] font-medium", TONE[r.tone])}>{r.label}</span>
             </Link>
           </li>
         ))}

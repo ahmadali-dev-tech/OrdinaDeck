@@ -161,6 +161,7 @@ export default function Dashboard() {
     { id: "goal", label: "Set a monthly profit/revenue goal", done: extras.monthlyRevenueGoal > 0, to: "", cta: "Set goal" },
   ];
   const completedSteps = onboardingSteps.filter((s) => s.done).length;
+  const [checklistOpen, setChecklistOpen] = useState(() => window.innerWidth >= 640);
   const showOnboarding = !onboardingDismissed && completedSteps < onboardingSteps.length;
 
   const summary = hasData
@@ -321,14 +322,14 @@ export default function Dashboard() {
                       <td className="pr-4"><BrandName name={o.marketplace} size={22} /></td>
                       <td className="pr-4">
                         <div className="font-medium">{money(o.net, o.currency)}</div>
-                        <div className="text-[11px] text-subtle">
+                        <div className="text-[12px] text-subtle">
                           Gross {money(o.gross, o.currency)}
                           {o.fee > 0 ? ` · Fee −${money(o.fee, o.currency)} (${o.feePct}%)` : " · 0% platform fee"}
                         </div>
                       </td>
                       <td className="pr-4">
                         <div className="font-semibold text-success">{money(th.bankAmount, c)}</div>
-                        <div className="text-[11px] text-subtle">
+                        <div className="text-[12px] text-subtle">
                           {th.withdrawalFee > 0 ? `−${money(th.withdrawalFee, o.currency)} payout` : "0 payout fee"}
                           {o.currency !== c ? ` · FX ${th.effectiveFxRate}${extras.fxSpreadPct > 0 ? ` (−${extras.fxSpreadPct}% cut)` : ""}` : ""}
                         </div>
@@ -392,7 +393,7 @@ export default function Dashboard() {
         <VoicePanel v={v} lang={lang} onSubmit={(t) => navigate("/assistant", { state: { prompt: t, source: "voice" } })} />
       </Modal>
 
-      {!data.settings.name && (
+      {!data.settings.name && !showOnboarding && (
         <NamePrompt onSave={(n) => { setSettings({ name: n }); toast.success("Welcome, " + n); }} />
       )}
 
@@ -406,6 +407,7 @@ export default function Dashboard() {
               <p className="text-xs text-subtle">{completedSteps} of {onboardingSteps.length} completed</p>
             </div>
             <div className="flex items-center gap-3">
+              <button type="button" aria-expanded={checklistOpen} onClick={() => setChecklistOpen((o) => !o)} className="text-xs font-semibold text-primary hover:underline">{checklistOpen ? "Hide steps" : "Show steps"}</button>
               <div className="h-2 w-28 overflow-hidden rounded-full bg-muted">
                 <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${(completedSteps / onboardingSteps.length) * 100}%` }} />
               </div>
@@ -419,12 +421,13 @@ export default function Dashboard() {
               </button>
             </div>
           </div>
-          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          {checklistOpen && !data.settings.name && <div className="mb-2"><NamePrompt onSave={(n) => { setSettings({ name: n }); toast.success("Welcome, " + n); }} /></div>}
+          <div className={cn("grid gap-2 sm:grid-cols-2", !checklistOpen && "hidden")}>
             {onboardingSteps.map((step) => (
               <div key={step.id} className={cn("flex items-center justify-between gap-2 rounded-xl border bg-surface px-3 py-2.5 text-xs", step.done && "opacity-75")}>
                 <span className="flex min-w-0 items-center gap-2">
                   {step.done ? <CheckCircle2 className="h-4 w-4 shrink-0 text-success" /> : <Circle className="h-4 w-4 shrink-0 text-subtle" />}
-                  <span className={cn("truncate font-medium", step.done && "line-through text-subtle")}>{step.label}</span>
+                  <span className={cn("font-medium", step.done && "line-through text-subtle")}>{step.label}</span>
                 </span>
                 {!step.done && (
                   step.to ? (

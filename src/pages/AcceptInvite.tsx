@@ -175,7 +175,7 @@ export default function AcceptInvite() {
                   <span className="inline-flex items-center gap-1 text-subtle">
                     <Lock className="h-3 w-3 text-primary" />Locked to
                   </span>
-                  <span className="font-mono text-[11px] font-semibold text-fg">{info.email}</span>
+                  <span className="font-mono text-[12px] font-semibold text-fg">{info.email}</span>
                 </div>
               )}
             </div>

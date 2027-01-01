@@ -79,7 +79,7 @@ export function AttachmentSection({
               >
                 <FileText className="h-3.5 w-3.5 shrink-0 text-subtle" />
                 <span className="truncate font-medium">{att.fileName}</span>
-                <span className="shrink-0 text-[11px] text-subtle">{fmtSize(att.fileSize)}</span>
+                <span className="shrink-0 text-[12px] text-subtle">{fmtSize(att.fileSize)}</span>
                 <ExternalLink className="h-3 w-3 shrink-0 text-subtle" />
               </button>
               <Button

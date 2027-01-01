@@ -4,11 +4,12 @@ import { BrandIcon, brandOf } from "@/components/ui/BrandIcon";
 import { money, pctChange } from "@/lib/utils";
 
 export const StatCard = ({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone?: string }) => (
-  <Card spotlight className="p-4"><p className="text-xs font-semibold text-subtle">{label}</p><p className={"font-display mt-1.5 text-2xl font-bold tracking-tight " + (tone || "")}>{value}</p>{sub && <p className="mt-1 text-xs text-subtle">{sub}</p>}</Card>
+  <Card spotlight className="p-3 sm:p-4"><p className="text-xs font-semibold text-subtle">{label}</p><p className={"font-display mt-1.5 text-xl sm:text-2xl font-bold tracking-tight " + (tone || "")}>{value}</p>{sub && <p className="mt-1 text-xs text-subtle">{sub}</p>}</Card>
 );
 export const vsLast = (cur: number, prev: number) => { const c = pctChange(cur, prev); return c === null ? "New this month" : `${c >= 0 ? "+" : "−"}${Math.abs(c).toFixed(1)}% vs last month`; };
 
 export function MonthBars({ data, currency, color, title }: { data: { label: string; value: number }[]; currency: string; color: string; title: string }) {
+  if (data.every((d) => !d.value)) return null;
   return (
     <Card className="p-5"><h2 className="font-display mb-4 text-base font-bold">{title}</h2>
       <GradientBars data={data} xKey="label" series={[{ key: "value", name: "Total", color }]} currency={currency} height={208} /></Card>

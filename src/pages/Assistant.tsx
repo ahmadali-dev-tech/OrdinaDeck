@@ -234,7 +234,7 @@ export default function Assistant() {
             <div>
               <div className="flex items-center gap-2">
                 <span className="text-sm font-semibold tracking-tight text-white">OrdinaDeck AI</span>
-                <span className="rounded-full border border-white/15 bg-white/[.06] px-2 py-0.5 text-[10px] font-semibold text-cyan-300">
+                <span className="rounded-full border border-white/15 bg-white/[.06] px-2 py-0.5 text-[12px] font-semibold text-cyan-300">
                   EN · اردو · Roman
                 </span>
               </div>
@@ -293,7 +293,7 @@ export default function Assistant() {
                   How can I help you today?
                 </p>
               </div>
-              <span className="rounded-full border border-white/15 bg-white/[.06] px-2.5 py-1 text-[10px] font-semibold text-cyan-300">
+              <span className="rounded-full border border-white/15 bg-white/[.06] px-2.5 py-1 text-[12px] font-semibold text-cyan-300">
                 EN · اردو · Roman
               </span>
             </div>
@@ -485,7 +485,7 @@ export default function Assistant() {
             }}
             className="flex items-center gap-2 rounded-full border border-white/15 bg-[#0d1526]/95 p-1.5 shadow-[0_0_30px_rgba(34,211,238,0.12)] focus-within:border-cyan-400/50 focus-within:ring-2 focus-within:ring-cyan-400/20"
           >
-            <div className="pl-1 [&_button]:text-slate-300 [&_button:hover]:bg-white/10 [&_button:hover]:text-white [&_select]:bg-[#0d1526] [&_select]:text-slate-200">
+            <div className="pl-1 [&_button]:text-slate-300 [&_button:hover]:bg-white/10 [&_button:hover]:text-white [&_select]:max-w-[5.5rem] sm:[&_select]:max-w-none [&_select]:bg-[#0d1526] [&_select]:text-slate-200">
               <VoiceButton v={v} lang={lang} showLang onLang={(l) => setSettings({ voiceLang: l })} disabled={busy} />
             </div>
             <input
@@ -566,7 +566,7 @@ export default function Assistant() {
             </button>
           </div>
           {!v.supported && (
-            <p className="mt-2 text-center text-[11px] text-slate-400">
+            <p className="mt-2 text-center text-[12px] text-slate-400">
               Voice input isn't available in this browser. Try Chrome, Edge or Safari, or type your command.
             </p>
           )}

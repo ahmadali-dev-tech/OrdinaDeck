@@ -62,7 +62,7 @@ export default function Expenses() {
     <div className="space-y-4">
       <div className="flex items-center justify-between"><p className="text-sm text-subtle">Business costs, tools and overheads.</p>
         <Button variant="primary" size="sm" onClick={() => { setPendingReceipt(null); setForm("new"); }}><Plus className="h-4 w-4" />Add expense</Button></div>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <StatCard label="This month" value={money(s.cur, c)} sub={vsLast(s.cur, s.prev)} tone="text-danger" />
         <StatCard label="Last month" value={money(s.prev, c)} />
         <StatCard label="All-time total" value={money(s.total, c)} />
@@ -84,7 +84,7 @@ export default function Expenses() {
             add("expenses", rest);
           });
         }}
-        empty={{ icon: Wallet, title: "No expenses recorded", hint: "Track software, equipment and other costs to see your real profit." }} />
+        empty={{ action: { label: "Add expense", onClick: () => setForm("new") }, icon: Wallet, title: "No expenses recorded", hint: "Track software, equipment and other costs to see your real profit." }} />
       <Modal open={!!form} onOpenChange={(o) => { if (!o) { setForm(null); setPendingReceipt(null); } }} title={form === "new" ? "Add expense" : "Edit expense"}>
         {form && <div className="space-y-4"><ExpenseForm initial={form === "new" ? undefined : form} onSubmit={save} onCancel={() => { setForm(null); setPendingReceipt(null); }} onReceiptFile={setPendingReceipt} />{form !== "new" && <AttachmentSection entityType="expense" entityId={form.id} label="Receipts" />}</div>}</Modal>
     </div>

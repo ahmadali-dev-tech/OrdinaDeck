@@ -402,7 +402,7 @@ export default function SmartTools() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-subtle">Smart helpers to turn messages into work, coach your margins, price accurately, and prevent overbooking.</p>
-        <div className="flex flex-wrap gap-1.5 rounded-xl border border-border bg-surface p-1">
+        <div className="flex max-w-full gap-1.5 overflow-x-auto whitespace-nowrap rounded-xl border border-border bg-surface p-1">
           {TABS.map((t) => {
             const Icon = t.icon;
             return (
@@ -516,8 +516,8 @@ export default function SmartTools() {
               <Upload className="mb-1 h-8 w-8 text-primary" />
               <span className="text-sm font-semibold">Drag and drop your file here</span>
               <span className="text-xs font-medium text-primary">or click to browse</span>
-              <span className="text-[11px] text-subtle">Audio (mp3, wav, m4a, ogg, opus, webm, aac, flac) up to 10 MB</span>
-              <span className="text-[11px] text-subtle">Text (txt, md) up to 1 MB</span>
+              <span className="text-[12px] text-subtle">Audio (mp3, wav, m4a, ogg, opus, webm, aac, flac) up to 10 MB</span>
+              <span className="text-[12px] text-subtle">Text (txt, md) up to 1 MB</span>
             </button>
             )}
 
@@ -555,7 +555,7 @@ export default function SmartTools() {
                   </p>
                 )}
                 {!transcribing && transcribeError && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-danger/30 bg-danger/5 px-2.5 py-2 text-[11px] text-danger">
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-danger/30 bg-danger/5 px-2.5 py-2 text-[12px] text-danger">
                     <span className="flex-1">{transcribeError}</span>
                     <Button
                       type="button"
@@ -568,7 +568,7 @@ export default function SmartTools() {
                   </div>
                 )}
                 {!transcribing && !transcribeError && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-subtle">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-subtle">
                     <span>Transcript auto-filled below. Edit if needed before saving.</span>
                     <button
                       type="button"
@@ -799,7 +799,7 @@ export default function SmartTools() {
                 <div key={tier.label} className={cn("rounded-xl border p-4 space-y-2", tier.cls)}>
                   <p className="text-xs font-medium text-subtle">{tier.label}</p>
                   <p className="text-2xl font-bold">{money(tier.amt, base)}</p>
-                  <p className="text-[11px] text-subtle">
+                  <p className="text-[12px] text-subtle">
                     Keep ~{money(Math.round(tier.amt * (1 - selectedFeePct / 100)), base)} after fee
                   </p>
                   <Button

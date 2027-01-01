@@ -25,6 +25,7 @@ const FAQ: [string, string][] = [
 export default function Help() {
   const nav = useNavigate(); const { data, status, online, pendingCount } = useStore(); const auth = useAuth();
   const [open, setOpen] = useState<number | null>(0);
+  const [find, setFind] = useState("");
   const diag = () => [
     `OrdinaDeck diagnostics`, `Mode: ${auth.enabled ? "cloud" : "local"}`, `Online: ${online}`, `Sync status: ${status}`, `Pending changes: ${pendingCount}`,
     `Base currency: ${data.settings.currency}`, `Records: ${data.orders.length} orders, ${data.income.length} income, ${data.expenses.length} expenses, ${data.subscriptions.length} subscriptions, ${data.tasks.length} tasks, ${data.notes.length} notes`,
@@ -38,9 +39,10 @@ export default function Help() {
         <ul className="mt-3 space-y-2">{COMMANDS.map((c) => (
           <li key={c}><button onClick={() => nav("/assistant", { state: { prompt: c } })} className="w-full rounded-xl border bg-bg px-3 py-2 text-left text-sm hover:bg-muted">{c}</button></li>))}</ul>
       </Card>
+      <input type="search" aria-label="Search questions" placeholder="Search questions" value={find} onChange={(e) => setFind(e.target.value)} className="h-10 w-full rounded-xl border border-border bg-surface px-3 text-sm text-fg" />
       <Card className="divide-y">
         <h2 className="px-5 py-3 text-sm font-semibold">Frequently asked questions</h2>
-        {FAQ.map(([q, a], i) => (
+        {FAQ.map(([q, a], i) => `${q} ${a}`.toLowerCase().includes(find.trim().toLowerCase()) && (
           <div key={q}>
             <button className="flex w-full items-center justify-between gap-3 px-5 py-3 text-left text-sm font-medium" aria-expanded={open === i} aria-controls={`faq-${i}`} onClick={() => setOpen(open === i ? null : i)}>
               {q}<ChevronDown className={"h-4 w-4 shrink-0 text-subtle transition-transform " + (open === i ? "rotate-180" : "")} /></button>

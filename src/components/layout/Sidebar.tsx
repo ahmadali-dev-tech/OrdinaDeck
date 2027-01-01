@@ -31,7 +31,7 @@ export function Sidebar({ collapsed, onToggle, mobileOpen, onClose }: Props) {
       <nav className={cn("no-scrollbar flex-1 overflow-y-auto p-2 pt-4", narrow ? "space-y-0.5" : "space-y-4")}>
         {NAV.map((g) => (
           <div key={g.group}>
-            {!narrow && <p className="mb-1 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-[hsl(190_20%_58%)]">{g.group}</p>}
+            {!narrow && <p className="mb-1 px-2.5 text-[12px] font-semibold uppercase tracking-wider text-[hsl(190_20%_58%)]">{g.group}</p>}
             <div className="space-y-0.5">
               {g.items.map(({ to, label, icon: Icon }) => (
                 <Tooltip.Root key={to} delayDuration={100}>

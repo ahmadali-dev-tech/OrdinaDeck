@@ -158,7 +158,7 @@ export function AppShell() {
             ].map(([keys, desc]) => (
               <div key={keys} className="flex items-center justify-between rounded-lg border bg-muted/30 px-3 py-2 text-xs">
                 <span className="text-fg">{desc}</span>
-                <kbd className="rounded border bg-surface px-2 py-0.5 font-mono text-[11px] font-semibold text-subtle">{keys}</kbd>
+                <kbd className="rounded border bg-surface px-2 py-0.5 font-mono text-[12px] font-semibold text-subtle">{keys}</kbd>
               </div>
             ))}
           </div>

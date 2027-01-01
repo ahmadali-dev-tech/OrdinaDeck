@@ -105,7 +105,7 @@ export default function Tasks() {
       <div className="flex flex-wrap items-center gap-1.5">
         <Badge tone={prioTone[t.priority]}>{t.priority}</Badge><Badge tone={t.kind === "work" ? "primary" : "muted"}>{t.kind}</Badge>
         <span className="text-xs text-subtle">{t.category}</span>{dueLabel(t)}{t.reminder && !t.done && (
-          <span className="inline-flex items-center gap-1 rounded-full bg-muted px-1.5 py-0.5 text-[10px] text-subtle">
+          <span className="inline-flex items-center gap-1 rounded-full bg-muted px-1.5 py-0.5 text-[12px] text-subtle">
             <Bell className="h-2.5 w-2.5" aria-label="Has reminder" />
             <button
               type="button"
@@ -130,7 +130,7 @@ export default function Tasks() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <form onSubmit={quickAdd} className="flex min-w-[260px] flex-1 gap-2">
+        <form onSubmit={quickAdd} className="flex w-full flex-wrap gap-2 sm:w-auto sm:flex-nowrap sm:min-w-[260px] sm:flex-1">
           <Input className="h-9" placeholder="Quick add a task and press Enter…" value={quick} onChange={(e) => setQuick(e.target.value)} />
           <Segmented id="quick-kind" size="sm" value={quickKind} onChange={(v) => setQuickKind(v)} options={[["work", "Work"], ["personal", "Personal"]]} />
         </form>

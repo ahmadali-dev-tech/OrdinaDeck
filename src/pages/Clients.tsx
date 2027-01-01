@@ -194,21 +194,21 @@ export default function Clients() {
         const repeatPct = withOrders.length > 0 ? Math.round((repeatCount / withOrders.length) * 100) : 0;
         const top = clients[0];
         return (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Card className="p-4">
               <p className="text-xs text-subtle">Total clients</p>
               <p className="mt-1 text-xl font-semibold">{clients.length}</p>
-              <p className="text-[11px] text-subtle">{clients.reduce((s, c) => s + c.activeCount, 0)} active project(s)</p>
+              <p className="text-[12px] text-subtle">{clients.reduce((s, c) => s + c.activeCount, 0)} active project(s)</p>
             </Card>
             <Card className="p-4">
               <p className="text-xs text-subtle">Repeat-client rate</p>
               <p className="mt-1 text-xl font-semibold text-primary">{repeatPct}%</p>
-              <p className="text-[11px] text-subtle">{repeatCount} of {withOrders.length} client(s) with 2+ orders</p>
+              <p className="text-[12px] text-subtle">{repeatCount} of {withOrders.length} client(s) with 2+ orders</p>
             </Card>
             <Card className="p-4">
               <p className="text-xs text-subtle">Top client</p>
               <p className="mt-1 truncate text-xl font-semibold text-success">{top?.name ?? "—"}</p>
-              <p className="text-[11px] text-subtle">{top ? money(top.totalRevenue, base) : "No revenue yet"}</p>
+              <p className="text-[12px] text-subtle">{top ? money(top.totalRevenue, base) : "No revenue yet"}</p>
             </Card>
             <Card className="p-4">
               <p className="text-xs text-subtle">Outstanding ({base})</p>

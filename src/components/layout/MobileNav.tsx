@@ -28,7 +28,7 @@ export function MobileNav() {
             to={to}
             end={to === "/"}
             className={cn(
-              "relative flex flex-1 flex-col items-center justify-center gap-1 rounded-xl py-1.5 text-[11px] font-semibold transition-colors",
+              "relative flex flex-1 flex-col items-center justify-center gap-1 rounded-xl py-1.5 text-[12px] font-semibold transition-colors",
               active ? "text-primary" : "text-subtle hover:text-fg"
             )}
           >

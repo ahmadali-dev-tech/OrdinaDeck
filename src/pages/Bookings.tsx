@@ -67,7 +67,7 @@ export default function Bookings() {
         </div>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <Card className="p-4">
           <p className="text-xs text-subtle">Pending requests</p>
           <p className="mt-1 text-xl font-semibold text-warning">{pendingCount}</p>

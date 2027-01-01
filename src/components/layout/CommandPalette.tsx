@@ -81,7 +81,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
               placeholder="Search orders, tasks, pages, or actions…"
               className="h-7 w-full bg-transparent text-sm text-fg outline-none placeholder:text-subtle"
             />
-            <kbd className="rounded border px-1.5 py-0.5 text-[10px] font-medium text-subtle">ESC</kbd>
+            <kbd className="rounded border px-1.5 py-0.5 text-[12px] font-medium text-subtle">ESC</kbd>
           </div>
           <div className="max-h-80 overflow-y-auto p-1.5">
             {items.length === 0 ? (

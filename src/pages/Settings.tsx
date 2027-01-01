@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import {
   UserRound, SlidersHorizontal, Moon, Sun, Store, Bell,
   Download, ShieldCheck, LockKeyhole, LogOut, Plus, Trash2, Check,
-  ChevronRight, Sparkles, CircleHelp, Monitor, Database, Palette, RotateCcw,
+  ChevronRight, CircleHelp, Monitor, Database, Palette, RotateCcw,
   MessageCircle, Send, ExternalLink, Bot, CheckCircle2, Terminal,
   Coins, Target, Percent, Mic, FileSpreadsheet, HardDriveDownload, Info,
   Eye, EyeOff, Copy, KeyRound, ShieldAlert, Smartphone, X, Pencil, Laptop, MapPin, Clock, RefreshCw, Volume2, Upload, Camera,
@@ -39,13 +39,13 @@ function SectionHeading({ eyebrow, title, description, icon: Icon, badge, action
       <div className="flex items-start gap-3">
         <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary"><Icon className="h-[18px] w-[18px]" /></div>
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-[.16em] text-primary">{eyebrow}</p>
+          <p className="text-[12px] font-bold uppercase tracking-[.16em] text-primary">{eyebrow}</p>
           <h2 className="mt-1 text-lg font-semibold tracking-tight">{title}</h2>
           <p className="mt-1 max-w-2xl text-xs leading-relaxed text-subtle">{description}</p>
         </div>
       </div>
       {action ?? (badge && (
-        <span className="inline-flex items-center rounded-full border border-border/70 bg-muted/50 px-2.5 py-1 text-[10px] font-semibold text-subtle">
+        <span className="inline-flex items-center rounded-full border border-border/70 bg-muted/50 px-2.5 py-1 text-[12px] font-semibold text-subtle">
           {badge}
         </span>
       ))}
@@ -301,15 +301,15 @@ function PasswordRow() {
     return (
       <form className="space-y-3.5" onSubmit={(e) => void handleVerifyCurrent(e)}>
         <div className="flex items-center justify-between">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[12px] font-semibold text-amber-600 dark:text-amber-400">
             <ShieldAlert className="h-3 w-3" />Step 1 of 2 · Verify identity
           </span>
-          <button type="button" onClick={resetFlow} className="inline-flex items-center gap-1 text-[11px] font-medium text-subtle hover:text-fg">
+          <button type="button" onClick={resetFlow} className="inline-flex items-center gap-1 text-[12px] font-medium text-subtle hover:text-fg">
             <X className="h-3 w-3" />Cancel
           </button>
         </div>
 
-        <p className="text-[11px] leading-relaxed text-subtle">
+        <p className="text-[12px] leading-relaxed text-subtle">
           Enter your current password to unlock password changes for <span className="font-semibold text-fg">{auth.email}</span>.
         </p>
 
@@ -345,10 +345,10 @@ function PasswordRow() {
   return (
     <form className="space-y-3" onSubmit={(e) => void handleUpdatePassword(e)}>
       <div className="flex items-center justify-between">
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[12px] font-semibold text-emerald-600 dark:text-emerald-400">
           <CheckCircle2 className="h-3 w-3" />Step 2 of 2 · Identity verified
         </span>
-        <button type="button" onClick={resetFlow} className="inline-flex items-center gap-1 text-[11px] font-medium text-subtle hover:text-fg">
+        <button type="button" onClick={resetFlow} className="inline-flex items-center gap-1 text-[12px] font-medium text-subtle hover:text-fg">
           <X className="h-3 w-3" />Cancel
         </button>
       </div>
@@ -388,7 +388,7 @@ function PasswordRow() {
 
       {/* Strength meter */}
       <div className="space-y-1.5">
-        <div className="flex items-center justify-between text-[11px]">
+        <div className="flex items-center justify-between text-[12px]">
           <span className="text-subtle">Password strength</span>
           <span className="font-semibold text-fg">{strengthLabel}</span>
         </div>
@@ -403,7 +403,7 @@ function PasswordRow() {
       </div>
 
       {/* Security checklist */}
-      <div className="grid grid-cols-2 gap-1.5 text-[11px]">
+      <div className="grid grid-cols-2 gap-1.5 text-[12px]">
         <span className={`flex items-center gap-1.5 ${hasLen ? "font-medium text-emerald-600 dark:text-emerald-400" : "text-subtle"}`}>
           <CheckCircle2 className="h-3 w-3 shrink-0" />8+ characters
         </span>
@@ -421,7 +421,7 @@ function PasswordRow() {
         </span>
       </div>
 
-      <div className="flex items-center justify-between gap-3 rounded-xl bg-muted/40 px-3 py-2 text-[11px] text-subtle">
+      <div className="flex items-center justify-between gap-3 rounded-xl bg-muted/40 px-3 py-2 text-[12px] text-subtle">
         <span>Sign out all other devices after updating</span>
         <Toggle checked={signOutOthers} onChange={setSignOutOthers} label="Sign out all other devices after updating" />
       </div>
@@ -485,11 +485,11 @@ function ActiveDevicesPanel() {
           <div>
             <div className="flex items-center gap-2">
               <p className="text-xs font-bold">Logged-in Devices</p>
-              <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-subtle">
+              <span className="rounded-full bg-muted px-2 py-0.5 text-[12px] font-semibold text-subtle">
                 {sessions.length} active
               </span>
             </div>
-            <p className="text-[10px] text-subtle">See every device using your account, its location, login time, and sign out remotely.</p>
+            <p className="text-[12px] text-subtle">See every device using your account, its location, login time, and sign out remotely.</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -549,13 +549,13 @@ function ActiveDevicesPanel() {
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="text-xs font-bold text-fg">{item.device_name}</p>
                       {isCurrent && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[12px] font-semibold text-emerald-600 dark:text-emerald-400">
                           <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                           This device
                         </span>
                       )}
                     </div>
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-subtle">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-subtle">
                       <span className="inline-flex items-center gap-1">
                         <MapPin className="h-3 w-3 shrink-0 text-primary" />
                         {item.location || "Unknown location"}
@@ -610,7 +610,7 @@ function ExportSection() {
           <FileSpreadsheet className="h-4 w-4 text-primary" />
           Spreadsheet CSV Exports
         </div>
-        <p className="mt-1.5 text-[11px] leading-relaxed text-subtle">
+        <p className="mt-1.5 text-[12px] leading-relaxed text-subtle">
           Export individual tables for Excel, Google Sheets, or your accountant.
         </p>
         <div className="mt-3 flex flex-wrap gap-1.5">
@@ -638,7 +638,7 @@ function ExportSection() {
             <HardDriveDownload className="h-4 w-4 text-primary" />
             Backup &amp; Restore (JSON)
           </div>
-          <p className="mt-1.5 text-[11px] leading-relaxed text-subtle">
+          <p className="mt-1.5 text-[12px] leading-relaxed text-subtle">
             Download a full portable snapshot or restore records from an existing OrdinaDeck JSON backup file.
           </p>
         </div>
@@ -725,7 +725,6 @@ export default function Settings() {
     els.forEach((el) => io.observe(el));
     return () => io.disconnect();
   }, [sections]);
-  useEffect(() => { document.getElementById(`settings-pill-${active}`)?.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" }); }, [active]);
 
   const signOut = async () => {
     if (pendingCount > 0 && !window.confirm(`${pendingCount} unsynced change${pendingCount === 1 ? "" : "s"} will stay saved on this device and sync next time you sign in. Sign out anyway?`)) return;
@@ -856,50 +855,23 @@ export default function Settings() {
 
   return (
     <div className="mx-auto max-w-[1180px] space-y-7 pb-10">
-      {/* Hero Header */}
-      <div className="relative overflow-hidden rounded-3xl bg-[#111827] px-6 py-7 text-white shadow-xl shadow-teal-950/10 sm:px-8 sm:py-8">
-        <div className="pointer-events-none absolute -right-12 -top-28 h-72 w-72 rounded-full bg-cyan-500/20 blur-3xl" />
-        <div className="pointer-events-none absolute bottom-[-130px] left-[42%] h-64 w-64 rounded-full bg-teal-500/15 blur-3xl" />
-        <div className="relative flex flex-col justify-between gap-6 sm:flex-row sm:items-end">
-          <div>
-            <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[.07] px-3 py-1 text-[10px] font-semibold uppercase tracking-[.15em] text-cyan-200">
-              <Sparkles className="h-3 w-3" />Workspace controls
-            </div>
-            <h1 className="text-3xl font-bold tracking-tight sm:text-[34px]">Settings</h1>
-            <p className="mt-2 max-w-lg text-sm leading-relaxed text-slate-300">
-              Configure your profile, appearance, marketplace fees, email, Telegram &amp; WhatsApp alerts, and workspace backups.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2.5 text-xs text-slate-300">
-            <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[.05] px-3 py-1.5">
-              <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_0_4px_rgba(52,211,153,.12)]" />
-              {auth.enabled ? "Cloud sync active" : "Local workspace"}
-            </span>
-            <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[.05] px-3 py-1.5">
-              <FaTelegram className="h-3.5 w-3.5 text-[#27A7E7]" />
-              {telegramConnected ? "Telegram linked" : "Telegram not linked"}
-            </span>
-          </div>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm text-subtle">Manage your profile, appearance, fees, alerts and backups.</p>
+        <p className="text-xs text-subtle">{auth.enabled ? "Cloud sync active" : "Local workspace"}, {telegramConnected ? "Telegram linked" : "Telegram not linked"}</p>
       </div>
 
       {/* Mobile / tablet: horizontally scrollable pill bar */}
       <nav aria-label="Settings sections" className="sticky top-0 z-20 -mx-4 border-b bg-bg/90 px-4 py-2 backdrop-blur-md md:-mx-7 md:px-7 lg:hidden">
-        <div className="no-scrollbar flex gap-2 overflow-x-auto">
-          {sections.map(({ id, short, icon: Icon }) => (
-            <button key={id} id={`settings-pill-${id}`} type="button" onClick={() => goTo(id)} aria-current={active === id ? "true" : undefined}
-              className={cn("inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-colors", active === id ? "border-primary bg-primary text-primary-fg shadow-sm" : "bg-surface text-subtle hover:border-primary/40 hover:text-fg")}>
-              <Icon className="h-3.5 w-3.5" />{short}
-            </button>
-          ))}
-        </div>
+        <select aria-label="Settings section" className="h-10 w-full rounded-xl border border-border bg-surface px-3 text-sm font-semibold text-fg" value={active} onChange={(e) => goTo(e.target.value as typeof active)}>
+          {sections.map(({ id, short }) => <option key={id} value={id}>{short}</option>)}
+        </select>
       </nav>
 
       <div className="grid items-start gap-5 lg:grid-cols-[250px_minmax(0,1fr)]">
         {/* Sticky Sidebar (desktop) */}
         <aside className="hidden space-y-3 lg:sticky lg:top-0 lg:block">
           <Card className="overflow-hidden rounded-2xl p-3">
-            <p className="px-3 pb-2 pt-1 text-[10px] font-bold uppercase tracking-[.15em] text-subtle">Sections</p>
+            <p className="px-3 pb-2 pt-1 text-[12px] font-bold uppercase tracking-[.15em] text-subtle">Sections</p>
             <nav className="space-y-1" aria-label="Settings sections">
               {sections.map(({ id, label, icon: Icon }) => (
                 <button
@@ -928,10 +900,10 @@ export default function Settings() {
               )}
               <div className="min-w-0">
                 <p className="truncate text-xs font-bold">{data.settings.name || "Your workspace"}</p>
-                <p className="mt-0.5 truncate text-[10px] text-subtle">{auth.email || "Personal workspace"}</p>
+                <p className="mt-0.5 truncate text-[12px] text-subtle">{auth.email || "Personal workspace"}</p>
               </div>
             </div>
-            <div className="mt-4 space-y-2 border-t border-border/70 pt-3 text-[11px]">
+            <div className="mt-4 space-y-2 border-t border-border/70 pt-3 text-[12px]">
               <div className="flex items-center justify-between">
                 <span className="text-subtle">Base currency</span>
                 <span className="font-semibold">{data.settings.currency}</span>
@@ -959,10 +931,10 @@ export default function Settings() {
               <div className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-cyan-500/25 blur-2xl" />
               <div className="pointer-events-none absolute bottom-0 left-1/3 h-24 w-48 rounded-full bg-teal-500/20 blur-2xl" />
               <div className="relative flex h-full items-start justify-between pt-4">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[.14em] text-cyan-200 backdrop-blur-sm">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[12px] font-semibold uppercase tracking-[.14em] text-cyan-200 backdrop-blur-sm">
                   <UserRound className="h-3 w-3" />Your Account
                 </span>
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-500/15 px-2.5 py-1 text-[10px] font-semibold text-emerald-300">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-500/15 px-2.5 py-1 text-[12px] font-semibold text-emerald-300">
                   <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
                   {auth.enabled ? (pendingCount > 0 ? `${pendingCount} pending sync` : "Cloud Synced") : "Local Mode"}
                 </span>
@@ -1003,7 +975,7 @@ export default function Settings() {
                     <div className="flex flex-wrap items-center gap-2">
                       <h2 className="text-lg font-bold leading-tight tracking-tight">{data.settings.name || accountName || "OrdinaDeck Workspace"}</h2>
                       {auth.enabled && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-primary-soft px-2 py-0.5 text-[10px] font-semibold text-primary">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-primary-soft px-2 py-0.5 text-[12px] font-semibold text-primary">
                           <ShieldCheck className="h-3 w-3" />RLS Protected
                         </span>
                       )}
@@ -1043,7 +1015,7 @@ export default function Settings() {
                         </div>
                         <div>
                           <p className="text-xs font-bold">Account Details</p>
-                          <p className="text-[10px] text-subtle">Identity &amp; workspace email</p>
+                          <p className="text-[12px] text-subtle">Identity &amp; workspace email</p>
                         </div>
                       </div>
                     </div>
@@ -1055,13 +1027,13 @@ export default function Settings() {
                           <button
                             type="button"
                             onClick={() => { setDisplayName(data.settings.name || accountName || ""); setEditingName(true); }}
-                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline"
+                            className="inline-flex items-center gap-1 text-[12px] font-semibold text-primary hover:underline"
                           >
                             <Pencil className="h-3 w-3" />Edit
                           </button>
                         )}
                       </div>
-                      <p className="mt-0.5 text-[11px] text-subtle">Synced from your account profile for greetings and invoices.</p>
+                      <p className="mt-0.5 text-[12px] text-subtle">Synced from your account profile for greetings and invoices.</p>
                       {editingName ? (
                         <div className="mt-2 flex gap-2">
                           <Input
@@ -1085,7 +1057,7 @@ export default function Settings() {
                       ) : (
                         <div className="mt-2 flex items-center justify-between gap-2 rounded-xl border border-border/70 bg-muted/40 px-3 py-2">
                           <span className="truncate text-xs font-semibold">{data.settings.name || accountName || "Not set"}</span>
-                          <span className="text-[10px] font-medium text-subtle">Account name</span>
+                          <span className="text-[12px] font-medium text-subtle">Account name</span>
                         </div>
                       )}
                     </div>
@@ -1094,12 +1066,12 @@ export default function Settings() {
                       <div className="flex items-center justify-between">
                         <label className="text-xs font-semibold">Sign-in email</label>
                         {auth.email && (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[12px] font-semibold text-emerald-600 dark:text-emerald-400">
                             <CheckCircle2 className="h-3 w-3" />Verified
                           </span>
                         )}
                       </div>
-                      <p className="mt-0.5 text-[11px] text-subtle">Primary email for cloud sync and account recovery.</p>
+                      <p className="mt-0.5 text-[12px] text-subtle">Primary email for cloud sync and account recovery.</p>
                       <div className="mt-2 flex items-center justify-between gap-2 rounded-xl border border-border/70 bg-muted/40 px-3 py-2">
                         <span className="truncate text-xs font-medium">{auth.email || "Local mode — no account email"}</span>
                         {auth.email && (
@@ -1116,7 +1088,7 @@ export default function Settings() {
                     </div>
                   </div>
 
-                  <div className="mt-4 flex items-center justify-between rounded-xl bg-muted/40 px-3 py-2 text-[11px] text-subtle">
+                  <div className="mt-4 flex items-center justify-between rounded-xl bg-muted/40 px-3 py-2 text-[12px] text-subtle">
                     <span>Offline cache</span>
                     <span className="font-semibold text-fg">{auth.enabled ? "Enabled (auto-sync)" : "Browser only"}</span>
                   </div>
@@ -1131,10 +1103,10 @@ export default function Settings() {
                       </div>
                       <div>
                         <p className="text-xs font-bold">Password &amp; Security</p>
-                        <p className="text-[10px] text-subtle">Update credentials &amp; check strength</p>
+                        <p className="text-[12px] text-subtle">Update credentials &amp; check strength</p>
                       </div>
                     </div>
-                    <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-subtle">Encrypted</span>
+                    <span className="rounded-full bg-muted px-2 py-0.5 text-[12px] font-semibold text-subtle">Encrypted</span>
                   </div>
 
                   {auth.enabled ? (
@@ -1242,7 +1214,7 @@ export default function Settings() {
               <div className="mt-3 space-y-2.5 border-t border-border/60 pt-3">
                 <div>
                   <p className="text-xs font-semibold">Bank take-home deductions (withdrawal &amp; FX spread)</p>
-                  <p className="text-[11px] text-subtle">
+                  <p className="text-[12px] text-subtle">
                     Estimate what actually lands in your local {data.settings.currency} bank account after payout fees and bank FX margin.
                   </p>
                 </div>
@@ -1294,7 +1266,7 @@ export default function Settings() {
                     fxSpreadPct: extras.fxSpreadPct,
                   });
                   return (
-                    <p className="text-[11px] text-subtle">
+                    <p className="text-[12px] text-subtle">
                       Preview: <span className="font-semibold text-fg">{money(100, sampleCur)}</span> platform net →{" "}
                       <span className="font-semibold text-success">{money(sample.bankAmount, data.settings.currency)}</span> in bank
                       {sampleCur !== data.settings.currency ? ` (effective rate: ${sample.effectiveFxRate})` : ""}
@@ -1351,7 +1323,7 @@ export default function Settings() {
                         key={pct}
                         type="button"
                         onClick={() => setTaxRate(pct)}
-                        className={`h-8 rounded-lg px-2.5 text-[11px] font-semibold transition-colors ${extras.taxRatePct === pct ? "bg-primary text-white" : "bg-surface text-subtle hover:bg-muted"}`}
+                        className={`h-8 rounded-lg px-2.5 text-[12px] font-semibold transition-colors ${extras.taxRatePct === pct ? "bg-primary text-white" : "bg-surface text-subtle hover:bg-muted"}`}
                       >
                         {pct}%
                       </button>
@@ -1432,7 +1404,7 @@ export default function Settings() {
               </span>
             </div>
 
-            <div className="mb-2 grid grid-cols-[minmax(0,1fr)_120px_40px] gap-2 px-2 text-[10px] font-bold uppercase tracking-[.12em] text-subtle">
+            <div className="mb-2 grid grid-cols-[minmax(0,1fr)_120px_40px] gap-2 px-2 text-[12px] font-bold uppercase tracking-[.12em] text-subtle">
               <span>Marketplace</span><span>Default fee</span><span />
             </div>
             <div className="space-y-2">
@@ -1507,7 +1479,7 @@ export default function Settings() {
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/5 px-3.5 py-2.5 text-xs">
               <div>
                 <p className="font-semibold text-fg">Signup verification & Password reset emails</p>
-                <p className="mt-0.5 text-[11px] text-subtle">Required security emails sent automatically via your configured SMTP when users sign up or reset passwords.</p>
+                <p className="mt-0.5 text-[12px] text-subtle">Required security emails sent automatically via your configured SMTP when users sign up or reset passwords.</p>
               </div>
               <Badge tone="success">Always Required</Badge>
             </div>
@@ -1515,7 +1487,7 @@ export default function Settings() {
             <div className="flex flex-col gap-3 rounded-xl border border-border/70 bg-surface p-3.5 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <p className="text-xs font-semibold">Notification email address</p>
-                <p className="mt-0.5 text-[11px] text-subtle">Where task reminders, renewal alerts, and weekly digests are delivered.</p>
+                <p className="mt-0.5 text-[12px] text-subtle">Where task reminders, renewal alerts, and weekly digests are delivered.</p>
               </div>
               <div className="flex flex-wrap items-center gap-2.5">
                 <Input
@@ -1571,21 +1543,21 @@ export default function Settings() {
                 <div className="flex items-center justify-between gap-3 rounded-xl border border-border/70 bg-muted/20 p-3">
                   <div className="min-w-0">
                     <p className="text-xs font-semibold">Tasks</p>
-                    <p className="mt-0.5 text-[11px] text-subtle">Due today or overdue</p>
+                    <p className="mt-0.5 text-[12px] text-subtle">Due today or overdue</p>
                   </div>
                   <Toggle checked={extras.emailTaskReminders} label="Email task reminders" onChange={(next) => setEmailSettings({ emailTaskReminders: next })} />
                 </div>
                 <div className="flex items-center justify-between gap-3 rounded-xl border border-border/70 bg-muted/20 p-3">
                   <div className="min-w-0">
                     <p className="text-xs font-semibold">Renewals</p>
-                    <p className="mt-0.5 text-[11px] text-subtle">3 days before billing</p>
+                    <p className="mt-0.5 text-[12px] text-subtle">3 days before billing</p>
                   </div>
                   <Toggle checked={extras.emailRenewalAlerts} label="Email renewal alerts" onChange={(next) => setEmailSettings({ emailRenewalAlerts: next })} />
                 </div>
                 <div className="flex items-center justify-between gap-3 rounded-xl border border-border/70 bg-muted/20 p-3">
                   <div className="min-w-0">
                     <p className="text-xs font-semibold">Weekly digest</p>
-                    <p className="mt-0.5 text-[11px] text-subtle">Monday revenue recap</p>
+                    <p className="mt-0.5 text-[12px] text-subtle">Monday revenue recap</p>
                   </div>
                   <Toggle checked={extras.emailWeeklyDigest} label="Email weekly digest" onChange={(next) => setEmailSettings({ emailWeeklyDigest: next })} />
                 </div>
@@ -1608,15 +1580,15 @@ export default function Settings() {
                     <div className="flex flex-wrap items-center gap-2">
                       <h3 className="text-sm font-bold">OrdinaDeck Telegram Assistant</h3>
                       {telegramConnected ? (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[12px] font-semibold text-emerald-600 dark:text-emerald-400">
                           <CheckCircle2 className="h-3 w-3" />Connected
                         </span>
                       ) : extras.telegramChatId.trim() ? (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[12px] font-semibold text-amber-600 dark:text-amber-400">
                           Paused
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-0.5 text-[10px] font-semibold text-subtle">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-0.5 text-[12px] font-semibold text-subtle">
                           Not linked
                         </span>
                       )}
@@ -1660,19 +1632,19 @@ export default function Settings() {
               {/* 3-Step Connection Guide */}
               <div className="mt-4 grid gap-2.5 sm:grid-cols-3">
                 <div className="rounded-xl border border-border/70 bg-surface/80 p-3">
-                  <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-primary-soft text-[11px] font-bold text-primary">1</span>
+                  <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-primary-soft text-[12px] font-bold text-primary">1</span>
                   <p className="mt-2 text-xs font-semibold">Search @OrdinaDeck_bot</p>
-                  <p className="mt-1 text-[11px] leading-relaxed text-subtle">Open Telegram, search <span className="font-mono font-semibold text-fg">@OrdinaDeck_bot</span>, or click the button above.</p>
+                  <p className="mt-1 text-[12px] leading-relaxed text-subtle">Open Telegram, search <span className="font-mono font-semibold text-fg">@OrdinaDeck_bot</span>, or click the button above.</p>
                 </div>
                 <div className="rounded-xl border border-border/70 bg-surface/80 p-3">
-                  <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-primary-soft text-[11px] font-bold text-primary">2</span>
+                  <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-primary-soft text-[12px] font-bold text-primary">2</span>
                   <p className="mt-2 text-xs font-semibold">Click Start to get ID</p>
-                  <p className="mt-1 text-[11px] leading-relaxed text-subtle">Tap <span className="font-semibold text-fg">Start</span> (or send <span className="font-mono font-semibold text-fg">/start</span>) and copy <span className="font-semibold text-fg">Your Telegram Chat ID</span>.</p>
+                  <p className="mt-1 text-[12px] leading-relaxed text-subtle">Tap <span className="font-semibold text-fg">Start</span> (or send <span className="font-mono font-semibold text-fg">/start</span>) and copy <span className="font-semibold text-fg">Your Telegram Chat ID</span>.</p>
                 </div>
                 <div className="rounded-xl border border-border/70 bg-surface/80 p-3">
-                  <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-primary-soft text-[11px] font-bold text-primary">3</span>
+                  <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-primary-soft text-[12px] font-bold text-primary">3</span>
                   <p className="mt-2 text-xs font-semibold">Paste ID below</p>
-                  <p className="mt-1 text-[11px] leading-relaxed text-subtle">Paste the number in the <span className="font-semibold text-fg">Telegram Chat ID</span> field and keep <span className="font-semibold text-fg">Active</span> checked.</p>
+                  <p className="mt-1 text-[12px] leading-relaxed text-subtle">Paste the number in the <span className="font-semibold text-fg">Telegram Chat ID</span> field and keep <span className="font-semibold text-fg">Active</span> checked.</p>
                 </div>
               </div>
 
@@ -1680,7 +1652,7 @@ export default function Settings() {
               <div className="mt-4 flex flex-col gap-3 rounded-xl border border-border/70 bg-surface p-3.5 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <p className="text-xs font-semibold">Telegram Chat ID</p>
-                  <p className="mt-0.5 text-[11px] text-subtle">Paste the numeric ID returned by <span className="font-mono">@OrdinaDeck_bot</span>.</p>
+                  <p className="mt-0.5 text-[12px] text-subtle">Paste the numeric ID returned by <span className="font-mono">@OrdinaDeck_bot</span>.</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-3">
                   <Input
@@ -1709,7 +1681,7 @@ export default function Settings() {
                   <Terminal className="h-3.5 w-3.5 text-primary" />
                   Control everything from Telegram
                 </div>
-                <div className="grid gap-2.5 text-[11px] sm:grid-cols-3">
+                <div className="grid gap-2.5 text-[12px] sm:grid-cols-3">
                   <div className="rounded-lg bg-muted/50 p-2.5">
                     <p className="font-semibold text-fg">Log Income &amp; Expenses</p>
                     <p className="mt-1 text-subtle">“Received $500 from Upwork for website”</p>
@@ -1746,21 +1718,21 @@ export default function Settings() {
                 <div className="flex items-center justify-between gap-3 rounded-xl border border-border/70 bg-muted/20 p-3">
                   <div className="min-w-0">
                     <p className="text-xs font-semibold">Tasks</p>
-                    <p className="mt-0.5 text-[11px] text-subtle">Due today or overdue</p>
+                    <p className="mt-0.5 text-[12px] text-subtle">Due today or overdue</p>
                   </div>
                   <Toggle checked={extras.whatsappTaskReminders} label="Task reminders" onChange={(next) => setWhatsAppSettings({ whatsappTaskReminders: next })} />
                 </div>
                 <div className="flex items-center justify-between gap-3 rounded-xl border border-border/70 bg-muted/20 p-3">
                   <div className="min-w-0">
                     <p className="text-xs font-semibold">Renewals</p>
-                    <p className="mt-0.5 text-[11px] text-subtle">3 days before billing</p>
+                    <p className="mt-0.5 text-[12px] text-subtle">3 days before billing</p>
                   </div>
                   <Toggle checked={extras.whatsappRenewalAlerts} label="Renewal alerts" onChange={(next) => setWhatsAppSettings({ whatsappRenewalAlerts: next })} />
                 </div>
                 <div className="flex items-center justify-between gap-3 rounded-xl border border-border/70 bg-muted/20 p-3">
                   <div className="min-w-0">
                     <p className="text-xs font-semibold">Weekly digest</p>
-                    <p className="mt-0.5 text-[11px] text-subtle">Monday revenue recap</p>
+                    <p className="mt-0.5 text-[12px] text-subtle">Monday revenue recap</p>
                   </div>
                   <Toggle
                     checked={extras.whatsappWeeklyDigest}
@@ -1807,7 +1779,7 @@ export default function Settings() {
               <div className="grid gap-2.5 text-xs sm:grid-cols-3">
                 <div className="rounded-xl border border-border/60 bg-surface p-3">
                   <p className="font-semibold text-fg">{auth.enabled ? "Row-Level Isolation" : "Local-Only Storage"}</p>
-                  <p className="mt-1 text-[11px] leading-relaxed text-subtle">
+                  <p className="mt-1 text-[12px] leading-relaxed text-subtle">
                     {auth.enabled
                       ? "Your records are tied to your user ID and protected by Supabase Row Level Security."
                       : "All data stays inside this browser. Export backups regularly so you never lose records."}
@@ -1815,7 +1787,7 @@ export default function Settings() {
                 </div>
                 <div className="rounded-xl border border-border/60 bg-surface p-3">
                   <p className="font-semibold text-fg">Protected AI Keys</p>
-                  <p className="mt-1 text-[11px] leading-relaxed text-subtle">
+                  <p className="mt-1 text-[12px] leading-relaxed text-subtle">
                     {auth.enabled
                       ? "AI requests run through authenticated server Edge Functions—API keys never reach the browser."
                       : "Commands are sent only to your configured AI endpoint. Voice recognition uses your browser."}
@@ -1823,7 +1795,7 @@ export default function Settings() {
                 </div>
                 <div className="rounded-xl border border-border/60 bg-surface p-3">
                   <p className="font-semibold text-fg">Human-in-the-Loop</p>
-                  <p className="mt-1 text-[11px] leading-relaxed text-subtle">
+                  <p className="mt-1 text-[12px] leading-relaxed text-subtle">
                     In the web assistant, nothing proposed by AI is saved to your workspace until you review and confirm.
                   </p>
                 </div>
@@ -1831,7 +1803,7 @@ export default function Settings() {
             </div>
           </Card>
 
-          <p className="px-1 text-center text-[10px] text-subtle">OrdinaDeck settings · Your workspace, your way</p>
+          <p className="px-1 text-center text-[12px] text-subtle">OrdinaDeck settings · Your workspace, your way</p>
         </div>
       </div>
 

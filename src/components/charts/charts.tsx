@@ -79,7 +79,7 @@ export function Donut({ items, currency, center }: { items: { name: string; valu
           <Tooltip content={<ChartTip currency={currency} />} />
         </PieChart></ResponsiveContainer>
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-          <span className="text-[11px] text-subtle">{center}</span><b className="font-display text-base">{money(total, currency)}</b>
+          <span className="text-[12px] text-subtle">{center}</span><b className="font-display text-base">{money(total, currency)}</b>
         </div>
       </div>
       <ul className="w-full min-w-0 flex-1 space-y-2 text-xs">
@@ -101,7 +101,7 @@ export function Gauge({ pct, color = "hsl(var(--primary))", label, className }: 
       <svg viewBox="0 0 100 100" className="-rotate-90"><circle cx="50" cy="50" r={r} fill="none" stroke="hsl(var(--muted))" strokeWidth="9" />
         <circle cx="50" cy="50" r={r} fill="none" stroke={color} strokeWidth="9" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c - (c * p) / 100}
           style={{ transition: "stroke-dashoffset 1.2s cubic-bezier(.2,.8,.2,1)", filter: `drop-shadow(0 0 6px ${color})` }} /></svg>
-      <div className="absolute inset-0 flex flex-col items-center justify-center"><b className="font-display text-lg leading-none">{Math.round(p)}%</b>{label && <span className="mt-0.5 text-[10px] text-subtle">{label}</span>}</div>
+      <div className="absolute inset-0 flex flex-col items-center justify-center"><b className="font-display text-lg leading-none">{Math.round(p)}%</b>{label && <span className="mt-0.5 text-[12px] text-subtle">{label}</span>}</div>
     </div>
   );
 }

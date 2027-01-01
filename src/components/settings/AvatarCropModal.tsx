@@ -202,7 +202,7 @@ export function AvatarCropModal({ open, imageSrc, saving = false, onCancel, onSa
             </div>
           </div>
 
-          <p className="mt-2 inline-flex items-center gap-1.5 text-[11px] text-subtle">
+          <p className="mt-2 inline-flex items-center gap-1.5 text-[12px] text-subtle">
             <Move className="h-3 w-3" />
             Drag image to adjust · Scroll or use slider to zoom
           </p>
@@ -211,14 +211,14 @@ export function AvatarCropModal({ open, imageSrc, saving = false, onCancel, onSa
         {/* Quick Position & Rotate */}
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/70 bg-muted/30 px-3 py-2">
           <div className="flex items-center gap-1">
-            <span className="mr-1 text-[11px] font-semibold text-subtle">Align:</span>
-            <Button type="button" size="sm" variant="outline" className="h-7 px-2.5 text-[11px]" onClick={() => alignVertical("top")}>
+            <span className="mr-1 text-[12px] font-semibold text-subtle">Align:</span>
+            <Button type="button" size="sm" variant="outline" className="h-7 px-2.5 text-[12px]" onClick={() => alignVertical("top")}>
               Top
             </Button>
-            <Button type="button" size="sm" variant="outline" className="h-7 px-2.5 text-[11px]" onClick={() => alignVertical("center")}>
+            <Button type="button" size="sm" variant="outline" className="h-7 px-2.5 text-[12px]" onClick={() => alignVertical("center")}>
               Center
             </Button>
-            <Button type="button" size="sm" variant="outline" className="h-7 px-2.5 text-[11px]" onClick={() => alignVertical("bottom")}>
+            <Button type="button" size="sm" variant="outline" className="h-7 px-2.5 text-[12px]" onClick={() => alignVertical("bottom")}>
               Bottom
             </Button>
           </div>
@@ -227,7 +227,7 @@ export function AvatarCropModal({ open, imageSrc, saving = false, onCancel, onSa
               type="button"
               size="sm"
               variant="outline"
-              className="h-7 px-2 text-[11px]"
+              className="h-7 px-2 text-[12px]"
               onClick={() => {
                 setRotation((r) => (r + 90) % 360);
                 setOffset({ x: 0, y: 0 });
@@ -240,7 +240,7 @@ export function AvatarCropModal({ open, imageSrc, saving = false, onCancel, onSa
               type="button"
               size="sm"
               variant="ghost"
-              className="h-7 px-2 text-[11px]"
+              className="h-7 px-2 text-[12px]"
               onClick={() => {
                 setZoom(1);
                 setRotation(0);

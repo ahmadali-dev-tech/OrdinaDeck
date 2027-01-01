@@ -53,7 +53,7 @@ export default function Subscriptions() {
     <div className="space-y-4">
       <div className="flex items-center justify-between"><p className="text-sm text-subtle">Recurring tools and services.</p>
         <Button variant="primary" size="sm" onClick={() => setForm("new")}><Plus className="h-4 w-4" />Add subscription</Button></div>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <StatCard label="Monthly total" value={money(s.m, c)} /><StatCard label="Annual total" value={money(s.y, c)} />
         <StatCard label="Active" value={String(s.active)} /><StatCard label="Cancelled" value={String(s.cancelled)} />
       </div>
@@ -72,7 +72,7 @@ export default function Subscriptions() {
             {r.status === "active" ? <Ban className="h-3.5 w-3.5" /> : <RotateCcw className="h-3.5 w-3.5" />}</Button></>}
         onEdit={setForm} onDelete={(r) => { remove("subscriptions", r.id); toastUndoDelete(`Deleted "${r.name}"`, () => { const { id: _id, ...rest } = r; add("subscriptions", rest); }); }}
         deleteNote="This removes the subscription. Past expense records stay."
-        empty={{ icon: CreditCard, title: "No subscriptions yet", hint: "Add services like Figma or Adobe to track monthly and annual spend." }} />
+        empty={{ action: { label: "Add subscription", onClick: () => setForm("new") }, icon: CreditCard, title: "No subscriptions yet", hint: "Add services like Figma or Adobe to track monthly and annual spend." }} />
       <Modal open={!!form} onOpenChange={(o) => !o && setForm(null)} title={form === "new" ? "Add subscription" : "Edit subscription"}>
         {form && <SubscriptionForm initial={form === "new" ? undefined : form} onSubmit={save} onCancel={() => setForm(null)} />}</Modal>
     </div>

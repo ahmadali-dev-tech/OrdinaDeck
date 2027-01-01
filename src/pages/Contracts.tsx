@@ -309,7 +309,7 @@ export default function Contracts() {
         </Button>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <Card className="p-4"><p className="text-xs text-subtle">Total agreements</p><p className="mt-1 text-xl font-semibold">{extras.contracts.length}</p></Card>
         <Card className="p-4"><p className="text-xs text-subtle">Awaiting signature</p><p className="mt-1 text-xl font-semibold text-primary">{extras.contracts.filter((c) => c.status === "sent").length}</p></Card>
         <Card className="p-4"><p className="text-xs text-subtle">Signed</p><p className="mt-1 text-xl font-semibold text-success">{extras.contracts.filter((c) => c.status === "signed").length}</p></Card>
@@ -330,7 +330,7 @@ export default function Contracts() {
         </div>
 
         {rows.length === 0 ? (
-          <EmptyState icon={FileSignature} title="No contracts yet" hint="Create an agreement from a template and share the e-sign portal link with your client." />
+          <EmptyState action={{ label: "New contract", onClick: openNew }} icon={FileSignature} title="No contracts yet" hint="Create an agreement from a template and share the e-sign portal link with your client." />
         ) : (
           <div className="overflow-x-auto px-3 pt-3">
             <table className="w-full text-left text-sm">
@@ -356,7 +356,7 @@ export default function Contracts() {
                     <td className="pr-4 font-medium">{money(item.totalAmount, item.currency)}</td>
                     <td className="pr-4">
                       <Badge tone={TONES[item.status]}>{item.status}</Badge>
-                      {item.signedAt && <p className="mt-0.5 text-[10px] text-success">Signed by {item.signedByName || "client"}</p>}
+                      {item.signedAt && <p className="mt-0.5 text-[12px] text-success">Signed by {item.signedByName || "client"}</p>}
                     </td>
                     <td className="whitespace-nowrap text-right">
                       <Button variant="ghost" size="iconSm" title="Copy E-Sign Link" aria-label="Copy E-Sign Link" onClick={() => {

@@ -192,7 +192,7 @@ export default function Leads() {
         </div>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Card className="p-4">
           <p className="text-xs text-subtle">Active inquiries</p>
           <p className="mt-1 text-xl font-semibold">{stats.inquiries}</p>
@@ -207,7 +207,7 @@ export default function Leads() {
             <TrendingUp className="h-4 w-4" />
             {stats.conversionRate}%
           </p>
-          <p className="text-[11px] text-subtle">{stats.won} won · {stats.lost} lost</p>
+          <p className="text-[12px] text-subtle">{stats.won} won · {stats.lost} lost</p>
         </Card>
         <Card className="p-4">
           <p className="text-xs text-subtle">Quotes sent</p>
@@ -232,7 +232,7 @@ export default function Leads() {
 
       {extras.leads.length === 0 ? (
         <Card>
-          <EmptyState
+          <EmptyState action={{ label: "New lead", onClick: () => openNew("inquiry") }}
             icon={TrendingUp}
             title="No leads in pipeline yet"
             hint="Log incoming client inquiries before sending a quote to track your conversion rate."
@@ -260,7 +260,7 @@ export default function Leads() {
                   </button>
                 </div>
                 {colTotal > 0 && (
-                  <p className="mb-2 text-[11px] font-medium text-subtle">{money(colTotal, base)}</p>
+                  <p className="mb-2 text-[12px] font-medium text-subtle">{money(colTotal, base)}</p>
                 )}
                 <div className="space-y-2.5">
                   {col.map((lead) => (
@@ -282,30 +282,30 @@ export default function Leads() {
                       {lead.estimatedValue > 0 && (
                         <p className="text-xs font-semibold text-primary">{money(lead.estimatedValue, lead.currency)}</p>
                       )}
-                      {lead.notes && <p className="line-clamp-2 text-[11px] text-subtle">{lead.notes}</p>}
+                      {lead.notes && <p className="line-clamp-2 text-[12px] text-subtle">{lead.notes}</p>}
                       <div className="flex flex-wrap items-center gap-1 border-t border-border/60 pt-2">
                         {lead.stage === "inquiry" && (
-                          <Button size="sm" variant="ghost" className="h-7 px-2 text-[11px] text-primary" onClick={() => convertToQuote(lead)}>
+                          <Button size="sm" variant="ghost" className="h-7 px-2 text-[12px] text-primary" onClick={() => convertToQuote(lead)}>
                             <FileCheck2 className="h-3 w-3" />Send quote
                           </Button>
                         )}
                         {lead.stage === "quote_sent" && (
                           <>
-                            <Button size="sm" variant="ghost" className="h-7 px-2 text-[11px] text-success" onClick={() => { updateLead(lead.id, { stage: "won" }); toast.success("Lead marked Won"); }}>
+                            <Button size="sm" variant="ghost" className="h-7 px-2 text-[12px] text-success" onClick={() => { updateLead(lead.id, { stage: "won" }); toast.success("Lead marked Won"); }}>
                               <CheckCircle2 className="h-3 w-3" />Won
                             </Button>
-                            <Button size="sm" variant="ghost" className="h-7 px-2 text-[11px] text-danger" onClick={() => { updateLead(lead.id, { stage: "lost" }); toast.success("Lead marked Lost"); }}>
+                            <Button size="sm" variant="ghost" className="h-7 px-2 text-[12px] text-danger" onClick={() => { updateLead(lead.id, { stage: "lost" }); toast.success("Lead marked Lost"); }}>
                               <XCircle className="h-3 w-3" />Lost
                             </Button>
                           </>
                         )}
                         {lead.stage === "won" && (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-success">
+                          <span className="inline-flex items-center gap-1 text-[12px] font-medium text-success">
                             <CheckCircle2 className="h-3 w-3" />Closed Won
                           </span>
                         )}
                         {lead.stage === "lost" && (
-                          <Button size="sm" variant="ghost" className="h-7 px-2 text-[11px]" onClick={() => { updateLead(lead.id, { stage: "inquiry" }); toast.success("Reopened as inquiry"); }}>
+                          <Button size="sm" variant="ghost" className="h-7 px-2 text-[12px]" onClick={() => { updateLead(lead.id, { stage: "inquiry" }); toast.success("Reopened as inquiry"); }}>
                             <ArrowRight className="h-3 w-3" />Reopen
                           </Button>
                         )}
