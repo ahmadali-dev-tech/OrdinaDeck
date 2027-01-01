@@ -195,7 +195,7 @@ Return ONLY valid JSON with these keys (omit unknown ones):
   let upstream;
   try {
     upstream = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-      method: "POST", signal: AbortSignal.timeout(30000),
+      method: "POST", signal: AbortSignal.timeout(45000),
       headers: { "content-type": "application/json", "x-goog-api-key": key },
       body: JSON.stringify({
         contents: [{
@@ -274,7 +274,7 @@ export async function handler(req, opts = {}) {
   try {
     if (useOpenAiCompat) {
       upstream = await fetch(`${userAi.baseUrl}/chat/completions`, {
-        method: "POST", signal: AbortSignal.timeout(30000),
+        method: "POST", signal: AbortSignal.timeout(45000),
         headers: {
           "content-type": "application/json",
           authorization: `Bearer ${userAi.apiKey}`,
@@ -293,7 +293,7 @@ export async function handler(req, opts = {}) {
     } else {
       const model = (userAi?.provider === "gemini" && userAi.model) ? userAi.model : (env("GEMINI_MODEL") || "gemini-3.5-flash-lite");
       upstream = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-        method: "POST", signal: AbortSignal.timeout(30000),
+        method: "POST", signal: AbortSignal.timeout(45000),
         headers: { "content-type": "application/json", "x-goog-api-key": activeGeminiKey },
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: system(ctx) }] },

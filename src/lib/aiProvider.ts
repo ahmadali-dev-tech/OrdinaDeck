@@ -15,7 +15,7 @@ export const AI_PROVIDER_PRESETS: AiProviderPreset[] = [
   {
     id: "gemini",
     label: "Google Gemini",
-    defaultModel: "gemini-2.5-flash",
+    defaultModel: "gemini-3.5-flash-lite",
     keyPlaceholder: "AIza...",
     hint: "Supports AI commands, receipt scan, and audio transcription.",
     supportsAudio: true,

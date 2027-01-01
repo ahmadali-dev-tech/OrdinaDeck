@@ -15,7 +15,7 @@ export const AI_PROVIDER_PRESETS: Record<AiProviderId, AiProviderPreset> = {
     id: "gemini",
     label: "Google Gemini",
     baseUrl: "https://generativelanguage.googleapis.com",
-    defaultModel: "gemini-2.5-flash",
+    defaultModel: "gemini-3.5-flash-lite",
     keyPlaceholder: "AIza...",
   },
   openai: {
@@ -69,7 +69,7 @@ export function isValidProvider(v: string): v is AiProviderId {
 
 export function resolveBaseUrl(provider: AiProviderId, customBaseUrl: string): string {
   const raw = (provider === "custom" ? customBaseUrl : customBaseUrl || AI_PROVIDER_PRESETS[provider].baseUrl).trim();
-  return raw.replace(/\/+$/, "");
+  return raw.replace(/\/chat\/completions\/?$/i, "").replace(/\/+$/, "");
 }
 
 export function resolveModel(provider: AiProviderId, customModel: string): string {
@@ -120,11 +120,11 @@ export async function testAiProviderConnection(input: {
         `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
         {
           method: "POST",
-          signal: AbortSignal.timeout(15000),
+          signal: AbortSignal.timeout(45000),
           headers: { "Content-Type": "application/json", "x-goog-api-key": input.apiKey.trim() },
           body: JSON.stringify({
             contents: [{ role: "user", parts: [{ text: "Reply with OK" }] }],
-            generationConfig: { maxOutputTokens: 8 },
+            generationConfig: { maxOutputTokens: 64 },
           }),
         },
       );
@@ -137,7 +137,7 @@ export async function testAiProviderConnection(input: {
 
     const res = await fetch(`${baseUrl}/chat/completions`, {
       method: "POST",
-      signal: AbortSignal.timeout(15000),
+      signal: AbortSignal.timeout(45000),
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${input.apiKey.trim()}`,
@@ -145,7 +145,7 @@ export async function testAiProviderConnection(input: {
       body: JSON.stringify({
         model,
         messages: [{ role: "user", content: "Reply with OK" }],
-        max_tokens: 8,
+        max_tokens: 32,
       }),
     });
     if (!res.ok) {
@@ -154,6 +154,12 @@ export async function testAiProviderConnection(input: {
     }
     return { ok: true, model };
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : "Could not reach the provider endpoint." };
+    const isTimeout = e instanceof Error && (e.name === "TimeoutError" || /timed out/i.test(e.message));
+    return {
+      ok: false,
+      error: isTimeout
+        ? `Request timed out after 45s for model "${model}". Check your API key, model ID, or Supabase Edge Function logs.`
+        : (e instanceof Error ? e.message : "Could not reach the provider endpoint."),
+    };
   }
 }
