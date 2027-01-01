@@ -9,6 +9,7 @@ import {
   CalendarClock,
   CheckCircle2,
   FileCheck2,
+  FileText,
   Lightbulb,
   Loader2,
   Mail,
@@ -76,6 +77,8 @@ export default function SmartTools() {
   const [audioFile, setAudioFile] = useState<{ name: string; url: string; sizeMb: string; file: File } | null>(null);
   const [transcribing, setTranscribing] = useState(false);
   const [transcribeError, setTranscribeError] = useState("");
+  const [textFile, setTextFile] = useState("");
+  const [dragging, setDragging] = useState(false);
 
   useEffect(() => {
     return () => {
@@ -103,6 +106,7 @@ export default function SmartTools() {
     if (audioFile?.url) URL.revokeObjectURL(audioFile.url);
     setAudioFile(null);
     setTranscribeError("");
+    setTextFile("");
     if (audioInputRef.current) audioInputRef.current.value = "";
   };
 
@@ -185,6 +189,32 @@ export default function SmartTools() {
     const url = URL.createObjectURL(file);
     setAudioFile({ name: file.name, url, sizeMb: (file.size / (1024 * 1024)).toFixed(2), file });
     void transcribeUploadedAudio(file);
+  };
+
+  const handleTextUpload = async (file: File) => {
+    if (file.size > 1024 * 1024) return toast.error("Text file must be 1 MB or smaller.");
+    try {
+      const text = (await file.text()).trim();
+      if (!text) return toast.error("That text file is empty.");
+      if (text.includes("\0")) return toast.error("That doesn't look like a plain text file.");
+      clearAudioFile();
+      setTextFile(file.name);
+      setRawMsg(text);
+      parseText(text);
+    } catch {
+      toast.error("Could not read that file.");
+    }
+  };
+
+  const handleFile = (file: File | undefined) => {
+    if (!file) return;
+    if (transcribing) return toast.error("Wait for the current transcription to finish.");
+    if (/\.(txt|md)$/i.test(file.name)) return void handleTextUpload(file);
+    if (file.type.startsWith("audio/") || /\.(mp3|wav|m4a|ogg|opus|webm|aac|flac)$/i.test(file.name)) {
+      setTextFile("");
+      return handleAudioUpload(file);
+    }
+    toast.error("Use an audio file or a .txt / .md text file.");
   };
 
   const commitDraft = () => {
@@ -338,7 +368,7 @@ export default function SmartTools() {
               </button>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-muted/40 p-2">
+            <div className="flex flex-wrap items-center gap-2">
               <select
                 aria-label="Voice language"
                 value={voiceLang}
@@ -358,24 +388,54 @@ export default function SmartTools() {
                 onClick={() => voice.start()}
                 title={voice.supported ? "Record a voice note to transcribe into an order" : "Voice input isn't supported in this browser. Use Chrome, Edge, or Safari."}
               >
-                <Mic className="h-3.5 w-3.5" />Record voice
-              </Button>
-              <input
-                ref={audioInputRef}
-                type="file"
-                accept="audio/*,.mp3,.wav,.m4a,.ogg,.opus,.webm,.aac,.flac"
-                className="hidden"
-                onChange={(e) => handleAudioUpload(e.target.files?.[0])}
-              />
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => audioInputRef.current?.click()}
-              >
-                <Upload className="h-3.5 w-3.5" />Upload audio
+                <Mic className="h-3.5 w-3.5" />Record voice note
               </Button>
             </div>
+
+            <input
+              ref={audioInputRef}
+              type="file"
+              accept="audio/*,.mp3,.wav,.m4a,.ogg,.opus,.webm,.aac,.flac,.txt,.md"
+              className="hidden"
+              onChange={(e) => {
+                handleFile(e.target.files?.[0]);
+                e.target.value = "";
+              }}
+            />
+            <button
+              type="button"
+              onClick={() => audioInputRef.current?.click()}
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDragging(true);
+              }}
+              onDragLeave={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false);
+              }}
+              onDrop={(e) => {
+                e.preventDefault();
+                setDragging(false);
+                if (e.dataTransfer.files.length > 1) toast.info("One file at a time. Using the first one.");
+                handleFile(e.dataTransfer.files[0]);
+              }}
+              className={cn(
+                "flex w-full flex-col items-center gap-1 rounded-xl border-2 border-dashed px-4 py-7 text-center transition-colors",
+                dragging ? "border-primary bg-primary-soft" : "border-border hover:border-primary hover:bg-muted/40",
+              )}
+            >
+              <Upload className="mb-1 h-8 w-8 text-primary" />
+              <span className="text-sm font-semibold">Drag and drop your file here</span>
+              <span className="text-xs font-medium text-primary">or click to browse</span>
+              <span className="text-[11px] text-subtle">Audio (mp3, wav, m4a, ogg, opus, webm, aac, flac) up to 10 MB</span>
+              <span className="text-[11px] text-subtle">Text (txt, md) up to 1 MB</span>
+            </button>
+
+            {textFile && (
+              <p className="flex items-center gap-1.5 rounded-xl border border-border bg-muted/30 p-3 text-xs font-medium">
+                <FileText className="h-3.5 w-3.5 shrink-0 text-primary" />
+                <span className="truncate">{textFile}</span>
+              </p>
+            )}
 
             {voice.state !== "idle" && (
               <div className="overflow-hidden rounded-xl border border-border bg-surface">
@@ -433,13 +493,14 @@ export default function SmartTools() {
 
             <textarea
               rows={8}
+              aria-label="Message or transcript"
               className={ta}
               placeholder="Paste any client email, WhatsApp message, or voice note transcript here…"
               value={rawMsg}
               onChange={(e) => setRawMsg(e.target.value)}
             />
             <div className="flex justify-end gap-2">
-              {(rawMsg || audioFile) && (
+              {(rawMsg || audioFile || textFile) && (
                 <Button size="sm" variant="ghost" onClick={() => { setRawMsg(""); setDraft(null); clearAudioFile(); voice.cancel(); }}>
                   Clear
                 </Button>

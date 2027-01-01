@@ -31,6 +31,19 @@ const CUR_PATTERNS: [RegExp, string][] = [
   [/\bAUD\b/i, "AUD"],
 ];
 
+/** Value of a "Label: value" line, as written in an order text file. */
+function labelled(text: string, labels: string): string {
+  const m = text.match(new RegExp(`^[ \\t]*(?:[-*•][ \\t]*)?(?:${labels})[ \\t]*[:=\\-–][ \\t]*(.+)$`, "im"));
+  return m ? m[1].trim() : "";
+}
+
+/** Reads written-out dates such as "20 Jan 2027". Numeric forms like 01/02/2027 are ambiguous and skipped. */
+function writtenDate(value: string): string | undefined {
+  if (!/(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/i.test(value) || !/\b20\d{2}\b/.test(value)) return;
+  const d = new Date(value.replace(/(\d)(st|nd|rd|th)\b/gi, "$1"));
+  return Number.isNaN(d.getTime()) ? undefined : format(d, "yyyy-MM-dd");
+}
+
 export function parseMessageToDraft(
   rawText: string,
   settings: Data["settings"],
@@ -64,20 +77,34 @@ export function parseMessageToDraft(
     if (amtMatch[2]) amount *= 1000;
   }
 
+  // Labelled budget/amount line wins, with or without a currency symbol
+  const budget = labelled(text, "total amount|total budget|total price|budget|amount|price|total|payments? amount|payments?");
+  const budgetMatch = budget.match(/^(?:(?:rs\.?|usd|pkr|eur|gbp|aed|cad|aud|\$|€|£)\s*)?(\d[\d,]*(?:\.\d{1,2})?)(\s*k\b)?/i);
+  if (budgetMatch) {
+    amount = (Number(budgetMatch[1].replace(/,/g, "")) || 0) * (budgetMatch[2] ? 1000 : 1);
+    intent = "order";
+    const named = CUR_PATTERNS.find(([re]) => re.test(`${budget} ${labelled(text, "currency")}`));
+    if (named) currency = named[1];
+  }
+
   // Extract client name
   let client = "";
   const fromMatch =
     text.match(/(?:^|\n)\s*From:\s*([^<\n\r(]+)/i) ||
     text.match(/(?:client|sender|by)\s*[:\-]\s*([^\n\r,]+)/i) ||
     text.match(/(?:regards|thanks|cheers|best)[,\s]*\n\s*([A-Z][a-zA-Z]+(?:\s+[A-Z][a-zA-Z]+)?)/);
-  if (fromMatch) {
-    client = fromMatch[1].trim().replace(/["']/g, "").slice(0, 60);
+  const namedClient = labelled(text, "client name|client|customer name|customer");
+  if (namedClient || fromMatch) {
+    client = (namedClient || fromMatch![1]).trim().replace(/["']/g, "").slice(0, 60);
   }
 
   // Extract title (prefer Subject line, else first meaningful line)
   let title = "";
   const subjMatch = text.match(/(?:^|\n)\s*Subject:\s*([^\n\r]+)/i);
-  if (subjMatch) {
+  const namedTitle = labelled(text, "order title|project title|project name|title|project|order details|order|subject");
+  if (namedTitle) {
+    title = namedTitle.replace(/^(re|fwd|fw):\s*/i, "").slice(0, 72);
+  } else if (subjMatch) {
     title = subjMatch[1].replace(/^(re|fwd|fw):\s*/i, "").trim();
   } else {
     const firstLine = text
@@ -104,7 +131,11 @@ export function parseMessageToDraft(
   const now = new Date();
   const isoMatch = text.match(/\b(20\d{2}-\d{2}-\d{2})\b/);
   const inDaysMatch = lower.match(/\bin\s+(\d{1,2})\s+days?\b/);
-  if (isoMatch) {
+  const deadline = labelled(text, "due date|due|deadline|delivery date|deliver by");
+  const namedDue = deadline.match(/\b20\d{2}-\d{2}-\d{2}\b/)?.[0] ?? writtenDate(deadline);
+  if (namedDue) {
+    dueDate = namedDue;
+  } else if (isoMatch) {
     dueDate = isoMatch[1];
   } else if (/\btomorrow\b/.test(lower)) {
     dueDate = format(addDays(now, 1), "yyyy-MM-dd");
@@ -117,8 +148,10 @@ export function parseMessageToDraft(
   }
 
   // Priority
-  const priority: ParsedMessageDraft["priority"] =
-    /\b(urgent|asap|immediately|today|rush|overdue)\b/i.test(text)
+  const namedPriority = labelled(text, "priority").toLowerCase().match(/^(low|medium|high)\b/)?.[1];
+  const priority: ParsedMessageDraft["priority"] = namedPriority
+    ? (namedPriority as ParsedMessageDraft["priority"])
+    : /\b(urgent|asap|immediately|today|rush|overdue)\b/i.test(text)
       ? "high"
       : /\b(whenever|no rush|low priority|sometime)\b/i.test(text)
         ? "low"
