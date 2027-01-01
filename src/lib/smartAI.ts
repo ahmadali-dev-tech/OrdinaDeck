@@ -139,7 +139,7 @@ export function parseMessageToDraft(
     dueDate = isoMatch[1];
   } else if (/\btomorrow\b/.test(lower)) {
     dueDate = format(addDays(now, 1), "yyyy-MM-dd");
-  } else if (/\btoday\b|\basap\b|\burgent\b/.test(lower)) {
+  } else if (/\btoday\b/.test(lower)) {
     dueDate = format(now, "yyyy-MM-dd");
   } else if (/\bnext week\b/.test(lower)) {
     dueDate = format(addDays(now, 7), "yyyy-MM-dd");

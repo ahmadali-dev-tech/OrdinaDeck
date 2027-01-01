@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { format } from "date-fns";
 import { toast } from "sonner";
 import {
@@ -32,11 +32,11 @@ import { supabase, SUPABASE_ANON } from "@/lib/supabase";
 import {
   computeWeeklyCapacity,
   generateCoachTips,
-  parseMessageToDraft,
   suggestProjectPrice,
   type Complexity,
   type ParsedMessageDraft,
 } from "@/lib/smartAI";
+import { extractDraft } from "@/lib/extractDraft";
 
 type TabId = "email" | "coach" | "pricing" | "capacity";
 
@@ -79,6 +79,14 @@ export default function SmartTools() {
   const [transcribeError, setTranscribeError] = useState("");
   const [textFile, setTextFile] = useState("");
   const [dragging, setDragging] = useState(false);
+  const [mode, setMode] = useState<"upload" | "record" | "paste">("upload");
+  const [reading, setReading] = useState(false);
+  const [aiNote, setAiNote] = useState("");
+  const [usedAI, setUsedAI] = useState(false);
+  const [confirmGaps, setConfirmGaps] = useState(false);
+  const [created, setCreated] = useState<{ label: string; to: string } | null>(null);
+  // Bumped by new requests and Clear, so late replies are ignored.
+  const requestId = useRef(0);
 
   useEffect(() => {
     return () => {
@@ -86,20 +94,37 @@ export default function SmartTools() {
     };
   }, [audioFile]);
 
-  const parseText = (text: string) => {
+  const parseText = async (text: string, source: "text" | "voice" = "text") => {
     const clean = text.trim();
-    if (!clean) return toast.error("Paste a message or record a voice note first");
-    const parsed = parseMessageToDraft(clean, data.settings);
-    setDraft(parsed);
-    toast.success(`Parsed as ${parsed.intent} (${parsed.confidence} confidence)`);
+    if (!clean) return void toast.error("Add a message first");
+    const id = ++requestId.current;
+    setReading(true);
+    setDraft(null);
+    setCreated(null);
+    setConfirmGaps(false);
+    const result = await extractDraft(clean, data.settings, source);
+    if (id !== requestId.current) return;
+    setDraft(result.draft);
+    setUsedAI(result.usedAI);
+    setAiNote(result.note ?? "");
+    setReading(false);
   };
 
-  const handleParse = () => parseText(rawMsg);
+  const handleParse = () => void parseText(rawMsg);
+
+  const resetMessage = () => {
+    requestId.current++;
+    setReading(false);
+    setDraft(null);
+    setRawMsg("");
+    clearAudioFile();
+    voice.cancel();
+  };
 
   const handleVoiceSubmit = (transcript: string) => {
     const next = rawMsg.trim() ? `${rawMsg.trim()}\n${transcript}` : transcript;
     setRawMsg(next);
-    parseText(next);
+    void parseText(next, "voice");
   };
 
   const clearAudioFile = () => {
@@ -130,6 +155,7 @@ export default function SmartTools() {
       toast.error(msg);
       return;
     }
+    const id = ++requestId.current;
     setTranscribing(true);
     setTranscribeError("");
     try {
@@ -162,8 +188,9 @@ export default function SmartTools() {
         throw new Error("No clear speech was detected in this audio file.");
       }
       const next = rawMsg.trim() ? `${rawMsg.trim()}\n${transcript}` : transcript;
+      if (id !== requestId.current) return;
       setRawMsg(next);
-      parseText(next);
+      void parseText(next, "voice");
     } catch (e) {
       const msg = e instanceof Error ? e.message : "Could not transcribe this audio file.";
       setTranscribeError(msg);
@@ -200,7 +227,7 @@ export default function SmartTools() {
       clearAudioFile();
       setTextFile(file.name);
       setRawMsg(text);
-      parseText(text);
+      void parseText(text);
     } catch {
       toast.error("Could not read that file.");
     }
@@ -217,9 +244,16 @@ export default function SmartTools() {
     toast.error("Use an audio file or a .txt / .md text file.");
   };
 
+  const finish = (label: string, to: string) => {
+    toast.success(label);
+    resetMessage();
+    setCreated({ label, to });
+  };
+
   const commitDraft = () => {
     if (!draft) return;
     if (!draft.title.trim()) return toast.error("Title is required");
+    if (draft.intent === "order" && (!draft.client.trim() || !(draft.amount > 0)) && !confirmGaps) return setConfirmGaps(true);
     if (draft.intent === "order") {
       const mp = data.settings.marketplaces.find((m) => m.name === draft.marketplace);
       const feePct = mp?.feePct ?? 0;
@@ -239,12 +273,9 @@ export default function SmartTools() {
         dueDate: draft.dueDate || undefined,
         delivery: "pending",
         payment: "unpaid",
-        notes: "Created via Email-to-Order AI parser",
+        notes: "Created via Smart Tools",
       });
-      toast.success(`Order "${draft.title}" created!`);
-      setDraft(null);
-      setRawMsg("");
-      nav("/orders");
+      finish(`Order "${draft.title}" created`, "/orders");
     } else if (draft.intent === "task") {
       add("tasks", {
         title: draft.title.trim(),
@@ -255,10 +286,7 @@ export default function SmartTools() {
         done: false,
         createdAt: new Date().toISOString(),
       });
-      toast.success(`Task "${draft.title}" created!`);
-      setDraft(null);
-      setRawMsg("");
-      nav("/tasks");
+      finish(`Task "${draft.title}" created`, "/tasks");
     } else {
       addLead({
         title: draft.title.trim(),
@@ -269,11 +297,40 @@ export default function SmartTools() {
         stage: "inquiry",
         notes: draft.notes,
       });
-      toast.success(`Lead "${draft.title}" added to pipeline!`);
-      setDraft(null);
-      setRawMsg("");
-      nav("/leads");
+      finish(`Lead "${draft.title}" created`, "/leads");
     }
+  };
+
+  const knownClients = useMemo(
+    () =>
+      [...new Set(
+        [
+          ...data.orders.map((o) => o.client),
+          ...Object.entries(extras.clientProfiles).map(([key, p]) => (p as { name?: string }).name || key),
+        ]
+          .map((n) => n?.trim())
+          .filter((n): n is string => !!n),
+      )],
+    [data.orders, extras.clientProfiles],
+  );
+  // "ABC" and "ABC Ltd." are treated as the same client.
+  const plain = (n: string) => n.toLowerCase().replace(/\b(ltd|limited|llc|inc|pvt|co)\b/g, "").replace(/[^\p{L}\p{N}]/gu, "");
+  const similarClient =
+    draft?.client && !knownClients.includes(draft.client.trim())
+      ? knownClients.find((n) => plain(n) === plain(draft.client))
+      : undefined;
+  const missing = draft
+    ? [
+        !draft.title.trim() && "title",
+        draft.intent !== "task" && !draft.client.trim() && "client",
+        draft.intent !== "task" && !(draft.amount > 0) && "amount",
+        !draft.dueDate && draft.intent !== "lead" && "due date",
+      ].filter((m): m is string => !!m)
+    : [];
+  const gap = (name: string) => (missing.includes(name) ? "border-warn bg-warn/5" : "");
+  const editDraft = (patch: Partial<ParsedMessageDraft>) => {
+    setConfirmGaps(false);
+    setDraft((d) => (d ? { ...d, ...patch } : d));
   };
 
   /* -------------------- 7. Weekly Business Coach -------------------- */
@@ -328,6 +385,19 @@ export default function SmartTools() {
   /* -------------------- 9. Capacity Planner -------------------- */
   const capacity = useMemo(() => computeWeeklyCapacity(data, extras), [data, extras]);
 
+  const actions = (
+    <>
+              {(rawMsg || audioFile || textFile) && (
+                <Button size="sm" variant="ghost" aria-label="Clear message" title="Clear message" onClick={resetMessage}>
+                  <X className="h-3.5 w-3.5" />
+                </Button>
+              )}
+              <Button size="sm" variant="primary" onClick={handleParse} disabled={reading || transcribing || !rawMsg.trim()}>
+                <Sparkles className="h-4 w-4" />Create draft
+              </Button>
+    </>
+  );
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -358,23 +428,39 @@ export default function SmartTools() {
         <div className="grid gap-4 lg:grid-cols-2">
           <Card className="p-5 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold">Email, WhatsApp text, or voice note</h2>
+              <h2 className="text-sm font-semibold">1. Add a message</h2>
               <button
                 type="button"
                 className="text-xs font-medium text-primary hover:underline"
-                onClick={() => setRawMsg(SAMPLE_EMAIL)}
+                onClick={() => { setRawMsg(SAMPLE_EMAIL); setMode("paste"); }}
               >
                 Load sample
               </button>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div role="tablist" aria-label="How to add a message" className="grid grid-cols-3 gap-1 rounded-xl border border-border p-1">
+              {([["upload", "Upload file"], ["record", "Record voice"], ["paste", "Paste text"]] as const).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={mode === id}
+                  onClick={() => { voice.cancel(); setMode(id); }}
+                  className={cn("rounded-lg px-2 py-1.5 text-xs font-medium", mode === id ? "bg-primary-soft text-primary" : "text-subtle hover:bg-muted")}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            {mode === "record" && (
+            <div className="flex items-center gap-2">
               <select
                 aria-label="Voice language"
                 value={voiceLang}
                 onChange={(e) => setVoiceLang(e.target.value)}
                 disabled={voice.state === "recording"}
-                className={cn(sel, "h-8 w-auto max-w-[10.5rem] text-xs")}
+                className={cn(sel, "h-8 w-28 min-w-0 shrink px-2 text-xs")}
               >
                 {VOICE_LANGS.map((l) => (
                   <option key={l.code} value={l.code}>{l.label}</option>
@@ -383,14 +469,17 @@ export default function SmartTools() {
               <Button
                 type="button"
                 size="sm"
+                className="shrink-0 whitespace-nowrap"
                 variant="outline"
                 disabled={!voice.supported || voice.state === "recording" || voice.state === "requesting"}
                 onClick={() => voice.start()}
                 title={voice.supported ? "Record a voice note to transcribe into an order" : "Voice input isn't supported in this browser. Use Chrome, Edge, or Safari."}
               >
-                <Mic className="h-3.5 w-3.5" />Record voice note
+                <Mic className="h-3.5 w-3.5" />Record
               </Button>
+              <div className="ml-auto flex shrink-0 items-center gap-1">{actions}</div>
             </div>
+            )}
 
             <input
               ref={audioInputRef}
@@ -402,6 +491,7 @@ export default function SmartTools() {
                 e.target.value = "";
               }}
             />
+            {mode === "upload" && (
             <button
               type="button"
               onClick={() => audioInputRef.current?.click()}
@@ -429,6 +519,7 @@ export default function SmartTools() {
               <span className="text-[11px] text-subtle">Audio (mp3, wav, m4a, ogg, opus, webm, aac, flac) up to 10 MB</span>
               <span className="text-[11px] text-subtle">Text (txt, md) up to 1 MB</span>
             </button>
+            )}
 
             {textFile && (
               <p className="flex items-center gap-1.5 rounded-xl border border-border bg-muted/30 p-3 text-xs font-medium">
@@ -491,6 +582,7 @@ export default function SmartTools() {
               </div>
             )}
 
+            {(mode === "paste" || rawMsg) && (
             <textarea
               rows={8}
               aria-label="Message or transcript"
@@ -499,41 +591,49 @@ export default function SmartTools() {
               value={rawMsg}
               onChange={(e) => setRawMsg(e.target.value)}
             />
-            <div className="flex justify-end gap-2">
-              {(rawMsg || audioFile || textFile) && (
-                <Button size="sm" variant="ghost" onClick={() => { setRawMsg(""); setDraft(null); clearAudioFile(); voice.cancel(); }}>
-                  Clear
-                </Button>
-              )}
-              <Button size="sm" variant="primary" onClick={handleParse}>
-                <Sparkles className="h-4 w-4" />Extract Order / Task
-              </Button>
-            </div>
+            )}
+            {mode !== "record" && <div className="flex justify-end gap-2">{actions}</div>}
           </Card>
 
           <Card className="p-5 space-y-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold">Extracted draft</h2>
+              <h2 className="text-sm font-semibold">2. Check the details</h2>
               {draft && (
-                <Badge tone={draft.confidence === "high" ? "success" : draft.confidence === "medium" ? "primary" : "warn"}>
-                  {draft.confidence} confidence
+                <Badge tone={missing.length ? "warn" : "success"}>
+                  {missing.length ? `${missing.length} missing` : "All filled"}
                 </Badge>
               )}
             </div>
 
             {!draft ? (
-              <div className="flex min-h-[220px] flex-col items-center justify-center rounded-xl border border-dashed border-border p-6 text-center text-xs text-subtle">
-                <Mail className="mb-2 h-8 w-8 opacity-50" />
-                Paste a message on the left and click <strong>Extract Order / Task</strong> to auto-fill details.
+              <div className="flex min-h-[220px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border p-6 text-center text-xs text-subtle" aria-live="polite">
+                {reading ? (
+                  <><Loader2 className="h-6 w-6 animate-spin text-primary" />Reading your message…</>
+                ) : created ? (
+                  <>
+                    <CheckCircle2 className="h-8 w-8 text-success" />
+                    <strong className="text-sm text-fg">{created.label}</strong>
+                    <Link to={created.to} className="font-medium text-primary hover:underline">View {created.to.slice(1, -1)}</Link>
+                    <span>Add another message to keep going.</span>
+                  </>
+                ) : (
+                  <><Mail className="h-8 w-8 opacity-50" />Add a message and your draft will appear here.</>
+                )}
               </div>
             ) : (
               <div className="space-y-3">
+                {(!usedAI || aiNote) && (
+                  <p className="rounded-lg border border-warn/40 bg-warn/5 px-3 py-2 text-xs">
+                    {aiNote || "AI reading wasn't available, so basic rules filled this in. Check each field."}
+                  </p>
+                )}
+                {missing.length > 0 && <p className="text-xs text-subtle">Missing: {missing.join(", ")}</p>}
                 <div className="grid grid-cols-3 gap-2">
                   {(["order", "task", "lead"] as const).map((k) => (
                     <button
                       key={k}
                       type="button"
-                      onClick={() => setDraft({ ...draft, intent: k })}
+                      onClick={() => editDraft({ intent: k })}
                       className={cn(
                         "rounded-lg border px-2 py-1.5 text-xs font-semibold capitalize",
                         draft.intent === k ? "border-primary bg-primary-soft text-primary" : "border-border text-subtle hover:bg-muted",
@@ -544,20 +644,26 @@ export default function SmartTools() {
                   ))}
                 </div>
                 <Field label="Title">
-                  <Input value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
+                  <Input className={gap("title")} value={draft.title} onChange={(e) => editDraft({ title: e.target.value })} />
                 </Field>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <Field label="Client">
-                    <Input value={draft.client} onChange={(e) => setDraft({ ...draft, client: e.target.value })} />
+                    <Input className={gap("client")} value={draft.client} list="known-clients" onChange={(e) => editDraft({ client: e.target.value })} />
+                    <datalist id="known-clients">{knownClients.map((n) => <option key={n} value={n} />)}</datalist>
+                    {similarClient && (
+                      <button type="button" className="text-xs font-medium text-primary hover:underline" onClick={() => editDraft({ client: similarClient })}>
+                        Use existing client “{similarClient}”
+                      </button>
+                    )}
                   </Field>
                   <Field label="Due date">
-                    <Input type="date" value={draft.dueDate || ""} onChange={(e) => setDraft({ ...draft, dueDate: e.target.value || undefined })} />
+                    <Input className={gap("due date")} type="date" value={draft.dueDate || ""} onChange={(e) => editDraft({ dueDate: e.target.value || undefined })} />
                   </Field>
                 </div>
                 {draft.intent !== "task" ? (
                   <div className="grid gap-3 sm:grid-cols-3">
                     <Field label="Amount">
-                      <Input type="number" step="0.01" value={draft.amount || ""} onChange={(e) => setDraft({ ...draft, amount: Number(e.target.value) || 0 })} />
+                      <Input className={gap("amount")} type="number" min="0" step="0.01" value={draft.amount || ""} onChange={(e) => editDraft({ amount: Number(e.target.value) || 0 })} />
                     </Field>
                     <Field label="Currency">
                       <select className={sel} value={draft.currency} onChange={(e) => setDraft({ ...draft, currency: e.target.value })}>
@@ -577,9 +683,20 @@ export default function SmartTools() {
                     </select>
                   </Field>
                 )}
+                {draft.intent !== "task" && (
+                  <Field label="Description">
+                    <textarea rows={3} className={ta} value={draft.notes} onChange={(e) => editDraft({ notes: e.target.value })} />
+                  </Field>
+                )}
+                {confirmGaps && (
+                  <p role="alert" className="rounded-lg border border-warn/40 bg-warn/5 px-3 py-2 text-xs">
+                    This order has no {missing.filter((m) => m === "client" || m === "amount").join(" or ")}. Fill it in, or create it anyway.
+                  </p>
+                )}
+                <p className="text-sm font-semibold">3. Create</p>
                 <Button variant="primary" size="sm" className="w-full" onClick={commitDraft}>
                   <CheckCircle2 className="h-4 w-4" />
-                  Create {draft.intent}
+                  Create {draft.intent}{confirmGaps ? " anyway" : ""}
                 </Button>
               </div>
             )}
