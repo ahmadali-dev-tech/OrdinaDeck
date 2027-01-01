@@ -104,7 +104,7 @@ export function AiProviderSection() {
   };
 
   return (
-    <Card id="ai-provider" className="space-y-4 p-5">
+    <Card id="settings-ai-provider" className="scroll-mt-16 lg:scroll-mt-5 space-y-4 rounded-2xl p-5 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex items-start gap-2.5">
           <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">

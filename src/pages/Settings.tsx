@@ -707,6 +707,7 @@ export default function Settings() {
     { id: "marketplaces", label: "Business & Marketplaces", short: "Business", icon: Store },
     { id: "email", label: "Email & Account Mail", short: "Email", icon: Mail },
     { id: "notifications", label: "Telegram & WhatsApp Alerts", short: "Alerts", icon: Bell },
+    { id: "ai-provider", label: "AI Provider (BYOK)", short: "AI Provider", icon: KeyRound },
     { id: "agent", label: "WhatsApp AI Agent", short: "AI Agent", icon: Bot },
     { id: "data", label: "Data Export & Privacy", short: "Data & Privacy", icon: Database },
   ], []);
