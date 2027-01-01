@@ -10,8 +10,10 @@ import {
   CheckCircle2,
   FileCheck2,
   Lightbulb,
+  Loader2,
   Mail,
   Mic,
+  RotateCcw,
   Sparkles,
   Upload,
   X,
@@ -25,6 +27,7 @@ import { money, cn } from "@/lib/utils";
 import { buildQuoteShareUrl } from "@/lib/shareLink";
 import { VOICE_LANGS, useVoice } from "@/lib/useVoice";
 import { VoicePanel } from "@/components/ai/Voice";
+import { supabase, SUPABASE_ANON } from "@/lib/supabase";
 import {
   computeWeeklyCapacity,
   generateCoachTips,
@@ -70,7 +73,9 @@ export default function SmartTools() {
   const [voiceLang, setVoiceLang] = useState("en-US");
   const voice = useVoice(voiceLang);
   const audioInputRef = useRef<HTMLInputElement | null>(null);
-  const [audioFile, setAudioFile] = useState<{ name: string; url: string; sizeMb: string } | null>(null);
+  const [audioFile, setAudioFile] = useState<{ name: string; url: string; sizeMb: string; file: File } | null>(null);
+  const [transcribing, setTranscribing] = useState(false);
+  const [transcribeError, setTranscribeError] = useState("");
 
   useEffect(() => {
     return () => {
@@ -97,15 +102,79 @@ export default function SmartTools() {
   const clearAudioFile = () => {
     if (audioFile?.url) URL.revokeObjectURL(audioFile.url);
     setAudioFile(null);
+    setTranscribeError("");
     if (audioInputRef.current) audioInputRef.current.value = "";
+  };
+
+  const fileToBase64 = (file: File) =>
+    new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const res = typeof reader.result === "string" ? reader.result : "";
+        const comma = res.indexOf(",");
+        resolve(comma >= 0 ? res.slice(comma + 1) : res);
+      };
+      reader.onerror = () => reject(new Error("Could not read audio file."));
+      reader.readAsDataURL(file);
+    });
+
+  const transcribeUploadedAudio = async (file: File) => {
+    const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.replace(/\/$/, "");
+    if (!supabase || !supabaseUrl) {
+      const msg = "Cloud transcription requires Supabase (VITE_SUPABASE_URL) and the transcribe-audio Edge Function.";
+      setTranscribeError(msg);
+      toast.error(msg);
+      return;
+    }
+    setTranscribing(true);
+    setTranscribeError("");
+    try {
+      const audioBase64 = await fileToBase64(file);
+      const { data: sess } = await supabase.auth.getSession();
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (SUPABASE_ANON) headers.apikey = SUPABASE_ANON;
+      if (sess.session?.access_token) headers.Authorization = `Bearer ${sess.session.access_token}`;
+
+      const res = await fetch(`${supabaseUrl}/functions/v1/transcribe-audio`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          audioBase64,
+          mimeType: file.type,
+          fileName: file.name,
+          language: voiceLang,
+        }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok) {
+        const detail =
+          res.status === 404
+            ? "transcribe-audio Edge Function is not deployed yet. Run: supabase functions deploy transcribe-audio"
+            : json?.error || `Transcription failed (HTTP ${res.status}).`;
+        throw new Error(detail);
+      }
+      const transcript = typeof json?.transcript === "string" ? json.transcript.trim() : "";
+      if (!transcript) {
+        throw new Error("No clear speech was detected in this audio file.");
+      }
+      const next = rawMsg.trim() ? `${rawMsg.trim()}\n${transcript}` : transcript;
+      setRawMsg(next);
+      parseText(next);
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : "Could not transcribe this audio file.";
+      setTranscribeError(msg);
+      toast.error(msg);
+    } finally {
+      setTranscribing(false);
+    }
   };
 
   const handleAudioUpload = (file: File | undefined) => {
     if (!file) return;
     const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
-    const allowed = new Set(["mp3", "wav", "m4a", "ogg", "opus", "webm", "aac"]);
+    const allowed = new Set(["mp3", "wav", "m4a", "ogg", "opus", "webm", "aac", "flac"]);
     if (!allowed.has(ext) && !file.type.startsWith("audio/")) {
-      toast.error("Please choose a valid audio file (mp3, wav, m4a, ogg, opus, webm, aac).");
+      toast.error("Please choose a valid audio file (mp3, wav, m4a, ogg, opus, webm, aac, flac).");
       return;
     }
     if (file.size > 10 * 1024 * 1024) {
@@ -114,8 +183,8 @@ export default function SmartTools() {
     }
     if (audioFile?.url) URL.revokeObjectURL(audioFile.url);
     const url = URL.createObjectURL(file);
-    setAudioFile({ name: file.name, url, sizeMb: (file.size / (1024 * 1024)).toFixed(2) });
-    toast.success("Audio loaded — play it while you dictate or paste the transcript.");
+    setAudioFile({ name: file.name, url, sizeMb: (file.size / (1024 * 1024)).toFixed(2), file });
+    void transcribeUploadedAudio(file);
   };
 
   const commitDraft = () => {
@@ -294,7 +363,7 @@ export default function SmartTools() {
               <input
                 ref={audioInputRef}
                 type="file"
-                accept="audio/*,.mp3,.wav,.m4a,.ogg,.opus,.webm,.aac"
+                accept="audio/*,.mp3,.wav,.m4a,.ogg,.opus,.webm,.aac,.flac"
                 className="hidden"
                 onChange={(e) => handleAudioUpload(e.target.files?.[0])}
               />
@@ -328,9 +397,37 @@ export default function SmartTools() {
                   </button>
                 </div>
                 <audio controls src={audioFile.url} className="h-9 w-full" aria-label="Uploaded voice note playback" />
-                <p className="text-[11px] text-subtle">
-                  Play your voice note here while dictating with <strong>Record voice</strong> or typing the transcript below.
-                </p>
+                {transcribing && (
+                  <p className="flex items-center gap-1.5 text-xs text-primary">
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    Transcribing audio automatically…
+                  </p>
+                )}
+                {!transcribing && transcribeError && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-danger/30 bg-danger/5 px-2.5 py-2 text-[11px] text-danger">
+                    <span className="flex-1">{transcribeError}</span>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => void transcribeUploadedAudio(audioFile.file)}
+                    >
+                      <RotateCcw className="h-3 w-3" />Retry
+                    </Button>
+                  </div>
+                )}
+                {!transcribing && !transcribeError && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-subtle">
+                    <span>Transcript auto-filled below. Edit if needed before saving.</span>
+                    <button
+                      type="button"
+                      className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
+                      onClick={() => void transcribeUploadedAudio(audioFile.file)}
+                    >
+                      <RotateCcw className="h-3 w-3" />Re-transcribe
+                    </button>
+                  </div>
+                )}
               </div>
             )}
 
