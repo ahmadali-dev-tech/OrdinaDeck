@@ -1,5 +1,7 @@
 // Supabase Edge Function entry. Deploy: supabase functions deploy ai-command
-// Secrets:  supabase secrets set GEMINI_API_KEY=... ALLOWED_ORIGIN=https://your-app.example
-// JWT verification stays ON by default; Phase 7 sends the user's session token.
+// Supports per-user BYOK keys (Gemini, OpenAI, Groq, NVIDIA NIM, OpenRouter, Custom)
+// with optional server fallback via GEMINI_API_KEY.
 import { handler } from "./handler.js";
-Deno.serve(handler);
+import { loadUserAiConfig } from "../_shared/ai-byok.ts";
+
+Deno.serve((req) => handler(req, { loadUserAiConfig }));

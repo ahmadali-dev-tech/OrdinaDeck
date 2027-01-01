@@ -128,6 +128,37 @@ function geminiContent(data) {
   return blocks;
 }
 
+const OPENAI_TOOLS = TOOLS.map(({ name, description, input_schema }) => ({
+  type: "function",
+  function: { name, description, parameters: input_schema },
+}));
+
+function openAiContent(data) {
+  const msg = data?.choices?.[0]?.message;
+  if (!msg || typeof msg !== "object") throw new Error("Provider response did not contain a message.");
+  const blocks = [];
+  if (typeof msg.content === "string" && msg.content.trim()) {
+    blocks.push({ type: "text", text: msg.content.trim() });
+  }
+  const calls = Array.isArray(msg.tool_calls) ? msg.tool_calls : [];
+  for (const call of calls) {
+    const name = call?.function?.name;
+    if (!TOOLS.some((tool) => tool.name === name)) continue;
+    let parsedArgs = {};
+    try {
+      const rawArgs = call?.function?.arguments;
+      parsedArgs = typeof rawArgs === "string" ? JSON.parse(rawArgs || "{}") : (rawArgs || {});
+    } catch {
+      throw new Error("Provider returned malformed tool call arguments.");
+    }
+    if (!parsedArgs || typeof parsedArgs !== "object" || Array.isArray(parsedArgs)) {
+      throw new Error("Provider returned invalid tool call arguments.");
+    }
+    blocks.push({ type: "tool_use", name, input: parsedArgs });
+  }
+  return blocks;
+}
+
 // When Supabase is configured the caller must present a valid user session. Local dev without Supabase stays open.
 async function authenticate(req) {
   const url = env("SUPABASE_URL"), anon = env("SUPABASE_ANON_KEY");
@@ -198,21 +229,31 @@ Return ONLY valid JSON with these keys (omit unknown ones):
   return json(200, { receipt });
 }
 
-export async function handler(req) {
+export async function handler(req, opts = {}) {
   const origin = req.headers.get("origin") || "*";
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(origin) });
   try {
   if (req.method !== "POST") return json(405, { error: "Method not allowed" });
-  const key = env("GEMINI_API_KEY");
-  if (!key) return json(503, { error: "AI is not configured on the server (missing GEMINI_API_KEY)." });
 
   const who = await authenticate(req);
   if (!who.ok) return json(401, { error: "Please sign in again to use the AI assistant." });
   if (limited(who.user)) return json(429, { error: "You're sending commands too quickly. Please wait a moment." });
 
+  const userAi = (who.user && who.user !== "local" && typeof opts.loadUserAiConfig === "function")
+    ? await opts.loadUserAiConfig(who.user)
+    : null;
+  const serverGeminiKey = env("GEMINI_API_KEY");
+  const activeGeminiKey = (userAi?.provider === "gemini" ? userAi.apiKey : "") || serverGeminiKey;
+
   let body;
   try { const raw = await req.text(); if (raw.length > 5500000) return json(413, { error: "Request too large" }); body = JSON.parse(raw); if (body?.mode !== "receipt" && raw.length > 60000) return json(413, { error: "Request too large" }); } catch { return json(400, { error: "Invalid JSON" }); }
-  if (body?.mode === "receipt") return await handleReceiptScan(body, key);
+  if (body?.mode === "receipt") {
+    if (!activeGeminiKey) return json(400, { error: "Receipt scanning needs a Gemini API key. Add one in Settings → AI Provider." });
+    return await handleReceiptScan(body, activeGeminiKey);
+  }
+  if (!userAi && !serverGeminiKey) {
+    return json(400, { error: "No AI API key configured. Add your own key in Settings → AI Provider." });
+  }
   const msgs = Array.isArray(body?.messages) ? body.messages.slice(-20) : [];
   const c = body?.context ?? {};
   if (!msgs.length || msgs.some((m) => !["user", "assistant"].includes(m?.role) || typeof m?.content !== "string" || m.content.length > 4000)) return json(400, { error: "Invalid messages" });
@@ -228,36 +269,62 @@ export async function handler(req) {
   while (merged.length && merged[0].role !== "user") merged.shift();
   if (!merged.length || merged[merged.length - 1].role !== "user") return json(400, { error: "Last message must be from the user" });
 
+  const useOpenAiCompat = Boolean(userAi && userAi.provider !== "gemini");
   let upstream;
   try {
-    const model = env("GEMINI_MODEL") || "gemini-3.5-flash-lite";
-    upstream = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-      method: "POST", signal: AbortSignal.timeout(30000),
-      headers: { "content-type": "application/json", "x-goog-api-key": key },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: system(ctx) }] },
-        contents: merged.map((message) => ({
-          role: message.role === "assistant" ? "model" : "user",
-          parts: [{ text: message.content }],
-        })),
-        tools: GEMINI_TOOLS,
-        toolConfig: { functionCallingConfig: { mode: "AUTO" } },
-        generationConfig: { maxOutputTokens: 1500 },
-      }),
-    });
-  } catch (e) { console.error("Gemini upstream failure:", e?.name); return json(504, { error: "The AI service did not respond in time. Please try again." }); }
+    if (useOpenAiCompat) {
+      upstream = await fetch(`${userAi.baseUrl}/chat/completions`, {
+        method: "POST", signal: AbortSignal.timeout(30000),
+        headers: {
+          "content-type": "application/json",
+          authorization: `Bearer ${userAi.apiKey}`,
+        },
+        body: JSON.stringify({
+          model: userAi.model,
+          messages: [
+            { role: "system", content: system(ctx) },
+            ...merged.map((m) => ({ role: m.role, content: m.content })),
+          ],
+          tools: OPENAI_TOOLS,
+          tool_choice: "auto",
+          max_tokens: 1500,
+        }),
+      });
+    } else {
+      const model = (userAi?.provider === "gemini" && userAi.model) ? userAi.model : (env("GEMINI_MODEL") || "gemini-3.5-flash-lite");
+      upstream = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+        method: "POST", signal: AbortSignal.timeout(30000),
+        headers: { "content-type": "application/json", "x-goog-api-key": activeGeminiKey },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: system(ctx) }] },
+          contents: merged.map((message) => ({
+            role: message.role === "assistant" ? "model" : "user",
+            parts: [{ text: message.content }],
+          })),
+          tools: GEMINI_TOOLS,
+          toolConfig: { functionCallingConfig: { mode: "AUTO" } },
+          generationConfig: { maxOutputTokens: 1500 },
+        }),
+      });
+    }
+  } catch (e) { console.error("AI upstream failure:", e?.name); return json(504, { error: "The AI service did not respond in time. Please try again." }); }
   if (!upstream.ok) {
     const failure = await upstream.json().catch(() => null);
     const errorType = (str(failure?.error?.status, 80) || (typeof failure?.error?.code === "number" ? String(failure.error.code) : str(failure?.error?.code, 80))).replace(/[^\w.-]/g, "");
     const errorMessage = str(failure?.error?.message, 300).replace(/[\r\n\t]+/g, " ");
-    console.error("Gemini upstream status:", upstream.status, errorType, errorMessage);
-    return json(upstream.status === 429 ? 429 : 502, { error: upstream.status === 429 ? "The AI service is busy. Please retry shortly." : "The AI service returned an error." });
+    console.error("AI upstream status:", upstream.status, errorType, errorMessage);
+    const fallbackErr = upstream.status === 401 || upstream.status === 403
+      ? "Your AI API key was rejected. Check Settings → AI Provider."
+      : upstream.status === 429
+      ? "The AI service is busy or rate-limited. Please retry shortly."
+      : "The AI service returned an error.";
+    return json(upstream.status === 429 ? 429 : 502, { error: fallbackErr });
   }
   const data = await upstream.json().catch(() => null);
   try {
-    return json(200, sanitizeOutput(geminiContent(data)));
+    return json(200, sanitizeOutput(useOpenAiCompat ? openAiContent(data) : geminiContent(data)));
   } catch (e) {
-    console.error("Gemini response parsing failure:", e instanceof Error ? e.message : String(e));
+    console.error("AI response parsing failure:", e instanceof Error ? e.message : String(e));
     return json(502, { error: "The AI service returned an invalid response. Please retry." });
   }
   } catch (err) {

@@ -28,6 +28,7 @@ import { EXPORTS, exportBackup, exportCollection } from "@/lib/exportData";
 import { importBackupIntoStore, parseBackupJson } from "@/lib/importData";
 import { calcBankTakeHome, fetchLiveRates } from "@/lib/currency";
 import { WhatsAppAgentSection } from "@/components/settings/WhatsAppAgentSection";
+import { AiProviderSection } from "@/components/settings/AiProviderSection";
 import { cancelMondayWeeklySummary, scheduleMondayWeeklySummary } from "@/lib/whatsappAgent";
 import { AvatarCropModal } from "@/components/settings/AvatarCropModal";
 
@@ -1756,6 +1757,7 @@ export default function Settings() {
 
           {/* 5. Data, Export & Privacy */}
           {/* 4b. Integrations: Personal WhatsApp AI Agent */}
+          <AiProviderSection />
           <WhatsAppAgentSection />
 
           <Card id="settings-data" className="scroll-mt-16 lg:scroll-mt-5 rounded-2xl p-5 sm:p-6">
