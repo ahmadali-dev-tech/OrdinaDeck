@@ -11,7 +11,7 @@ import { sanitize, plainText } from "@/lib/sanitize";
 import { cn } from "@/lib/utils";
 import { useStore } from "@/store/store";
 import type { Note } from "@/store/types";
-import { sel } from "@/components/ui/form";
+import { sel as selectStyle } from "@/components/ui/form";
 
 const TOOLS: { icon: React.ElementType; label: string; run: () => void }[] = [
   { icon: Bold, label: "Bold", run: () => document.execCommand("bold") }, { icon: Italic, label: "Italic", run: () => document.execCommand("italic") },
@@ -73,7 +73,7 @@ export default function Notes() {
         <div className="space-y-2 border-b p-3">
           <div className="flex gap-2"><div className="relative flex-1"><Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-subtle" /><Input className="pl-9" placeholder="Search notes…" value={q} onChange={(e) => setQ(e.target.value)} /></div>
             <Button variant="primary" size="icon" aria-label="New note" onClick={createNote}><Plus className="h-4 w-4" /></Button></div>
-          <select aria-label="Category filter" className={cn(sel, "h-9 text-xs")} value={cat} onChange={(e) => setCat(e.target.value)}><option value="">All categories</option>{categories.map((c) => <option key={c}>{c}</option>)}</select>
+          <select aria-label="Category filter" className={cn(selectStyle, "h-9 text-xs")} value={cat} onChange={(e) => setCat(e.target.value)}><option value="">All categories</option>{categories.map((c) => <option key={c}>{c}</option>)}</select>
         </div>
         <div className="flex-1 overflow-y-auto">{rows.length === 0 ? <EmptyState icon={StickyNote} title={data.notes.length ? "No matching notes" : "No notes yet"} hint={data.notes.length ? "Try a different search." : "Press + to write your first note."} /> : (
           <ul>{rows.map((n) => (
