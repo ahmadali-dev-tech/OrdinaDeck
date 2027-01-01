@@ -181,39 +181,73 @@ function limited(user) {
 
 
 const RECEIPT_CATS = ["Software", "Equipment", "Internet", "Marketing", "Taxes", "Travel", "Office", "Subscriptions", "Other"];
-async function handleReceiptScan(body, key) {
+async function handleReceiptScan(body, geminiKey, userAi = null) {
   const img = body?.image;
   if (!img || typeof img.data !== "string" || !/^image\/(jpeg|jpg|png|webp|gif)$/i.test(img.mimeType || "")) {
     return json(400, { error: "Invalid receipt image payload." });
   }
   const baseCurrency = /^[A-Z]{3}$/.test(body?.currency) ? body.currency : "USD";
   const today = /^\d{4}-\d{2}-\d{2}$/.test(body?.today) ? body.today : new Date().toISOString().slice(0, 10);
-  const model = env("GEMINI_MODEL") || "gemini-3.5-flash-lite";
+  const mime = img.mimeType === "image/jpg" ? "image/jpeg" : img.mimeType;
   const prompt = `Extract expense details from this receipt image. Today is ${today}. Default currency if not visible: ${baseCurrency}.
 Return ONLY valid JSON with these keys (omit unknown ones):
 {"amount": number, "currency": "3-letter ISO code", "category": "one of: ${RECEIPT_CATS.join(", ")}", "date": "YYYY-MM-DD", "method": "Card|Bank transfer|Cash|PayPal|Other", "merchant": "short store/vendor name", "notes": "short summary of items"}`;
+
+  const useOpenAiVision = Boolean(userAi && userAi.provider !== "gemini");
   let upstream;
   try {
-    upstream = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-      method: "POST", signal: AbortSignal.timeout(45000),
-      headers: { "content-type": "application/json", "x-goog-api-key": key },
-      body: JSON.stringify({
-        contents: [{
-          role: "user",
-          parts: [
-            { text: prompt },
-            { inlineData: { mimeType: img.mimeType === "image/jpg" ? "image/jpeg" : img.mimeType, data: img.data } },
+    if (useOpenAiVision) {
+      upstream = await fetch(`${userAi.baseUrl}/chat/completions`, {
+        method: "POST", signal: AbortSignal.timeout(45000),
+        headers: {
+          "content-type": "application/json",
+          authorization: `Bearer ${userAi.apiKey}`,
+        },
+        body: JSON.stringify({
+          model: userAi.model,
+          messages: [
+            {
+              role: "user",
+              content: [
+                { type: "text", text: prompt },
+                { type: "image_url", image_url: { url: `data:${mime};base64,${img.data}` } },
+              ],
+            },
           ],
-        }],
-        generationConfig: { maxOutputTokens: 400, responseMimeType: "application/json" },
-      }),
-    });
+          max_tokens: 400,
+        }),
+      });
+    } else {
+      const model = (userAi?.provider === "gemini" && userAi.model) ? userAi.model : (env("GEMINI_MODEL") || "gemini-3.5-flash-lite");
+      upstream = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+        method: "POST", signal: AbortSignal.timeout(45000),
+        headers: { "content-type": "application/json", "x-goog-api-key": geminiKey },
+        body: JSON.stringify({
+          contents: [{
+            role: "user",
+            parts: [
+              { text: prompt },
+              { inlineData: { mimeType: mime, data: img.data } },
+            ],
+          }],
+          generationConfig: { maxOutputTokens: 400, responseMimeType: "application/json" },
+        }),
+      });
+    }
   } catch {
     return json(504, { error: "Receipt scan timed out. Please try again." });
   }
-  if (!upstream.ok) return json(502, { error: "Could not scan receipt image." });
+  if (!upstream.ok) {
+    return json(502, {
+      error: useOpenAiVision
+        ? "Could not scan receipt with your selected provider/model. Make sure it supports vision/image input (e.g. gpt-4o-mini or gemini-3.5-flash-lite)."
+        : "Could not scan receipt image.",
+    });
+  }
   const data = await upstream.json().catch(() => null);
-  const txt = data?.candidates?.[0]?.content?.parts?.map((p) => p?.text || "").join("") || "{}";
+  const txt = useOpenAiVision
+    ? (typeof data?.choices?.[0]?.message?.content === "string" ? data.choices[0].message.content : "{}")
+    : (data?.candidates?.[0]?.content?.parts?.map((p) => p?.text || "").join("") || "{}");
   let parsed = {};
   try { parsed = JSON.parse(txt.replace(/^```json\s*|```$/g, "").trim()); } catch { parsed = {}; }
   const amt = Number(parsed.amount);
@@ -248,8 +282,10 @@ export async function handler(req, opts = {}) {
   let body;
   try { const raw = await req.text(); if (raw.length > 5500000) return json(413, { error: "Request too large" }); body = JSON.parse(raw); if (body?.mode !== "receipt" && raw.length > 60000) return json(413, { error: "Request too large" }); } catch { return json(400, { error: "Invalid JSON" }); }
   if (body?.mode === "receipt") {
-    if (!activeGeminiKey) return json(400, { error: "Receipt scanning needs a Gemini API key. Add one in Settings → AI Provider." });
-    return await handleReceiptScan(body, activeGeminiKey);
+    if (!userAi && !activeGeminiKey) {
+      return json(400, { error: "Receipt scanning needs an API key. Add one in Settings → AI Provider." });
+    }
+    return await handleReceiptScan(body, activeGeminiKey, userAi);
   }
   if (!userAi && !serverGeminiKey) {
     return json(400, { error: "No AI API key configured. Add your own key in Settings → AI Provider." });
