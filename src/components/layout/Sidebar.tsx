@@ -28,10 +28,10 @@ export function Sidebar({ collapsed, onToggle, mobileOpen, onClose }: Props) {
         <BrandMark className="h-9 w-9 shrink-0 drop-shadow-[0_6px_14px_rgba(20,184,166,.45)]" />
         {!narrow && <span className="font-display ml-2.5 text-lg font-bold tracking-tight text-white">Ordina<span className="text-[hsl(var(--accent))]">Deck</span></span>}
       </div>
-      <nav className={cn("no-scrollbar flex-1 overflow-y-auto p-2 pt-4", narrow ? "space-y-0.5" : "space-y-5")}>
+      <nav className={cn("no-scrollbar flex-1 overflow-y-auto p-2 pt-4", narrow ? "space-y-0.5" : "space-y-4")}>
         {NAV.map((g) => (
           <div key={g.group}>
-            {!narrow && <p className="mb-1.5 px-2.5 text-[11px] font-semibold text-[hsl(190_20%_62%)]">{g.group}</p>}
+            {!narrow && <p className="mb-1 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-[hsl(190_20%_58%)]">{g.group}</p>}
             <div className="space-y-0.5">
               {g.items.map(({ to, label, icon: Icon }) => (
                 <Tooltip.Root key={to} delayDuration={100}>
