@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { format } from "date-fns";
 import { toast } from "sonner";
@@ -11,7 +11,10 @@ import {
   FileCheck2,
   Lightbulb,
   Mail,
+  Mic,
   Sparkles,
+  Upload,
+  X,
 } from "lucide-react";
 import { Badge, Button, Card, Checkbox, Input } from "@/components/ui/primitives";
 import { Field, sel, ta } from "@/components/ui/form";
@@ -20,6 +23,8 @@ import { useExtras } from "@/lib/workspaceExtras";
 import { calcFee, CURRENCIES } from "@/lib/fees";
 import { money, cn } from "@/lib/utils";
 import { buildQuoteShareUrl } from "@/lib/shareLink";
+import { VOICE_LANGS, useVoice } from "@/lib/useVoice";
+import { VoicePanel } from "@/components/ai/Voice";
 import {
   computeWeeklyCapacity,
   generateCoachTips,
@@ -32,7 +37,7 @@ import {
 type TabId = "email" | "coach" | "pricing" | "capacity";
 
 const TABS: { id: TabId; label: string; icon: React.ElementType }[] = [
-  { id: "email", label: "Email-to-Order", icon: Mail },
+  { id: "email", label: "Email / Audio-to-Order", icon: Mail },
   { id: "coach", label: "Business Coach", icon: Lightbulb },
   { id: "pricing", label: "Pricing Assistant", icon: Calculator },
   { id: "capacity", label: "Capacity Planner", icon: CalendarClock },
@@ -62,12 +67,55 @@ export default function SmartTools() {
   /* -------------------- 6. Email-to-Order state -------------------- */
   const [rawMsg, setRawMsg] = useState("");
   const [draft, setDraft] = useState<ParsedMessageDraft | null>(null);
+  const [voiceLang, setVoiceLang] = useState("en-US");
+  const voice = useVoice(voiceLang);
+  const audioInputRef = useRef<HTMLInputElement | null>(null);
+  const [audioFile, setAudioFile] = useState<{ name: string; url: string; sizeMb: string } | null>(null);
 
-  const handleParse = () => {
-    if (!rawMsg.trim()) return toast.error("Paste an email or client message first");
-    const parsed = parseMessageToDraft(rawMsg, data.settings);
+  useEffect(() => {
+    return () => {
+      if (audioFile?.url) URL.revokeObjectURL(audioFile.url);
+    };
+  }, [audioFile]);
+
+  const parseText = (text: string) => {
+    const clean = text.trim();
+    if (!clean) return toast.error("Paste a message or record a voice note first");
+    const parsed = parseMessageToDraft(clean, data.settings);
     setDraft(parsed);
     toast.success(`Parsed as ${parsed.intent} (${parsed.confidence} confidence)`);
+  };
+
+  const handleParse = () => parseText(rawMsg);
+
+  const handleVoiceSubmit = (transcript: string) => {
+    const next = rawMsg.trim() ? `${rawMsg.trim()}\n${transcript}` : transcript;
+    setRawMsg(next);
+    parseText(next);
+  };
+
+  const clearAudioFile = () => {
+    if (audioFile?.url) URL.revokeObjectURL(audioFile.url);
+    setAudioFile(null);
+    if (audioInputRef.current) audioInputRef.current.value = "";
+  };
+
+  const handleAudioUpload = (file: File | undefined) => {
+    if (!file) return;
+    const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
+    const allowed = new Set(["mp3", "wav", "m4a", "ogg", "opus", "webm", "aac"]);
+    if (!allowed.has(ext) && !file.type.startsWith("audio/")) {
+      toast.error("Please choose a valid audio file (mp3, wav, m4a, ogg, opus, webm, aac).");
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      toast.error("Audio file must be 10 MB or smaller.");
+      return;
+    }
+    if (audioFile?.url) URL.revokeObjectURL(audioFile.url);
+    const url = URL.createObjectURL(file);
+    setAudioFile({ name: file.name, url, sizeMb: (file.size / (1024 * 1024)).toFixed(2) });
+    toast.success("Audio loaded — play it while you dictate or paste the transcript.");
   };
 
   const commitDraft = () => {
@@ -210,8 +258,8 @@ export default function SmartTools() {
       {tab === "email" && (
         <div className="grid gap-4 lg:grid-cols-2">
           <Card className="p-5 space-y-3">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold">Paste client email or WhatsApp message</h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold">Email, WhatsApp text, or voice note</h2>
               <button
                 type="button"
                 className="text-xs font-medium text-primary hover:underline"
@@ -220,16 +268,82 @@ export default function SmartTools() {
                 Load sample
               </button>
             </div>
+
+            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-muted/40 p-2">
+              <select
+                aria-label="Voice language"
+                value={voiceLang}
+                onChange={(e) => setVoiceLang(e.target.value)}
+                disabled={voice.state === "recording"}
+                className={cn(sel, "h-8 w-auto max-w-[10.5rem] text-xs")}
+              >
+                {VOICE_LANGS.map((l) => (
+                  <option key={l.code} value={l.code}>{l.label}</option>
+                ))}
+              </select>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={!voice.supported || voice.state === "recording" || voice.state === "requesting"}
+                onClick={() => voice.start()}
+                title={voice.supported ? "Record a voice note to transcribe into an order" : "Voice input isn't supported in this browser. Use Chrome, Edge, or Safari."}
+              >
+                <Mic className="h-3.5 w-3.5" />Record voice
+              </Button>
+              <input
+                ref={audioInputRef}
+                type="file"
+                accept="audio/*,.mp3,.wav,.m4a,.ogg,.opus,.webm,.aac"
+                className="hidden"
+                onChange={(e) => handleAudioUpload(e.target.files?.[0])}
+              />
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => audioInputRef.current?.click()}
+              >
+                <Upload className="h-3.5 w-3.5" />Upload audio
+              </Button>
+            </div>
+
+            {voice.state !== "idle" && (
+              <div className="overflow-hidden rounded-xl border border-border bg-surface">
+                <VoicePanel v={voice} lang={voiceLang} onSubmit={handleVoiceSubmit} />
+              </div>
+            )}
+
+            {audioFile && (
+              <div className="space-y-2 rounded-xl border border-border bg-muted/30 p-3">
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="truncate font-medium">{audioFile.name} ({audioFile.sizeMb} MB)</span>
+                  <button
+                    type="button"
+                    aria-label="Remove audio file"
+                    onClick={clearAudioFile}
+                    className="rounded p-1 text-subtle hover:bg-muted hover:text-fg"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+                <audio controls src={audioFile.url} className="h-9 w-full" aria-label="Uploaded voice note playback" />
+                <p className="text-[11px] text-subtle">
+                  Play your voice note here while dictating with <strong>Record voice</strong> or typing the transcript below.
+                </p>
+              </div>
+            )}
+
             <textarea
-              rows={9}
+              rows={8}
               className={ta}
-              placeholder="Paste any client email, DM, or forwarded WhatsApp message here…"
+              placeholder="Paste any client email, WhatsApp message, or voice note transcript here…"
               value={rawMsg}
               onChange={(e) => setRawMsg(e.target.value)}
             />
             <div className="flex justify-end gap-2">
-              {rawMsg && (
-                <Button size="sm" variant="ghost" onClick={() => { setRawMsg(""); setDraft(null); }}>
+              {(rawMsg || audioFile) && (
+                <Button size="sm" variant="ghost" onClick={() => { setRawMsg(""); setDraft(null); clearAudioFile(); voice.cancel(); }}>
                   Clear
                 </Button>
               )}
