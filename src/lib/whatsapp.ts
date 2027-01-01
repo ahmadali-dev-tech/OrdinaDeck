@@ -15,7 +15,18 @@ export function whatsappUrl(phone: string | undefined, message: string): string 
 }
 
 export function openWhatsApp(phone: string | undefined, message: string) {
-  window.open(whatsappUrl(phone, message), "_blank", "noopener,noreferrer");
+  const url = whatsappUrl(phone, message);
+  if (typeof window.open === "function") {
+    window.open(url, "_blank", "noopener,noreferrer");
+  } else {
+    const a = document.createElement("a");
+    a.href = url;
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
 }
 
 export function orderWhatsAppMessage(order: Order, remaining: number, workspaceName: string): string {

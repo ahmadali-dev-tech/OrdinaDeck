@@ -42,7 +42,17 @@ export function AttachmentSection({
     try {
       const url = await openAttachment(att);
       if (!url) return toast.error("Attachment unavailable");
-      window.open(url, "_blank", "noopener,noreferrer");
+      const a = document.createElement("a");
+      a.href = url;
+      a.rel = "noopener noreferrer";
+      if (url.startsWith("data:") || url.startsWith("blob:")) {
+        a.download = att.fileName || "attachment";
+      } else {
+        a.target = "_blank";
+      }
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
     } catch (e) {
       toast.error((e as Error).message || "Could not open file");
     }
