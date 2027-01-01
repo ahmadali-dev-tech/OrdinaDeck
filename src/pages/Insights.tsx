@@ -61,10 +61,17 @@ export default function Insights() {
         <div className="flex flex-wrap gap-2">
           <Button size="sm" variant="primary" onClick={() => { const d = buildWeeklyDigest(data, extras); nav("/assistant", { state: { prompt: d.prompt } }); }}><Sparkles className="h-4 w-4" />Weekly Digest</Button>
           <Button size="sm" onClick={() => openWhatsApp(extras.whatsappPhone, digestWhatsAppMessage(buildWeeklyDigest(data, extras)))}><FaWhatsapp className="h-4 w-4 text-[#25D366]" />WhatsApp Digest</Button>
-          <Button size="sm" onClick={() => exportReport("monthly")}><Download className="h-4 w-4" />Monthly</Button>
-          <Button size="sm" onClick={() => exportReport("marketplaces")}><Download className="h-4 w-4" />Marketplaces</Button>
-          <Button size="sm" onClick={exportTransactions}><Download className="h-4 w-4" />Transactions</Button>
-          <Button size="sm" onClick={() => { if (!printTaxSummaryPdf(data, extras, new Date().getFullYear())) toast.error("Allow popups to print PDF"); }}><Printer className="h-4 w-4" />Tax PDF</Button>
+          <details className="relative">
+            <summary className="inline-flex h-9 cursor-pointer list-none items-center gap-1.5 rounded-xl border border-border bg-surface px-3 text-xs font-semibold text-fg hover:bg-muted">
+              <Download className="h-4 w-4" />Export
+            </summary>
+            <div className="absolute right-0 z-30 mt-1.5 w-48 space-y-1 rounded-xl border border-border bg-surface p-2 shadow-lg">
+              <Button size="sm" variant="ghost" className="w-full justify-start" onClick={() => exportReport("monthly")}><Download className="h-4 w-4" />Monthly CSV</Button>
+              <Button size="sm" variant="ghost" className="w-full justify-start" onClick={() => exportReport("marketplaces")}><Download className="h-4 w-4" />Marketplaces CSV</Button>
+              <Button size="sm" variant="ghost" className="w-full justify-start" onClick={exportTransactions}><Download className="h-4 w-4" />Transactions CSV</Button>
+              <Button size="sm" variant="ghost" className="w-full justify-start" onClick={() => { if (!printTaxSummaryPdf(data, extras, new Date().getFullYear())) toast.error("Allow popups to print PDF"); }}><Printer className="h-4 w-4" />Tax PDF</Button>
+            </div>
+          </details>
         </div>
       </div>
       {preset === "custom" && (

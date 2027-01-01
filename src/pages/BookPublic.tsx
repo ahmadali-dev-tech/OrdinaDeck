@@ -87,6 +87,7 @@ export default function BookPublic() {
   const [company, setCompany] = useState("");
   const [notes, setNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [step, setStep] = useState<1 | 2 | 3>(1);
   const [done, setDone] = useState<{ id: string; date: string; time: string; durationMin: number } | null>(null);
 
   useEffect(() => {
@@ -335,6 +336,7 @@ export default function BookPublic() {
                   setDone(null);
                   setSelectedTime("");
                   setNotes("");
+                  setStep(1);
                 }}
               >
                 Book another slot
@@ -342,9 +344,27 @@ export default function BookPublic() {
             </div>
           </Card>
         ) : (
-          <form onSubmit={submitBooking} className="grid gap-4 lg:grid-cols-5">
-            <Card className="space-y-5 p-5 lg:col-span-3">
-              <div>
+          <form onSubmit={submitBooking} className="space-y-4">
+            <div className="flex items-center gap-2 rounded-xl border border-border bg-surface p-1.5 lg:hidden" role="tablist" aria-label="Booking steps">
+              {([1, 2, 3] as const).map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  role="tab"
+                  aria-selected={step === n}
+                  disabled={n === 3 && !selectedTime}
+                  onClick={() => setStep(n)}
+                  className={`flex-1 rounded-lg px-2 py-2 text-xs font-semibold transition ${
+                    step === n ? "bg-primary text-primary-fg" : "text-subtle hover:bg-muted disabled:opacity-40"
+                  }`}
+                >
+                  {n === 1 ? "1. Session" : n === 2 ? "2. Time" : "3. Details"}
+                </button>
+              ))}
+            </div>
+            <div className="grid gap-4 lg:grid-cols-5">
+            <Card className={`space-y-5 p-5 lg:col-span-3 ${step === 3 ? "hidden lg:block" : "block"}`}>
+              <div className={step === 1 ? "block" : "hidden lg:block"}>
                 <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-subtle">
                   <CalendarCheck2 className="h-3.5 w-3.5 text-primary" />1. Select session type
                 </p>
@@ -365,9 +385,12 @@ export default function BookPublic() {
                     </button>
                   ))}
                 </div>
+                <Button type="button" variant="primary" className="mt-4 w-full lg:hidden" onClick={() => setStep(2)}>
+                  Continue to date & time
+                </Button>
               </div>
 
-              <div>
+              <div className={step === 2 ? "block" : "hidden lg:block"}>
                 <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-subtle">
                   <Calendar className="h-3.5 w-3.5 text-primary" />2. Pick a date
                 </p>
@@ -390,7 +413,7 @@ export default function BookPublic() {
                 </div>
               </div>
 
-              <div>
+              <div className={step === 2 ? "block" : "hidden lg:block"}>
                 <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-subtle">
                   <Clock className="h-3.5 w-3.5 text-primary" />3. Pick a time slot ({config.timezone})
                 </p>
@@ -416,11 +439,22 @@ export default function BookPublic() {
                     ))}
                   </div>
                 )}
+                <div className="mt-4 flex gap-2 lg:hidden">
+                  <Button type="button" variant="outline" className="flex-1" onClick={() => setStep(1)}>Back</Button>
+                  <Button type="button" variant="primary" className="flex-1" disabled={!selectedTime} onClick={() => setStep(3)}>
+                    {selectedTime ? "Continue" : "Pick a time"}
+                  </Button>
+                </div>
               </div>
             </Card>
 
-            <Card className="space-y-4 p-5 lg:col-span-2">
-              <p className="text-xs font-semibold uppercase tracking-wider text-subtle">4. Your details</p>
+            <Card className={`space-y-4 p-5 lg:col-span-2 ${step === 3 ? "block" : "hidden lg:block"}`}>
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-semibold uppercase tracking-wider text-subtle">4. Your details</p>
+                <button type="button" className="text-xs font-medium text-primary hover:underline lg:hidden" onClick={() => setStep(2)}>
+                  Change slot
+                </button>
+              </div>
               <Field label="Full name *">
                 <Input required value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Sara Ahmed" />
               </Field>
@@ -437,6 +471,7 @@ export default function BookPublic() {
                 {submitting ? "Booking..." : selectedTime ? `Confirm ${selectedTime}` : "Select a time slot"}
               </Button>
             </Card>
+            </div>
           </form>
         )}
       </div>

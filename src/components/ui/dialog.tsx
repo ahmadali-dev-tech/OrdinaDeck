@@ -64,7 +64,7 @@ export function ConfirmModal({
               <X className="h-4 w-4" />
             </D.Close>
           </div>
-          <div className={cn(modalActions, "mt-5 border-t pt-4")}>
+          <div className="mt-5 flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-end [&>button]:w-full sm:[&>button]:w-auto">
             <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)}>
               {cancelLabel}
             </Button>
@@ -88,4 +88,4 @@ export function ConfirmModal({
 }
 
 /** Standard modal / side-panel footer: secondary first, primary last; stacks full-width on mobile. Put a destructive button first with `sm:mr-auto`. */
-export const modalActions = "sticky bottom-0 z-10 bg-surface pb-1 mt-1 flex flex-col-reverse gap-2 border-t pt-4 sm:flex-row sm:items-center sm:justify-end [&>button]:w-full sm:[&>button]:w-auto";
+export const modalActions = "sticky -bottom-5 z-10 -mx-5 -mb-5 mt-2 flex flex-col-reverse gap-2 border-t border-border bg-surface px-5 pt-4 pb-5 sm:flex-row sm:items-center sm:justify-end [&>button]:w-full sm:[&>button]:w-auto";

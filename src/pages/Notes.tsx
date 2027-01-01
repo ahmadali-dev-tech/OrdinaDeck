@@ -69,7 +69,7 @@ export default function Notes() {
 
   return (
     <div className="flex h-[calc(100vh-8.5rem)] min-h-[420px] overflow-hidden rounded-lg border bg-surface">
-      <aside className={cn("w-full shrink-0 flex-col border-r md:flex md:w-72", note ? "hidden" : "flex")}>
+      <aside className={cn("w-full shrink-0 flex-col md:flex", data.notes.length === 0 ? "flex-1" : "border-r md:w-72", note ? "hidden" : "flex")}>
         <div className="space-y-2 border-b p-3">
           <div className="flex gap-2"><div className="relative flex-1"><Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-subtle" /><Input className="pl-9" placeholder="Search notes…" value={q} onChange={(e) => setQ(e.target.value)} /></div>
             <Button variant="primary" size="icon" aria-label="New note" onClick={createNote}><Plus className="h-4 w-4" /></Button></div>
@@ -82,7 +82,7 @@ export default function Notes() {
               <p className="mt-0.5 line-clamp-2 text-xs text-subtle">{plainText(n.body) || "No content"}</p>
               <p className="mt-1 text-[12px] text-subtle">{n.category} · {format(parseISO(n.updatedAt), "MMM d")}</p></button></li>))}</ul>)}</div>
       </aside>
-      <section className={cn("min-w-0 flex-1", note ? "block" : "hidden md:block")}>
+      <section className={cn("min-w-0 flex-1", note ? "block" : data.notes.length === 0 ? "hidden" : "hidden md:block")}>
         {note ? <Editor key={note.id} note={note} categories={categories} onSave={save} onBack={() => setSel(null)} onPin={() => update("notes", note.id, { pinned: !note.pinned })} onDelete={() => setDel(note)} />
           : <div className="flex h-full items-center justify-center"><EmptyState icon={StickyNote} title="Select or create a note" hint="Changes save automatically." /></div>}
       </section>

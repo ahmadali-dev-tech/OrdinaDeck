@@ -136,24 +136,29 @@ export default function Team() {
         </Card>
       </div>
 
-      <Card className="p-4">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Shield className="h-4 w-4 text-primary" />
-            <h2 className="text-sm font-semibold">Role permissions & security</h2>
-          </div>
-          <span className="inline-flex items-center gap-1 rounded-full border border-border bg-muted/30 px-2.5 py-0.5 text-[12px] text-subtle">
-            <Lock className="h-3 w-3 text-primary" />Invites are locked to each email · Only Owner can edit roles
-          </span>
-        </div>
-        <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-          {(Object.keys(ROLE_META) as TeamRole[]).map((role) => (
-            <div key={role} className="rounded-xl border border-border/70 bg-muted/25 p-3">
-              <Badge tone={ROLE_META[role].tone}>{ROLE_META[role].label}</Badge>
-              <p className="mt-2 text-xs text-subtle">{ROLE_META[role].desc}</p>
+      <Card className="overflow-hidden">
+        <details className="group">
+          <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 p-4 hover:bg-muted/30">
+            <div className="flex items-center gap-2">
+              <Shield className="h-4 w-4 text-primary" />
+              <h2 className="text-sm font-semibold">Role permissions & security</h2>
             </div>
-          ))}
-        </div>
+            <span className="inline-flex items-center gap-1 rounded-full border border-border bg-muted/30 px-2.5 py-0.5 text-xs text-subtle">
+              <Lock className="h-3 w-3 text-primary" />View guide
+            </span>
+          </summary>
+          <div className="border-t border-border p-4">
+            <p className="mb-3 text-xs text-subtle">Invites are locked to each email · Only Owner can edit roles.</p>
+            <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+              {(Object.keys(ROLE_META) as TeamRole[]).map((role) => (
+                <div key={role} className="rounded-xl border border-border/70 bg-muted/25 p-3">
+                  <Badge tone={ROLE_META[role].tone}>{ROLE_META[role].label}</Badge>
+                  <p className="mt-2 text-xs text-subtle">{ROLE_META[role].desc}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </details>
       </Card>
 
       {extras.teamMembers.length === 0 ? (

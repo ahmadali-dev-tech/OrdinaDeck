@@ -164,10 +164,18 @@ export default function Portfolio() {
             ))}
           </div>
         ) : testimonials.length === 0 ? (
-          <div className="rounded-3xl border border-border bg-surface p-12 text-center">
+          <div className="rounded-3xl border border-border bg-surface p-8 text-center sm:p-12">
             <MessageSquareQuote className="mx-auto h-10 w-10 text-subtle/60" />
-            <h2 className="mt-3 text-base font-semibold">No published reviews yet</h2>
-            <p className="mt-1 text-sm text-subtle">Client testimonials approved in OrdinaDeck will appear here automatically.</p>
+            <h2 className="mt-3 text-lg font-semibold text-fg">{workspaceName}</h2>
+            <p className="mx-auto mt-1.5 max-w-md text-sm text-subtle">
+              {settings.bio || "Available for freelance projects, consultations, and ongoing retainers. Published client reviews will appear here automatically."}
+            </p>
+            <a
+              href={new URLSearchParams(window.location.search).get("u") ? `/book?u=${encodeURIComponent(new URLSearchParams(window.location.search).get("u")!)}` : "/book"}
+              className="mt-5 inline-flex h-10 items-center justify-center rounded-xl bg-primary px-5 text-sm font-semibold text-white transition hover:opacity-90"
+            >
+              Book a call
+            </a>
           </div>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2">

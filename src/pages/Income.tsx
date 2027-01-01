@@ -152,15 +152,27 @@ export default function IncomePage() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm text-subtle">Money received from clients, retainers and marketplaces.</p>
-        <div className="flex flex-wrap items-center gap-2">
-          <select aria-label="Tax report year" className={cn(sel, "h-9 w-24 text-xs")} value={taxYear} onChange={(e) => setTaxYear(Number(e.target.value))}>
-            {years.map((y) => <option key={y} value={y}>{y}</option>)}
-          </select>
-          <Button size="sm" onClick={() => { if (!printTaxSummaryPdf(data, extras, taxYear)) toast.error("Allow popups to print PDF"); }}>
-            <Printer className="h-4 w-4" />Tax Report PDF
-          </Button>
-          <Button size="sm" onClick={() => setRetModal(true)}><Repeat className="h-4 w-4" />Add retainer</Button>
-          <Button variant="primary" size="sm" onClick={() => setForm("new")}><Plus className="h-4 w-4" />Add income</Button>
+        <div className="flex shrink-0 items-center gap-2">
+          <details className="relative">
+            <summary className="inline-flex h-9 cursor-pointer list-none items-center gap-1.5 rounded-xl border border-border bg-surface px-3 text-xs font-semibold text-fg hover:bg-muted">
+              More
+            </summary>
+            <div className="absolute right-0 z-30 mt-1.5 w-56 space-y-2 rounded-xl border border-border bg-surface p-2.5 shadow-lg">
+              <div className="flex items-center justify-between gap-2 px-1">
+                <span className="text-xs text-subtle">Tax year</span>
+                <select aria-label="Tax report year" className={cn(sel, "h-8 w-24 text-xs")} value={taxYear} onChange={(e) => setTaxYear(Number(e.target.value))}>
+                  {years.map((y) => <option key={y} value={y}>{y}</option>)}
+                </select>
+              </div>
+              <Button size="sm" className="w-full justify-start" onClick={() => { if (!printTaxSummaryPdf(data, extras, taxYear)) toast.error("Allow popups to print PDF"); }}>
+                <Printer className="h-4 w-4" />Tax Report PDF
+              </Button>
+              <Button size="sm" className="w-full justify-start" onClick={() => setRetModal(true)}>
+                <Repeat className="h-4 w-4" />Add retainer
+              </Button>
+            </div>
+          </details>
+          <Button variant="primary" size="sm" className="shrink-0 whitespace-nowrap" onClick={() => setForm("new")}><Plus className="h-4 w-4 shrink-0" />Add income</Button>
         </div>
       </div>
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">

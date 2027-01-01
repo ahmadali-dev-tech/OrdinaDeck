@@ -17,6 +17,7 @@ export default function Reviews() {
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; client?: string } | null>(null);
   const portfolioPath = userId ? `/portfolio?u=${encodeURIComponent(userId)}` : "/portfolio";
   const [modalOpen, setModalOpen] = useState(false);
+  const [tab, setTab] = useState<"reviews" | "settings">("reviews");
   const [form, setForm] = useState({
     client: "",
     company: "",
@@ -59,51 +60,71 @@ export default function Reviews() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-subtle">Collect client reviews after order completion and publish them to your public portfolio page.</p>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button size="sm" onClick={copyPortfolioLink}>
-            <Link2 className="h-4 w-4 text-primary" />Copy portfolio URL
-          </Button>
-          <Link to={portfolioPath} target="_blank" rel="noreferrer">
-            <Button size="sm">
-              <ExternalLink className="h-4 w-4" />View public page
-            </Button>
-          </Link>
-          <Button variant="primary" size="sm" onClick={() => setModalOpen(true)}>
-            <Plus className="h-4 w-4" />Add review
-          </Button>
-        </div>
+        <Button variant="primary" size="sm" className="shrink-0 whitespace-nowrap" onClick={() => setModalOpen(true)}>
+          <Plus className="h-4 w-4" />Add review
+        </Button>
       </div>
 
+      <div className="flex items-center gap-1 rounded-xl border border-border bg-surface p-1 w-fit">
+        {(["reviews", "settings"] as const).map((t) => (
+          <button
+            key={t}
+            type="button"
+            onClick={() => setTab(t)}
+            className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${tab === t ? "bg-primary-soft text-primary" : "text-subtle hover:bg-muted hover:text-fg"}`}
+          >
+            {t === "reviews" ? "Reviews" : "Portfolio settings"}
+          </button>
+        ))}
+      </div>
+
+      {tab === "settings" ? (
+        <Card className="space-y-4 p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-sm font-semibold">Public portfolio settings</p>
+              <p className="text-xs text-subtle">Control how your public testimonials page appears to clients.</p>
+            </div>
+            <Checkbox
+              label="Show portfolio publicly"
+              checked={extras.portfolioSettings.publicEnabled}
+              onChange={(e) => setPortfolioSettings({ publicEnabled: e.target.checked })}
+            />
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Headline">
+              <Input
+                value={extras.portfolioSettings.headline}
+                onChange={(e) => setPortfolioSettings({ headline: e.target.value })}
+              />
+            </Field>
+            <Field label="Short bio">
+              <Input
+                value={extras.portfolioSettings.bio}
+                onChange={(e) => setPortfolioSettings({ bio: e.target.value })}
+              />
+            </Field>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
+            <Button size="sm" onClick={copyPortfolioLink}>
+              <Link2 className="h-4 w-4 text-primary" />Copy portfolio URL
+            </Button>
+            <Link to={portfolioPath} target="_blank" rel="noreferrer">
+              <Button size="sm">
+                <ExternalLink className="h-4 w-4" />View public page
+              </Button>
+            </Link>
+          </div>
+        </Card>
+      ) : (
+      <>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <Card className="p-4"><p className="text-xs text-subtle">Average rating</p><p className="mt-1 flex items-center gap-1.5 text-xl font-semibold"><Star className="h-4 w-4 fill-amber-400 text-amber-400" />{avgRating}</p></Card>
         <Card className="p-4"><p className="text-xs text-subtle">Published on portfolio</p><p className="mt-1 text-xl font-semibold text-success">{approvedCount}</p></Card>
         <Card className="p-4"><p className="text-xs text-subtle">Total reviews</p><p className="mt-1 text-xl font-semibold">{extras.testimonials.length}</p></Card>
       </div>
 
-      <Card className="p-4 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-sm font-semibold">Public portfolio settings</p>
-          <Checkbox
-            label="Show portfolio publicly"
-            checked={extras.portfolioSettings.publicEnabled}
-            onChange={(e) => setPortfolioSettings({ publicEnabled: e.target.checked })}
-          />
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Headline">
-            <Input
-              value={extras.portfolioSettings.headline}
-              onChange={(e) => setPortfolioSettings({ headline: e.target.value })}
-            />
-          </Field>
-          <Field label="Short bio">
-            <Input
-              value={extras.portfolioSettings.bio}
-              onChange={(e) => setPortfolioSettings({ bio: e.target.value })}
-            />
-          </Field>
-        </div>
-      </Card>
+
 
       {completedOrders.length > 0 && (
         <Card className="p-4 space-y-2.5">
@@ -186,6 +207,9 @@ export default function Reviews() {
             </Card>
           ))}
         </div>
+      )}
+
+      </>
       )}
 
       <Modal open={modalOpen} onOpenChange={setModalOpen} title="Add client testimonial" description="Manually save a review to show on your public portfolio.">

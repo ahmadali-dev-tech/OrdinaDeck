@@ -118,3 +118,16 @@ export function AnimatedNumber({ value, format }: { value: number; format: (n: n
   }, [value, inView, reduce]); // eslint-disable-line react-hooks/exhaustive-deps
   return <span ref={ref}>{format(value)}</span>;
 }
+
+
+export function PageHeader({ title, description, action, className }: { title: string; description?: string; action?: React.ReactNode; className?: string }) {
+  return (
+    <div className={cn("flex flex-wrap items-center justify-between gap-3", className)}>
+      <div className="min-w-0">
+        <h1 className="truncate text-xl font-bold tracking-tight text-fg sm:text-2xl">{title}</h1>
+        {description && <p className="mt-0.5 text-sm text-subtle">{description}</p>}
+      </div>
+      {action && <div className="flex shrink-0 flex-wrap items-center gap-2">{action}</div>}
+    </div>
+  );
+}

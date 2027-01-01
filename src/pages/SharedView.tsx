@@ -211,6 +211,12 @@ export default function SharedView() {
         <p className="mt-2 max-w-sm text-sm text-subtle">
           This OrdinaDeck link could not be read. Ask the sender for a fresh link.
         </p>
+        <a
+          href="/"
+          className="mt-5 inline-flex h-10 items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-white transition hover:opacity-90"
+        >
+          Back to home
+        </a>
       </div>
     );
   }

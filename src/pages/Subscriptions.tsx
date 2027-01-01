@@ -51,8 +51,8 @@ export default function Subscriptions() {
   ];
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between"><p className="text-sm text-subtle">Recurring tools and services.</p>
-        <Button variant="primary" size="sm" onClick={() => setForm("new")}><Plus className="h-4 w-4" />Add subscription</Button></div>
+      <div className="flex items-center justify-between gap-3"><p className="min-w-0 text-sm text-subtle">Recurring tools and services.</p>
+        <Button variant="primary" size="sm" className="shrink-0 whitespace-nowrap" onClick={() => setForm("new")}><Plus className="h-4 w-4 shrink-0" />Add subscription</Button></div>
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <StatCard label="Monthly total" value={money(s.m, c)} /><StatCard label="Annual total" value={money(s.y, c)} />
         <StatCard label="Active" value={String(s.active)} /><StatCard label="Cancelled" value={String(s.cancelled)} />

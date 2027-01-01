@@ -60,8 +60,8 @@ export default function Expenses() {
   }
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between"><p className="text-sm text-subtle">Business costs, tools and overheads.</p>
-        <Button variant="primary" size="sm" onClick={() => { setPendingReceipt(null); setForm("new"); }}><Plus className="h-4 w-4" />Add expense</Button></div>
+      <div className="flex items-center justify-between gap-3"><p className="min-w-0 text-sm text-subtle">Business costs, tools and overheads.</p>
+        <Button variant="primary" size="sm" className="shrink-0 whitespace-nowrap" onClick={() => { setPendingReceipt(null); setForm("new"); }}><Plus className="h-4 w-4 shrink-0" />Add expense</Button></div>
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <StatCard label="This month" value={money(s.cur, c)} sub={vsLast(s.cur, s.prev)} tone="text-danger" />
         <StatCard label="Last month" value={money(s.prev, c)} />

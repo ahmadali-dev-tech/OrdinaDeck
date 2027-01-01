@@ -12,15 +12,31 @@ const COMMANDS = [
   "Show my total earnings this month",
   "Kal Fiverr ka 200 dollar wala order complete karna hai",
 ];
-const FAQ: [string, string][] = [
-  ["Does the AI save things on its own?", "No. The assistant only prepares review cards. Nothing is saved until you press Confirm on a card (or Confirm all). You can edit any field first, and incomplete or ambiguous cards cannot be confirmed."],
-  ["How are platform fees calculated?", "Net = Gross − Fee, where Fee = Gross × fee %. Marketplace presets live in Settings → Marketplace fees. You can override the percentage on any single order. Existing orders keep the fee they were saved with when you change a preset."],
-  ["Why are some transactions missing from my totals?", "Totals and charts are calculated in your base currency only. Records in other currencies are listed but excluded until currency conversion exists, and the dashboard and Insights tell you how many were left out."],
-  ["Does it work offline?", "In cloud mode, installed or previously opened, the app shell and your last synced data open offline. Changes you make offline are queued on this device and sent in order when you reconnect. If the same record changed in both places you choose which version to keep. In local mode everything is saved in this browser only."],
-  ["Which browsers support voice input?", "Live speech recognition depends on your browser's speech service, which Chrome and Edge provide. Where it is unavailable you can still type. Choose Urdu for Urdu and Roman Urdu, Hindi for Hinglish, in Settings → Voice language. Always check the transcript before sending."],
-  ["Is my data private?", "In cloud mode each record belongs to your account and database rules stop other accounts from reading it. The AI key stays on the server. In local mode data never leaves your browser. Browser storage is not a backup, so export regularly from Settings."],
-  ["How do I back up or move my data?", "Settings → Data export downloads each record type as CSV and a full JSON backup. Insights exports monthly summaries, marketplace breakdowns and transactions for a chosen period."],
+const FAQ_TOPICS: { topic: string; items: [string, string][] }[] = [
+  {
+    topic: "AI & Voice",
+    items: [
+      ["Does the AI save things on its own?", "No. The assistant only prepares review cards. Nothing is saved until you press Confirm. You can edit any field or discard it."],
+      ["Which browsers support voice input?", "Live speech recognition depends on your browser's speech service, which works in Chrome, Edge and Safari. Firefox shows a message and lets you type instead."],
+    ],
+  },
+  {
+    topic: "Orders & Finances",
+    items: [
+      ["How are platform fees calculated?", "Net = Gross − Fee, where Fee = Gross × fee %. Marketplace presets live in Settings → Marketplaces. Changing a preset never alters saved orders."],
+      ["Why are some transactions missing from my totals?", "Totals and charts are calculated in your base currency. Any record in a different currency is listed in its own currency and flagged in the note under the totals."],
+    ],
+  },
+  {
+    topic: "Sync, Privacy & Backup",
+    items: [
+      ["Does it work offline?", "In cloud mode, installed or previously opened, the app shell and your last synced data open offline. Edits queue on the device and sync when you reconnect."],
+      ["Is my data private?", "In cloud mode each record belongs to your account and database rules stop other accounts reading it. In local mode data stays inside your browser."],
+      ["How do I back up or move my data?", "Settings → Data export downloads each record type as CSV and a full JSON backup. You can import that JSON file on another device."],
+    ],
+  },
 ];
+const FAQ: [string, string][] = FAQ_TOPICS.flatMap((g) => g.items);
 
 export default function Help() {
   const nav = useNavigate(); const { data, status, online, pendingCount } = useStore(); const auth = useAuth();
@@ -40,15 +56,28 @@ export default function Help() {
           <li key={c}><button onClick={() => nav("/assistant", { state: { prompt: c } })} className="w-full rounded-xl border bg-bg px-3 py-2 text-left text-sm hover:bg-muted">{c}</button></li>))}</ul>
       </Card>
       <input type="search" aria-label="Search questions" placeholder="Search questions" value={find} onChange={(e) => setFind(e.target.value)} className="h-10 w-full rounded-xl border border-border bg-surface px-3 text-sm text-fg" />
-      <Card className="divide-y">
-        <h2 className="px-5 py-3 text-sm font-semibold">Frequently asked questions</h2>
-        {FAQ.map(([q, a], i) => `${q} ${a}`.toLowerCase().includes(find.trim().toLowerCase()) && (
-          <div key={q}>
-            <button className="flex w-full items-center justify-between gap-3 px-5 py-3 text-left text-sm font-medium" aria-expanded={open === i} aria-controls={`faq-${i}`} onClick={() => setOpen(open === i ? null : i)}>
-              {q}<ChevronDown className={"h-4 w-4 shrink-0 text-subtle transition-transform " + (open === i ? "rotate-180" : "")} /></button>
-            {open === i && <p id={`faq-${i}`} className="px-5 pb-4 text-sm leading-relaxed text-subtle">{a}</p>}
-          </div>))}
-      </Card>
+      <div className="space-y-4">
+        {FAQ_TOPICS.map(({ topic, items }) => {
+          const term = find.trim().toLowerCase();
+          const matched = items.filter(([q, a]) => `${topic} ${q} ${a}`.toLowerCase().includes(term));
+          if (matched.length === 0) return null;
+          return (
+            <Card key={topic} className="divide-y">
+              <h2 className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-subtle">{topic}</h2>
+              {matched.map(([q, a]) => {
+                const i = FAQ.findIndex(([fq]) => fq === q);
+                return (
+                  <div key={q}>
+                    <button className="flex w-full items-center justify-between gap-3 px-5 py-3 text-left text-sm font-medium" aria-expanded={open === i} aria-controls={`faq-${i}`} onClick={() => setOpen(open === i ? null : i)}>
+                      {q}<ChevronDown className={"h-4 w-4 shrink-0 text-subtle transition-transform " + (open === i ? "rotate-180" : "")} /></button>
+                    {open === i && <p id={`faq-${i}`} className="px-5 pb-4 text-sm leading-relaxed text-subtle">{a}</p>}
+                  </div>
+                );
+              })}
+            </Card>
+          );
+        })}
+      </div>
       <Card className="p-5">
         <h2 className="text-sm font-semibold">Troubleshooting</h2>
         <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm text-subtle">
