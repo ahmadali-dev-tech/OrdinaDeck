@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Award, CheckCircle2, MessageSquareQuote, Star } from "lucide-react";
+import { Award, CheckCircle2, ExternalLink, MessageSquareQuote, Star } from "lucide-react";
 import { BrandMark } from "@/components/brand/BrandMark";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { cloudEnabled, supabase } from "@/lib/supabase";
@@ -192,16 +192,32 @@ export default function Portfolio() {
                   </div>
                   <p className="text-sm leading-relaxed text-fg">“{t.quote}”</p>
                 </div>
-                <div className="mt-5 flex items-center justify-between border-t border-border/60 pt-3">
+                <div className="mt-5 flex flex-wrap items-end justify-between gap-2 border-t border-border/60 pt-3">
                   <div>
                     <p className="text-sm font-semibold">{t.client}</p>
                     <p className="text-xs text-subtle">
                       {[t.company, t.projectTitle].filter(Boolean).join(" · ")}
                     </p>
+                    {t.sourceUrl && /^https?:\/\//i.test(t.sourceUrl.trim()) && (
+                      <a
+                        href={t.sourceUrl.trim()}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                      >
+                        View source <ExternalLink className="h-3 w-3" />
+                      </a>
+                    )}
                   </div>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-success/10 px-2.5 py-0.5 text-[12px] font-semibold text-success">
-                    <CheckCircle2 className="h-3 w-3" />Verified
-                  </span>
+                  {t.orderId ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-success/10 px-2.5 py-0.5 text-[12px] font-semibold text-success">
+                      <CheckCircle2 className="h-3 w-3" />Verified Order
+                    </span>
+                  ) : t.sourcePlatform ? (
+                    <span className="inline-flex items-center rounded-full border border-border bg-muted/40 px-2.5 py-0.5 text-[12px] font-medium text-subtle">
+                      Via {t.sourcePlatform}
+                    </span>
+                  ) : null}
                 </div>
               </article>
             ))}

@@ -18,12 +18,16 @@ export default function Reviews() {
   const portfolioPath = userId ? `/portfolio?u=${encodeURIComponent(userId)}` : "/portfolio";
   const [modalOpen, setModalOpen] = useState(false);
   const [tab, setTab] = useState<"reviews" | "settings">("reviews");
+  const SOURCE_PLATFORMS = ["Fiverr", "Upwork", "LinkedIn", "Freelancer.com", "WhatsApp", "Email", "Direct", "Other"];
+  const safeHref = (u?: string) => (u && /^https?:\/\//i.test(u.trim()) ? u.trim() : null);
   const [form, setForm] = useState({
     client: "",
     company: "",
     projectTitle: "",
     rating: "5",
     quote: "",
+    sourcePlatform: "LinkedIn",
+    sourceUrl: "",
     approved: true,
   });
 
@@ -43,15 +47,21 @@ export default function Reviews() {
   function save(e: React.FormEvent) {
     e.preventDefault();
     if (!form.client.trim() || !form.quote.trim()) return toast.error("Enter client name and review text");
+    const cleanUrl = form.sourceUrl.trim();
+    if (cleanUrl && !/^https?:\/\//i.test(cleanUrl)) {
+      return toast.error("Proof link must start with https:// or http://");
+    }
     addTestimonial({
       client: form.client.trim(),
       company: form.company.trim() || undefined,
       projectTitle: form.projectTitle.trim() || "Client Project",
       rating: Math.min(5, Math.max(1, Number(form.rating) || 5)),
       quote: form.quote.trim(),
+      sourcePlatform: form.sourcePlatform || undefined,
+      sourceUrl: cleanUrl || undefined,
       approved: form.approved,
     });
-    setForm({ client: "", company: "", projectTitle: "", rating: "5", quote: "", approved: true });
+    setForm({ client: "", company: "", projectTitle: "", rating: "5", quote: "", sourcePlatform: "LinkedIn", sourceUrl: "", approved: true });
     setModalOpen(false);
     toast.success("Testimonial added");
   }
@@ -170,9 +180,16 @@ export default function Reviews() {
                     />
                   ))}
                 </div>
-                <Badge tone={t.approved ? "success" : "muted"}>
-                  {t.approved ? "Published" : "Hidden"}
-                </Badge>
+                <div className="flex flex-wrap items-center justify-end gap-1.5">
+                  {t.orderId ? (
+                    <Badge tone="primary">Verified Order</Badge>
+                  ) : t.sourcePlatform ? (
+                    <Badge tone="muted">Via {t.sourcePlatform}</Badge>
+                  ) : null}
+                  <Badge tone={t.approved ? "success" : "muted"}>
+                    {t.approved ? "Published" : "Hidden"}
+                  </Badge>
+                </div>
               </div>
               <p className="text-sm leading-relaxed">“{t.quote}”</p>
               <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2.5">
@@ -183,6 +200,16 @@ export default function Reviews() {
                     <p className="mt-0.5 truncate text-[12px] text-primary" title="Private — only you can see this email">
                       {t.clientEmail} <span className="text-subtle">(private)</span>
                     </p>
+                  )}
+                  {safeHref(t.sourceUrl) && (
+                    <a
+                      href={safeHref(t.sourceUrl)!}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-0.5 inline-flex items-center gap-1 text-[12px] font-medium text-primary hover:underline"
+                    >
+                      View source <ExternalLink className="h-3 w-3" />
+                    </a>
                   )}
                 </div>
                 <div className="flex items-center gap-1">
@@ -229,6 +256,16 @@ export default function Reviews() {
               <select className={sel} value={form.rating} onChange={(e) => setForm({ ...form, rating: e.target.value })}>
                 {[5, 4, 3, 2, 1].map((n) => <option key={n} value={String(n)}>{n} star{n === 1 ? "" : "s"}</option>)}
               </select>
+            </Field>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Received from">
+              <select className={sel} value={form.sourcePlatform} onChange={(e) => setForm({ ...form, sourcePlatform: e.target.value })}>
+                {SOURCE_PLATFORMS.map((p) => <option key={p} value={p}>{p}</option>)}
+              </select>
+            </Field>
+            <Field label="Proof link (optional)">
+              <Input type="url" value={form.sourceUrl} onChange={(e) => setForm({ ...form, sourceUrl: e.target.value })} placeholder="https://linkedin.com/..." />
             </Field>
           </div>
           <Field label="Review quote *"><textarea required rows={3} className={ta} value={form.quote} onChange={(e) => setForm({ ...form, quote: e.target.value })} placeholder="What did the client say about your work?" /></Field>
