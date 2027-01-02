@@ -1,13 +1,43 @@
 // Meta WhatsApp Cloud API Webhook for two-way OrdinaDeck commands
 // Deploy: supabase functions deploy whatsapp-webhook --no-verify-jwt
 // Secrets:
-//   supabase secrets set WHATSAPP_VERIFY_TOKEN=... WHATSAPP_TOKEN=... WHATSAPP_PHONE_NUMBER_ID=... GEMINI_API_KEY=...
+//   supabase secrets set WHATSAPP_VERIFY_TOKEN=... WHATSAPP_APP_SECRET=... WHATSAPP_TOKEN=... WHATSAPP_PHONE_NUMBER_ID=... GEMINI_API_KEY=...
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-const VERIFY_TOKEN = Deno.env.get("WHATSAPP_VERIFY_TOKEN") ?? "";
+const VERIFY_TOKEN = (Deno.env.get("WHATSAPP_VERIFY_TOKEN") ?? "").trim();
+const APP_SECRET = (Deno.env.get("WHATSAPP_APP_SECRET") ?? Deno.env.get("META_APP_SECRET") ?? "").trim();
+
+function timingSafeEqual(a: string, b: string): boolean {
+  const enc = new TextEncoder();
+  const ab = enc.encode(a);
+  const bb = enc.encode(b);
+  if (ab.length !== bb.length) return false;
+  let diff = 0;
+  for (let i = 0; i < ab.length; i++) diff |= ab[i] ^ bb[i];
+  return diff === 0;
+}
+
+async function verifyMetaSignature(rawBody: string, signatureHeader: string, secret: string): Promise<boolean> {
+  const lower = signatureHeader.trim().toLowerCase();
+  if (!lower.startsWith("sha256=")) return false;
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    "raw",
+    enc.encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+  const sig = new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode(rawBody)));
+  let hex = "";
+  for (let i = 0; i < sig.length; i++) {
+    hex += sig[i].toString(16).padStart(2, "0");
+  }
+  return timingSafeEqual(lower, `sha256=${hex}`);
+}
 const WHATSAPP_TOKEN = Deno.env.get("WHATSAPP_TOKEN") ?? "";
 const PHONE_NUMBER_ID = Deno.env.get("WHATSAPP_PHONE_NUMBER_ID") ?? "";
 const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY") ?? "";
@@ -64,7 +94,7 @@ Deno.serve(async (req) => {
     const mode = url.searchParams.get("hub.mode");
     const token = url.searchParams.get("hub.verify_token");
     const challenge = url.searchParams.get("hub.challenge");
-    if (mode === "subscribe" && token && token === VERIFY_TOKEN) {
+    if (mode === "subscribe" && VERIFY_TOKEN && token && timingSafeEqual(token, VERIFY_TOKEN)) {
       return new Response(challenge ?? "", { status: 200 });
     }
     return new Response("Forbidden", { status: 403 });
@@ -72,7 +102,21 @@ Deno.serve(async (req) => {
 
   if (req.method !== "POST") return new Response("Method Not Allowed", { status: 405 });
 
-  const payload = await req.json().catch(() => null);
+  if (!APP_SECRET) {
+    return new Response("Webhook app secret not configured", { status: 503 });
+  }
+  const rawBody = await req.text();
+  const sigHeader = (req.headers.get("x-hub-signature-256") ?? "").trim();
+  if (!sigHeader || !(await verifyMetaSignature(rawBody, sigHeader, APP_SECRET))) {
+    return new Response("Unauthorized", { status: 401 });
+  }
+
+  let payload: Record<string, any> | null = null;
+  try {
+    payload = JSON.parse(rawBody);
+  } catch {
+    payload = null;
+  }
   const msg = payload?.entry?.[0]?.changes?.[0]?.value?.messages?.[0];
   const from = msg?.from as string | undefined;
   const text = msg?.text?.body as string | undefined;

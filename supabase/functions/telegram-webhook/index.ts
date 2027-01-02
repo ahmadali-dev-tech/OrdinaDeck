@@ -1,6 +1,8 @@
 // Two-way Telegram Bot Webhook for OrdinaDeck
 // Deploy: supabase functions deploy telegram-webhook --no-verify-jwt
-// Secrets: supabase secrets set TELEGRAM_BOT_TOKEN=... GEMINI_API_KEY=... SERVICE_ROLE_KEY=...
+// Secrets: supabase secrets set TELEGRAM_BOT_TOKEN=... TELEGRAM_WEBHOOK_SECRET=... GEMINI_API_KEY=... SERVICE_ROLE_KEY=...
+// Register webhook with secret_token matching TELEGRAM_WEBHOOK_SECRET:
+//   curl -X POST "https://api.telegram.org/bot<TOKEN>/setWebhook" -d "url=<FUNCTION_URL>&secret_token=<TELEGRAM_WEBHOOK_SECRET>"
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { sendResendEmail } from "../_shared/resend.ts";
@@ -9,6 +11,17 @@ const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SERVICE_ROLE_KEY =
   Deno.env.get("SERVICE_ROLE_KEY") ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const BOT_TOKEN = Deno.env.get("TELEGRAM_BOT_TOKEN") ?? "";
+const TELEGRAM_WEBHOOK_SECRET = (Deno.env.get("TELEGRAM_WEBHOOK_SECRET") ?? "").trim();
+
+function timingSafeEqual(a: string, b: string): boolean {
+  const enc = new TextEncoder();
+  const ab = enc.encode(a);
+  const bb = enc.encode(b);
+  if (ab.length !== bb.length) return false;
+  let diff = 0;
+  for (let i = 0; i < ab.length; i++) diff |= ab[i] ^ bb[i];
+  return diff === 0;
+}
 const GEMINI_API_KEY = (Deno.env.get("GEMINI_API_KEY") ?? "").trim();
 const GEMINI_MODEL = (Deno.env.get("GEMINI_MODEL") ?? "").trim();
 
@@ -175,6 +188,14 @@ Rules:
 
 Deno.serve(async (req) => {
   if (req.method !== "POST") return new Response("OK", { status: 200 });
+
+  if (!TELEGRAM_WEBHOOK_SECRET) {
+    return new Response("Webhook secret not configured", { status: 503 });
+  }
+  const providedSecret = (req.headers.get("x-telegram-bot-api-secret-token") ?? "").trim();
+  if (!providedSecret || !timingSafeEqual(providedSecret, TELEGRAM_WEBHOOK_SECRET)) {
+    return new Response("Unauthorized", { status: 401 });
+  }
 
   const update = await req.json().catch(() => null);
   const msg = update?.message;
