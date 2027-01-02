@@ -52,6 +52,51 @@ function markOrderReviewedLocally(orderId?: string) {
   }
 }
 
+type SavedReviewReceipt = {
+  id: string;
+  editToken?: string;
+  client: string;
+  company?: string;
+  email?: string;
+  rating: number;
+  quote: string;
+};
+const MY_REVIEWS_KEY = "ordinadeck:my-reviews:v1";
+function getSavedReview(orderId?: string): SavedReviewReceipt | null {
+  if (!orderId) return null;
+  try {
+    const map = JSON.parse(localStorage.getItem(MY_REVIEWS_KEY) || "{}") as Record<string, SavedReviewReceipt>;
+    return map[orderId] ?? null;
+  } catch {
+    return null;
+  }
+}
+function saveReviewReceipt(orderId: string | undefined, rec: SavedReviewReceipt) {
+  if (!orderId) return;
+  try {
+    const map = JSON.parse(localStorage.getItem(MY_REVIEWS_KEY) || "{}") as Record<string, SavedReviewReceipt>;
+    map[orderId] = rec;
+    localStorage.setItem(MY_REVIEWS_KEY, JSON.stringify(map));
+  } catch {
+    // ignore
+  }
+}
+function clearReviewReceipt(orderId?: string) {
+  if (!orderId) return;
+  try {
+    const map = JSON.parse(localStorage.getItem(MY_REVIEWS_KEY) || "{}") as Record<string, SavedReviewReceipt>;
+    delete map[orderId];
+    localStorage.setItem(MY_REVIEWS_KEY, JSON.stringify(map));
+    const rMap = JSON.parse(localStorage.getItem(REVIEWED_KEY) || "{}") as Record<string, unknown>;
+    if (rMap && typeof rMap === "object" && !Array.isArray(rMap)) {
+      delete rMap[orderId];
+      localStorage.setItem(REVIEWED_KEY, JSON.stringify(rMap));
+    }
+  } catch {
+    // ignore
+  }
+}
+
 export default function SharedView() {
   const [params] = useSearchParams();
   const qt = params.get("qt");
@@ -73,31 +118,44 @@ export default function SharedView() {
   const drawingRef = useRef(false);
 
   // Review submission state
-  const [revRating, setRevRating] = useState(5);
-  const [revName, setRevName] = useState("");
-  const [revCompany, setRevCompany] = useState("");
-  const [revQuote, setRevQuote] = useState("");
+  const initialReceipt = fallbackDoc?.kind === "review" ? getSavedReview(fallbackDoc.orderId) : null;
+  const [revRating, setRevRating] = useState(initialReceipt?.rating ?? 5);
+  const [revName, setRevName] = useState(initialReceipt?.client ?? "");
+  const [revEmail, setRevEmail] = useState(initialReceipt?.email ?? "");
+  const [revCompany, setRevCompany] = useState(initialReceipt?.company ?? "");
+  const [revQuote, setRevQuote] = useState(initialReceipt?.quote ?? "");
+  const [revReceipt, setRevReceipt] = useState<SavedReviewReceipt | null>(initialReceipt);
+  const [revEditing, setRevEditing] = useState(false);
   const [revSubmitted, setRevSubmitted] = useState(() => fallbackDoc?.kind === "review" && isOrderReviewedLocally(fallbackDoc.orderId));
   const [revAlreadyDone, setRevAlreadyDone] = useState(() => fallbackDoc?.kind === "review" && isOrderReviewedLocally(fallbackDoc.orderId));
   const [revSubmitting, setRevSubmitting] = useState(false);
 
   useEffect(() => {
     if (fallbackDoc?.kind !== "review" || !fallbackDoc.orderId) return;
-    if (isOrderReviewedLocally(fallbackDoc.orderId)) {
-      setRevSubmitted(true);
-      setRevAlreadyDone(true);
+    // In cloud mode always check Supabase live so owner-deleted reviews immediately unlock re-review
+    if (!cloudEnabled || !supabase) {
+      if (isOrderReviewedLocally(fallbackDoc.orderId)) {
+        setRevSubmitted(true);
+        setRevAlreadyDone(true);
+      }
       return;
     }
-    if (!cloudEnabled || !supabase) return;
     let active = true;
     void (async () => {
       try {
         const { data, error } = await supabase!.rpc("check_order_reviewed", { p_order_id: fallbackDoc.orderId });
         if (!active || error || !data) return;
-        if ((data as { reviewed?: boolean }).reviewed) {
+        const reviewed = Boolean((data as { reviewed?: boolean }).reviewed);
+        if (reviewed) {
           markOrderReviewedLocally(fallbackDoc.orderId);
           setRevSubmitted(true);
           setRevAlreadyDone(true);
+        } else {
+          clearReviewReceipt(fallbackDoc.orderId);
+          setRevReceipt(null);
+          setRevSubmitted(false);
+          setRevAlreadyDone(false);
+          setRevEditing(false);
         }
       } catch {
         // ignore if migration not applied yet
@@ -583,23 +641,72 @@ export default function SharedView() {
         })()}
 
         {isReview && (() => {
+          const emailOk = (v: string) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v.trim());
+
           const submitReview = async (e: React.FormEvent) => {
             e.preventDefault();
-            if (revSubmitting || revSubmitted) return;
-            if (isOrderReviewedLocally(doc.orderId)) {
-              setRevSubmitted(true);
-              setRevAlreadyDone(true);
-              toast.info("A review has already been submitted for this order.");
-              return;
+            if (revSubmitting) return;
+            if (!revEditing && revSubmitted) return;
+            if (!revEditing && !emailOk(revEmail)) {
+              return toast.error("Please enter a valid email address.");
             }
             if (!revQuote.trim()) return toast.error("Please share a short review");
+
             setRevSubmitting(true);
             try {
+              // Edit existing review
+              if (revEditing && revReceipt) {
+                const updated: SavedReviewReceipt = {
+                  ...revReceipt,
+                  client: revName.trim() || doc.client || "Client",
+                  company: revCompany.trim() || doc.clientCompany || undefined,
+                  rating: revRating,
+                  quote: revQuote.trim(),
+                };
+                if (cloudEnabled && supabase && revReceipt.editToken) {
+                  const { data, error } = await supabase.rpc("update_public_testimonial", {
+                    p_id: revReceipt.id,
+                    p_edit_token: revReceipt.editToken,
+                    p_client_name: updated.client,
+                    p_company: updated.company || null,
+                    p_rating: updated.rating,
+                    p_quote: updated.quote,
+                  });
+                  const res = data as { ok?: boolean; error?: string } | null;
+                  if (error || !res?.ok) {
+                    toast.error(res?.error || error?.message || "Could not update review.");
+                    return;
+                  }
+                } else {
+                  const updKey = (key: string) => {
+                    try {
+                      const raw = JSON.parse(localStorage.getItem(key) || "{}");
+                      if (Array.isArray(raw.testimonials)) {
+                        raw.testimonials = raw.testimonials.map((t: { id?: string }) =>
+                          t.id === revReceipt.id ? { ...t, client: updated.client, company: updated.company, rating: updated.rating, quote: updated.quote } : t,
+                        );
+                        localStorage.setItem(key, JSON.stringify(raw));
+                      }
+                    } catch { /* ignore */ }
+                  };
+                  updKey("ordinadeck:extras:v1");
+                }
+                saveReviewReceipt(doc.orderId, updated);
+                setRevReceipt(updated);
+                setRevEditing(false);
+                setRevSubmitted(true);
+                toast.success("Your review has been updated!");
+                return;
+              }
+
+              // New review
               const nowIso = new Date().toISOString();
+              const cleanEmail = revEmail.trim().toLowerCase();
               const entry = {
                 id: typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `rev-${Date.now()}`,
                 orderId: doc.orderId,
                 client: revName.trim() || doc.client || "Client",
+                clientEmail: cleanEmail,
                 company: revCompany.trim() || doc.clientCompany || undefined,
                 projectTitle: doc.title,
                 rating: revRating,
@@ -607,6 +714,7 @@ export default function SharedView() {
                 approved: true,
                 createdAt: nowIso,
               };
+              let editToken: string | undefined;
               if (cloudEnabled && supabase && doc.orderId) {
                 const { data, error } = await supabase.rpc("submit_public_testimonial", {
                   p_order_id: doc.orderId,
@@ -615,13 +723,14 @@ export default function SharedView() {
                   p_project_title: entry.projectTitle,
                   p_rating: entry.rating,
                   p_quote: entry.quote,
+                  p_client_email: cleanEmail,
                 });
-                const res = data as { ok?: boolean; id?: string; alreadyReviewed?: boolean; error?: string } | null;
+                const res = data as { ok?: boolean; id?: string; editToken?: string; alreadyReviewed?: boolean; error?: string } | null;
                 if (res?.alreadyReviewed) {
                   markOrderReviewedLocally(doc.orderId);
                   setRevSubmitted(true);
                   setRevAlreadyDone(true);
-                  toast.info("A review has already been submitted for this order.");
+                  toast.info(res.error || "A review has already been submitted for this order or email.");
                   return;
                 }
                 if (error || !res?.ok) {
@@ -629,42 +738,145 @@ export default function SharedView() {
                   return;
                 }
                 if (res.id) entry.id = res.id;
+                if (res.editToken) editToken = res.editToken;
               } else {
                 const saveReviewKey = (key: string) => {
                   try {
                     const raw = JSON.parse(localStorage.getItem(key) || "{}");
-                    raw.testimonials = Array.isArray(raw.testimonials) ? [entry, ...raw.testimonials] : [entry];
+                    const list = Array.isArray(raw.testimonials) ? raw.testimonials : [];
+                    if (list.some((t: { orderId?: string; clientEmail?: string }) => t.orderId === doc.orderId || (t.clientEmail && t.clientEmail.toLowerCase() === cleanEmail))) {
+                      throw new Error("DUPLICATE");
+                    }
+                    raw.testimonials = [entry, ...list];
                     localStorage.setItem(key, JSON.stringify(raw));
-                  } catch {
-                    // ignore
+                  } catch (err) {
+                    if (err instanceof Error && err.message === "DUPLICATE") throw err;
                   }
                 };
-                saveReviewKey("ordinadeck:extras:v1");
-                for (let i = 0; i < localStorage.length; i++) {
-                  const k = localStorage.key(i);
-                  if (k && k.startsWith("ordinadeck:extras:v1:")) saveReviewKey(k);
+                try {
+                  saveReviewKey("ordinadeck:extras:v1");
+                  for (let i = 0; i < localStorage.length; i++) {
+                    const k = localStorage.key(i);
+                    if (k && k.startsWith("ordinadeck:extras:v1:")) saveReviewKey(k);
+                  }
+                } catch {
+                  toast.info("A review has already been submitted with this email or order.");
+                  setRevSubmitted(true);
+                  setRevAlreadyDone(true);
+                  return;
                 }
               }
+              const receipt: SavedReviewReceipt = {
+                id: entry.id,
+                editToken,
+                client: entry.client,
+                company: entry.company,
+                email: cleanEmail,
+                rating: entry.rating,
+                quote: entry.quote,
+              };
+              saveReviewReceipt(doc.orderId, receipt);
+              setRevReceipt(receipt);
               markOrderReviewedLocally(doc.orderId);
               setRevSubmitted(true);
+              setRevAlreadyDone(false);
               toast.success("Thank you for your review!");
             } finally {
               setRevSubmitting(false);
             }
           };
 
-          if (revSubmitted) {
+          const handleDeleteOwnReview = async () => {
+            if (!revReceipt || revSubmitting) return;
+            setRevSubmitting(true);
+            try {
+              if (cloudEnabled && supabase && revReceipt.editToken) {
+                const { data, error } = await supabase.rpc("delete_public_testimonial", {
+                  p_id: revReceipt.id,
+                  p_edit_token: revReceipt.editToken,
+                });
+                const res = data as { ok?: boolean; error?: string } | null;
+                if (error || !res?.ok) {
+                  toast.error(res?.error || error?.message || "Could not delete review.");
+                  return;
+                }
+              } else {
+                const delKey = (key: string) => {
+                  try {
+                    const raw = JSON.parse(localStorage.getItem(key) || "{}");
+                    if (Array.isArray(raw.testimonials)) {
+                      raw.testimonials = raw.testimonials.filter((t: { id?: string; orderId?: string }) =>
+                        t.id !== revReceipt.id && !(doc.orderId && t.orderId === doc.orderId),
+                      );
+                      localStorage.setItem(key, JSON.stringify(raw));
+                    }
+                  } catch { /* ignore */ }
+                };
+                delKey("ordinadeck:extras:v1");
+              }
+              clearReviewReceipt(doc.orderId);
+              setRevReceipt(null);
+              setRevSubmitted(false);
+              setRevAlreadyDone(false);
+              setRevEditing(false);
+              setRevQuote("");
+              toast.success("Review deleted. You can submit a new review anytime.");
+            } finally {
+              setRevSubmitting(false);
+            }
+          };
+
+          if (revSubmitted && !revEditing) {
             return (
-              <div className="rounded-2xl border border-success/35 bg-success/10 p-6 text-center space-y-2">
+              <div className="rounded-2xl border border-success/35 bg-success/10 p-6 text-center space-y-3">
                 <CheckCircle2 className="mx-auto h-8 w-8 text-success" />
                 <p className="text-base font-bold text-success">
-                  {revAlreadyDone ? "Review already submitted" : "Thank you for your feedback!"}
+                  {revAlreadyDone && !revReceipt ? "Review already submitted" : "Thank you for your feedback!"}
                 </p>
                 <p className="text-xs text-subtle">
-                  {revAlreadyDone
-                    ? <>A review for <strong>{doc.title}</strong> has already been received. Only one review is allowed per completed order.</>
+                  {revAlreadyDone && !revReceipt
+                    ? <>A review for <strong>{doc.title}</strong> has already been received. Only one review is allowed per completed order/email.</>
                     : <>Your review for <strong>{doc.title}</strong> has been saved and shared with {doc.workspaceName}.</>}
                 </p>
+                {revReceipt && (
+                  <div className="mx-auto max-w-md rounded-xl border border-border bg-surface p-3 text-left text-xs space-y-1">
+                    <div className="flex items-center gap-0.5">
+                      {Array.from({ length: 5 }).map((_, i) => (
+                        <Star key={i} className={i < revReceipt.rating ? "h-3.5 w-3.5 fill-amber-400 text-amber-400" : "h-3.5 w-3.5 text-border"} />
+                      ))}
+                    </div>
+                    <p className="text-fg">“{revReceipt.quote}”</p>
+                  </div>
+                )}
+                {revReceipt && (
+                  <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={revSubmitting}
+                      onClick={() => {
+                        setRevName(revReceipt.client);
+                        setRevCompany(revReceipt.company || "");
+                        setRevRating(revReceipt.rating);
+                        setRevQuote(revReceipt.quote);
+                        setRevEditing(true);
+                      }}
+                    >
+                      Edit review
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="text-danger hover:text-danger"
+                      disabled={revSubmitting}
+                      onClick={() => void handleDeleteOwnReview()}
+                    >
+                      {revSubmitting ? "Deleting…" : "Delete review"}
+                    </Button>
+                  </div>
+                )}
               </div>
             );
           }
@@ -672,8 +884,12 @@ export default function SharedView() {
           return (
             <form onSubmit={submitReview} className="rounded-2xl border border-primary/30 bg-primary-soft/25 p-5 space-y-4">
               <div>
-                <p className="text-sm font-bold text-fg">How was working on “{doc.title}”?</p>
-                <p className="text-xs text-subtle">Your review may be featured on {doc.workspaceName}’s public portfolio.</p>
+                <p className="text-sm font-bold text-fg">
+                  {revEditing ? `Edit your review for “${doc.title}”` : `How was working on “${doc.title}”?`}
+                </p>
+                <p className="text-xs text-subtle">
+                  Your review may be featured on {doc.workspaceName}’s public portfolio. Your email stays private — only the workspace owner can see it.
+                </p>
               </div>
               <div className="flex items-center gap-1.5">
                 {[1, 2, 3, 4, 5].map((n) => (
@@ -703,6 +919,19 @@ export default function SharedView() {
                   onChange={(e) => setRevCompany(e.target.value)}
                 />
               </div>
+              {!revEditing && (
+                <div className="space-y-1">
+                  <input
+                    required
+                    type="email"
+                    className="h-9 w-full rounded-lg border border-border bg-surface px-3 text-xs outline-none focus:border-primary"
+                    placeholder="Your email address * (kept private)"
+                    value={revEmail}
+                    onChange={(e) => setRevEmail(e.target.value)}
+                  />
+                  <p className="text-[11px] text-subtle">Private — never shown publicly or to other clients.</p>
+                </div>
+              )}
               <textarea
                 required
                 rows={4}
@@ -711,10 +940,17 @@ export default function SharedView() {
                 value={revQuote}
                 onChange={(e) => setRevQuote(e.target.value)}
               />
-              <Button type="submit" variant="primary" size="sm" disabled={revSubmitting}>
-                {revSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Star className="h-4 w-4" />}
-                {revSubmitting ? "Submitting…" : "Submit Review"}
-              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button type="submit" variant="primary" size="sm" disabled={revSubmitting}>
+                  {revSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Star className="h-4 w-4" />}
+                  {revSubmitting ? "Saving…" : revEditing ? "Save changes" : "Submit Review"}
+                </Button>
+                {revEditing && (
+                  <Button type="button" variant="outline" size="sm" onClick={() => setRevEditing(false)}>
+                    Cancel
+                  </Button>
+                )}
+              </div>
             </form>
           );
         })()}

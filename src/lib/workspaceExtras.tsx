@@ -148,6 +148,7 @@ export interface Testimonial {
   id: string;
   orderId?: string;
   client: string;
+  clientEmail?: string;
   company?: string;
   projectTitle: string;
   rating: number;
@@ -619,7 +620,7 @@ export function ExtrasProvider({ children }: { children: ReactNode }) {
             sb.from("contracts").select("id, title, client_name, template_name, order_id, quote_id, scope, payment_terms, included_revisions, total_amount, currency, body, status, share_token, signed_by_name, signed_by_email, signed_signature_data, signed_at, created_at").order("created_at", { ascending: false }),
             sb.from("order_revisions").select("id, order_id, summary, requested_by, status, is_extra, quote_id, created_at").order("created_at", { ascending: false }),
             sb.from("order_scopes").select("order_id, included_revisions, extra_revision_fee, estimated_hours"),
-            sb.from("testimonials").select("id, order_id, client_name, company, project_title, rating, quote, approved, created_at").order("created_at", { ascending: false }),
+            sb.from("testimonials").select("id, order_id, client_name, client_email, company, project_title, rating, quote, approved, created_at").order("created_at", { ascending: false }),
             sb.from("subcontractor_payouts").select("id, order_id, subcontractor_name, role, amount, currency, status, paid_date, notes, created_at").order("created_at", { ascending: false }),
             sb.from("user_preferences").select("weekly_capacity_hours, portfolio_headline, portfolio_bio, portfolio_public_enabled").eq("user_id", userId).maybeSingle(),
             sb.from("team_members").select("id, user_id, email, name, role, status, scope_type, scope_id, scope_label, invite_token, invited_at, created_at").order("created_at", { ascending: false }),
@@ -682,10 +683,22 @@ export function ExtrasProvider({ children }: { children: ReactNode }) {
             if (!testRes.error && testRes.data) {
               next.testimonials = testRes.data.map((r) => ({
                 id: String(r.id), orderId: r.order_id ? String(r.order_id) : undefined,
-                client: String(r.client_name), company: r.company ? String(r.company) : undefined,
+                client: String(r.client_name),
+                clientEmail: r.client_email ? String(r.client_email) : undefined,
+                company: r.company ? String(r.company) : undefined,
                 projectTitle: String(r.project_title ?? "Client Project"), rating: Number(r.rating ?? 5),
                 quote: String(r.quote ?? ""), approved: !!r.approved, createdAt: String(r.created_at),
               }));
+            } else if (testRes.error) {
+              const fbTest = await sb.from("testimonials").select("id, order_id, client_name, company, project_title, rating, quote, approved, created_at").order("created_at", { ascending: false });
+              if (!fbTest.error && fbTest.data) {
+                next.testimonials = fbTest.data.map((r) => ({
+                  id: String(r.id), orderId: r.order_id ? String(r.order_id) : undefined,
+                  client: String(r.client_name), company: r.company ? String(r.company) : undefined,
+                  projectTitle: String(r.project_title ?? "Client Project"), rating: Number(r.rating ?? 5),
+                  quote: String(r.quote ?? ""), approved: !!r.approved, createdAt: String(r.created_at),
+                }));
+              }
             }
             if (!subsRes.error && subsRes.data) {
               next.subcontractorPayouts = subsRes.data.map((r) => ({
@@ -1014,6 +1027,7 @@ export function ExtrasProvider({ children }: { children: ReactNode }) {
           const row: Record<string, unknown> = {};
           if (patch.title !== undefined) row.title = patch.title;
           if (patch.client !== undefined) row.client_name = patch.client;
+          if ("clientEmail" in patch) row.client_email = patch.clientEmail || null;
           if (patch.marketplace !== undefined) row.marketplace = patch.marketplace;
           if (patch.scope !== undefined) row.scope = patch.scope;
           if (patch.gross !== undefined) row.gross_amount = patch.gross;
@@ -1246,7 +1260,7 @@ export function ExtrasProvider({ children }: { children: ReactNode }) {
         if (cloudEnabled && supabase && uid_) {
           void supabase.from("testimonials").insert({
             id: created.id, user_id: uid_, order_id: created.orderId || null,
-            client_name: created.client, company: created.company || null,
+            client_name: created.client, client_email: created.clientEmail || null, company: created.company || null,
             project_title: created.projectTitle, rating: created.rating,
             quote: created.quote, approved: created.approved, created_at: created.createdAt,
           }).then(({ error }) => { if (error) console.warn("Sync testimonial insert failed:", error.message); });
@@ -1309,7 +1323,13 @@ export function ExtrasProvider({ children }: { children: ReactNode }) {
         }
         const uid_ = uidRef.current;
         if (cloudEnabled && supabase && uid_) {
-          void supabase.from("testimonials").delete().eq("id", id).eq("user_id", uid_).then(({ error }) => { if (error) console.warn("Sync testimonial delete failed:", error.message); });
+          void supabase.from("testimonials").delete().eq("id", id).eq("user_id", uid_).then(({ error }) => {
+            if (error) {
+              console.warn("Sync testimonial delete failed:", error.message);
+              if (target) setExtras((s) => ({ ...s, testimonials: [target, ...s.testimonials] }));
+              toast.error(`Could not delete review from cloud: ${error.message}`);
+            }
+          });
         }
       },
       setPortfolioSettings: (patch) => {

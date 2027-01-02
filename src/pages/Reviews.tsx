@@ -176,9 +176,14 @@ export default function Reviews() {
               </div>
               <p className="text-sm leading-relaxed">“{t.quote}”</p>
               <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2.5">
-                <div>
+                <div className="min-w-0">
                   <p className="text-xs font-semibold">{t.client}</p>
                   <p className="text-[12px] text-subtle">{[t.company, t.projectTitle].filter(Boolean).join(" · ")}</p>
+                  {t.clientEmail && (
+                    <p className="mt-0.5 truncate text-[12px] text-primary" title="Private — only you can see this email">
+                      {t.clientEmail} <span className="text-subtle">(private)</span>
+                    </p>
+                  )}
                 </div>
                 <div className="flex items-center gap-1">
                   <Button
